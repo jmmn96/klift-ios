@@ -18,6 +18,10 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Logic goes in `KliftKit` with a test; `Klift/` holds screens and `AppModel`.
 - Tests: `cd KliftKit && swift test`. Build: `xcodebuild -project Klift.xcodeproj -scheme Klift
   -destination 'generic/platform=iOS Simulator' build`.
+- UI test: README.md. Run it against a local server when a screen or the editor changes, and look at its screenshots.
+- The rules of the lift editor (klift ADR 0021) are in `LiftDraft.swift`; keep them the same as `web/app.js`.
+- A new lift is POSTed once. `API.save` reads the log before any second try, so a lost answer never makes a duplicate.
+- The database pauses after 5 idle minutes, so `API.write` wakes it with a read first.
 - `Klift.xcodeproj` uses synchronized folders: adding a file to `Klift/` needs no project change.
 - In an `.xcconfig`, `//` starts a comment, so `KLIFT_API_HOST` is a host without `https://`.
 - The app target runs on the main actor by default; `KliftKit` does not.

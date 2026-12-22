@@ -147,33 +147,28 @@ func saved(expiresIn seconds: TimeInterval, refresh: String? = "r1") -> SavedSig
 }
 
 @Suite struct APITests {
-    let list = #"[{"id":"6F9619FF-8B86-4011-B42D-00CF4FC964FF","performed_on":"2026-12-21","title":"Snatch","notes":""}]"#
     func api(_ http: FakeHTTP, _ store: MemoryStore = MemoryStore(saved(expiresIn: 3600))) -> API {
         API(base: URL(string: "https://klift.example")!, http: http,
-            account: Account(store: store, http: http, now: { start }), wait: { _ in })
+            account: Account(store: store, http: http, now: { start }), now: { start }, wait: { _ in })
     }
 
-    @Test func readsSessionsWithTheAccessToken() async throws {
-        let http = FakeHTTP([(list, 200)])
-        let sessions = try await api(http).latestSessions(limit: 5)
-        #expect(sessions.map(\.title) == ["Snatch"])
-        let day = try #require(sessions.first?.day)
-        #expect(Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: day)
-                == DateComponents(year: 2026, month: 12, day: 21))
+    @Test func readsTheLogWithTheAccessToken() async throws {
+        let http = FakeHTTP([(logJSON(), 200)])
+        #expect(try await api(http).log().sessions.count == 2)
         let request = try #require(await http.asked.first)
-        #expect(request.url?.absoluteString == "https://klift.example/api/v1/sessions?limit=5")
+        #expect(request.url?.absoluteString == "https://klift.example/api/v1/bootstrap")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer a1")
     }
 
     @Test func waitsForASleepingDatabase() async throws {
-        #expect(try await api(FakeHTTP([("", 503), ("", 504), (list, 200)])).latestSessions().count == 1)
+        #expect(try await api(FakeHTTP([("", 503), ("", 504), (logJSON(), 200)])).log().sessions.count == 2)
         await #expect(throws: KliftError.databaseAsleep) {
-            try await api(FakeHTTP([("", 503), ("", 503), ("", 503)])).latestSessions()
+            try await api(FakeHTTP([("", 503), ("", 503), ("", 503)])).log()
         }
     }
 
     @Test func aRefusedTokenAsksForSignIn() async {
-        await #expect(throws: KliftError.notSignedIn) { try await api(FakeHTTP([("", 401)])).latestSessions() }
+        await #expect(throws: KliftError.notSignedIn) { try await api(FakeHTTP([("", 401)])).log() }
     }
 
     @Test func refusesSignInAddressesWithoutHTTPS() async throws {

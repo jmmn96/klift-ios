@@ -22,6 +22,8 @@ public struct LiveHTTP: HTTP {
             return (data, http.statusCode)
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
+        } catch let error as URLError where [.timedOut, .networkConnectionLost, .badServerResponse].contains(error.code) {
+            throw KliftError.noAnswer // the request may have arrived
         } catch is URLError {
             throw KliftError.offline
         }
