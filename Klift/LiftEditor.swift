@@ -75,6 +75,17 @@ struct LiftEditor: View {
             Section("Note") {
                 TextField("Optional", text: Binding { model.draft?.notes ?? "" } set: { model.draft?.notes = $0 }, axis: .vertical)
             }
+            if let settings = model.log?.settings {
+                Section {
+                    Picker("Rest after each set", selection: Binding { settings.exerciseRest[exercise.id] } set: { rest in Task { await model.setRest(rest, of: exercise.id) } }) {
+                        Text("Default (\(settings.restS == 0 ? "off" : clockText(Double(settings.restS))))").tag(Int?.none)
+                        Text("Off").tag(Int?.some(0))
+                        ForEach(Set(Settings.restSteps + [settings.exerciseRest[exercise.id] ?? 0]).subtracting([0]).sorted(), id: \.self) {
+                            Text(clockText(Double($0))).tag(Int?.some($0))
+                        }
+                    }
+                }
+            }
             if draft.entryId != nil {
                 Section {
                     Button("Delete lift", role: .destructive) { isDeleting = true }
@@ -97,6 +108,7 @@ struct LiftEditor: View {
                     Button("+\(plain(step))") { model.draft?.nudge(focus.set, by: step, bar: bar) }.accessibilityLabel("\(plain(step)) kg more")
                 }
                 Spacer()
+                RestCount()
                 Button("Done") { focus = nil }
             }
         }
@@ -167,6 +179,7 @@ struct LiftEditor: View {
 
     private func saveBar(_ draft: LiftDraft) -> some View {
         VStack(spacing: 8) {
+            RestBar().background(Color(.tertiarySystemFill), in: .capsule)
             if let problem = model.problem {
                 Text(problem).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
             }
@@ -196,7 +209,10 @@ struct LiftEditor: View {
 
     private func row(_ number: Int, _ set: DraftSet, oneSided: Bool) -> some View {
         HStack(spacing: 8) {
-            Button { model.draft?.toggleDone(set.id) } label: {
+            Button {
+                model.toggleDone(set, number: number)
+                if !set.isDone, set[.reps].isEmpty { focus = Spot(set: set.id, field: .reps) } // done, but how many?
+            } label: {
                 Image(systemName: set.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
                     .foregroundStyle(set.isDone ? Color.green : Color.secondary)

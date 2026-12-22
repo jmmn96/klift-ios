@@ -15,7 +15,11 @@ public protocol TokenStore: Sendable {
     func clear() throws
 }
 
-public struct KeychainError: Error { let status: OSStatus }
+public struct KeychainError: Error {
+    let status: OSStatus
+    /// The iPhone is locked: the tokens are there, but can't be read now.
+    public var isLocked: Bool { status == errSecInteractionNotAllowed }
+}
 
 /// Keychain only, never UserDefaults or a file. "ThisDeviceOnly" keeps it out of backups and iCloud.
 public struct KeychainTokenStore: TokenStore {

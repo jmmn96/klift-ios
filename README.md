@@ -25,11 +25,13 @@ Without a server the tests are skipped. CI does not run them:
     TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
       -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'
 
-Debug builds also use that server when `KLIFT_LOCAL_SERVER` is set in the scheme's environment.
+Debug builds also use that server when `KLIFT_LOCAL_SERVER` is set in the scheme's environment, until you sign out.
 
 ## Layout
 
 - `Klift/`: the app's screens. New files here join the build by themselves.
 - `KliftKit/`: everything that needs no screen (sign-in, tokens, API calls), with its tests.
+- `KliftWidgets/`: the Live Activity on the lock screen and in the Dynamic Island.
+- `Shared/`: the rest timer, used by the app and the Live Activity.
 - `KliftUITests/`: the UI tests and their test data.
 - `Config/`: build settings. `Klift.xcconfig` is shared; `Local.xcconfig` is yours.

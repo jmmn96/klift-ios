@@ -22,7 +22,7 @@ extension KliftError: LocalizedError {
         case .notConfirmed: "Klift didn't confirm that this was saved. It is still on your phone: tap Save again."
         case .databaseAsleep: "The database is still waking up. Try again in a moment."
         case .server(let status): "The server answered with an error (\(status)). Try again."
-        case .locked: "Klift can't read the lift you were logging while the iPhone is locked. Unlock it and try again."
+        case .locked: "Klift can't read the lift you were logging yet. Unlock the iPhone and try again."
         case .badAnswer: "The server sent something this version of the app can't read."
         }
     }

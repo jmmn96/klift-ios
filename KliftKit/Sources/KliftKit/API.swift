@@ -67,6 +67,17 @@ public actor API {
         return try decode(try await write("PUT", "settings", Body(bodyType: type)))
     }
 
+    public func setDefaultRest(_ seconds: Int) async throws -> Settings {
+        struct Body: Encodable { let restS: Int }
+        return try decode(try await write("PUT", "settings", Body(restS: seconds)))
+    }
+
+    /// Nil: this exercise uses the default rest again.
+    public func setRest(_ seconds: Int?, of exercise: Int) async throws {
+        struct Body: Encodable { let restS: Int? }
+        _ = try await write("PUT", "exercises/\(exercise)/rest", Body(restS: seconds))
+    }
+
     /// Saves a lift, and never twice. A new lift can arrive while its answer gets lost on the way back, so
     /// before another try the log is read again: if the lift is there, that one is used. `keep` stores the
     /// draft before the first try, so this also holds when the app is closed in between.
