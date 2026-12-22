@@ -123,6 +123,92 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Repeat Pull day"].waitForExistence(timeout: 10))
     }
 
+    @MainActor
+    func testRestTimer() throws {
+        try launch()
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        // A general timer of 30 seconds; iOS asks about notifications the first time
+        app.navigationBars.buttons["Timer"].tap()
+        XCTAssert(app.buttons["0:30"].waitForExistence(timeout: 5))
+        shot("j timer")
+        app.buttons["0:30"].tap()
+        let allow = home.alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        let bar = button(startingWith: "Timer: 0:")
+        XCTAssert(bar.waitForExistence(timeout: 5))
+        shot("k timer bar")
+        app.buttons["Skip the rest"].tap()
+        XCTAssert(bar.waitForNonExistence(timeout: 5))
+
+        // Ticking a warm-up set starts a rest of one minute, whatever the exercise has
+        app.buttons["Start session"].tap()
+        app.alerts.buttons["Start"].tap()
+        XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
+        app.buttons["Add lift"].tap()
+        XCTAssert(button(startingWith: "Back squat").waitForExistence(timeout: 5))
+        button(startingWith: "Back squat").tap()
+        app.buttons["Set 1 done"].tap()
+        let rest = button(containing: "Warm-up · Back squat")
+        XCTAssert(rest.waitForExistence(timeout: 5))
+        XCTAssert(rest.label.contains("0:5") || rest.label.contains("1:00"))
+        app.buttons["15 seconds more"].firstMatch.tap()
+        shot("l rest in the editor")
+
+        // Outside the app: the Dynamic Island, then the lock screen, which shows the next set
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("m dynamic island")
+        let top = home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.0))
+        top.press(forDuration: 0.1, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+        let done = home.buttons["Set 2 done"].firstMatch
+        XCTAssert(done.waitForExistence(timeout: 10))
+        shot("n lock screen")
+
+        // iOS often removes the app from memory during a rest. The buttons start it again, in the background
+        app.terminate()
+        home.buttons["Skip the rest"].firstMatch.tap()
+        XCTAssert(home.buttons["Skip the rest"].firstMatch.waitForNonExistence(timeout: 15))
+        home.buttons["2.5 kg more"].firstMatch.tap()
+        XCTAssert(home.staticTexts["102.5 kg × 5"].firstMatch.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssert(home.buttons["Set 3 done"].firstMatch.waitForExistence(timeout: 5))
+        home.buttons["Set 3 done"].firstMatch.tap()
+        XCTAssert(home.buttons["Set 4 done"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssert(home.buttons["Skip the rest"].firstMatch.exists) // each tick started a rest
+        shot("o next set")
+        home.buttons["Set 4 done"].firstMatch.tap()
+        let save = home.buttons["Save 4 sets"].firstMatch
+        XCTAssert(save.waitForExistence(timeout: 5))
+        shot("p all done")
+        app.terminate()
+        save.tap()
+        XCTAssert(save.waitForNonExistence(timeout: 20))
+
+        // The lift is in the session, with the weight changed on the lock screen
+        app.activate()
+        XCTAssert(button(containing: "102.5×5 ×3 · +1 warm-up").waitForExistence(timeout: 15))
+        shot("q saved from the lock screen")
+        XCTAssertFalse(app.buttons["Save 4 sets"].exists)
+    }
+
+    /// The app isn't running when a rest ends: the alert has to come from iOS.
+    @MainActor
+    func testRestAlert() throws {
+        try launch()
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.navigationBars.buttons["Timer"].tap()
+        app.buttons["0:30"].tap()
+        let allow = home.alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        XCUIDevice.shared.press(.home)
+        let alert = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Klift' AND label CONTAINS \"Time's up\"")).firstMatch
+        XCTAssert(alert.waitForExistence(timeout: 45), "no notification at the end")
+        shot("r alert")
+        app.activate()
+        XCTAssert(app.buttons["Dismiss the timer"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Dismiss the timer"].firstMatch.tap()
+    }
+
     @MainActor private func button(startingWith text: String) -> XCUIElement {
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }

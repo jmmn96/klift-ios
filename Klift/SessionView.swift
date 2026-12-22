@@ -7,6 +7,7 @@ struct SessionView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isEditing = false
     @State private var isDeleting = false
+    @State private var isShowingTimer = false
     let id: UUID
 
     var body: some View {
@@ -52,6 +53,7 @@ struct SessionView: View {
             .navigationTitle(session.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                Button("Timer", systemImage: "timer") { isShowingTimer = true }
                 Menu("More", systemImage: "ellipsis") {
                     Button("Edit session", systemImage: "pencil") { isEditing = true }
                     if !entries.isEmpty, !session.isOpen(at: .now) {
@@ -62,6 +64,7 @@ struct SessionView: View {
                 .disabled(model.isBusy)
             }
             .sheet(isPresented: $isEditing) { SessionForm(session: session) }
+            .sheet(isPresented: $isShowingTimer) { TimerView() }
             .alert("Delete \(session.name)?", isPresented: $isDeleting) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) { Task { if await model.delete(id) { dismiss() } } }

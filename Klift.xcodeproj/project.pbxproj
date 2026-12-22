@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000032 /* KliftKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000031 /* KliftKit */; };
+		A10000000000000000000053 /* KliftKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000054 /* KliftKit */; };
+		A10000000000000000000055 /* KliftWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000050 /* KliftWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -18,11 +20,33 @@
 			remoteGlobalIDString = A10000000000000000000020;
 			remoteInfo = Klift;
 		};
+		A10000000000000000000063 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000061;
+			remoteInfo = KliftWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000056 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000055 /* KliftWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000006 /* Klift.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Klift.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000008 /* KliftUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KliftUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000050 /* KliftWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KliftWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -39,6 +63,16 @@
 		A10000000000000000000007 /* KliftUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = KliftUITests;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000051 /* KliftWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KliftWidgets;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000052 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -59,6 +93,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000058 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000053 /* KliftKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -66,6 +108,8 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000004 /* Klift */,
+				A10000000000000000000051 /* KliftWidgets */,
+				A10000000000000000000052 /* Shared */,
 				A10000000000000000000007 /* KliftUITests */,
 				A10000000000000000000005 /* Config */,
 				A10000000000000000000003 /* Products */,
@@ -77,6 +121,7 @@
 			children = (
 				A10000000000000000000006 /* Klift.app */,
 				A10000000000000000000008 /* KliftUITests.xctest */,
+				A10000000000000000000050 /* KliftWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -91,13 +136,16 @@
 				A10000000000000000000021 /* Sources */,
 				A10000000000000000000022 /* Frameworks */,
 				A10000000000000000000023 /* Resources */,
+				A10000000000000000000056 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A10000000000000000000060 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000004 /* Klift */,
+				A10000000000000000000052 /* Shared */,
 			);
 			name = Klift;
 			packageProductDependencies = (
@@ -127,6 +175,30 @@
 			productName = KliftUITests;
 			productReference = A10000000000000000000008 /* KliftUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A10000000000000000000061 /* KliftWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000062 /* Build configuration list for PBXNativeTarget "KliftWidgets" */;
+			buildPhases = (
+				A10000000000000000000057 /* Sources */,
+				A10000000000000000000058 /* Frameworks */,
+				A10000000000000000000059 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000051 /* KliftWidgets */,
+				A10000000000000000000052 /* Shared */,
+			);
+			name = KliftWidgets;
+			packageProductDependencies = (
+				A10000000000000000000054 /* KliftKit */,
+			);
+			productName = KliftWidgets;
+			productReference = A10000000000000000000050 /* KliftWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -160,6 +232,7 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000020 /* Klift */,
+				A10000000000000000000061 /* KliftWidgets */,
 				A10000000000000000000040 /* KliftUITests */,
 			);
 		};
@@ -174,6 +247,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000044 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000059 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -197,6 +277,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000057 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -204,6 +291,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000020 /* Klift */;
 			targetProxy = A10000000000000000000046 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000060 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000061 /* KliftWidgets */;
+			targetProxy = A10000000000000000000063 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -251,6 +343,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Klift;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -275,6 +368,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Klift;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -312,6 +406,52 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000064 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = A10000000000000000000005 /* Config */;
+			baseConfigurationReferenceRelativePath = Klift.xcconfig;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Klift;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jmmn96.klift.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A10000000000000000000065 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = A10000000000000000000005 /* Config */;
+			baseConfigurationReferenceRelativePath = Klift.xcconfig;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Klift;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jmmn96.klift.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -342,6 +482,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A10000000000000000000062 /* Build configuration list for PBXNativeTarget "KliftWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000064 /* Debug */,
+				A10000000000000000000065 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -353,6 +502,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A10000000000000000000031 /* KliftKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KliftKit;
+		};
+		A10000000000000000000054 /* KliftKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KliftKit;
 		};

@@ -3,8 +3,9 @@ import KliftKit
 import SwiftUI
 
 @Observable
-final class AppModel {
-    private(set) var isSignedIn = false
+final class AppModel: LiftActions {
+    /// Nil while the tokens can't be read: a button on the lock screen can start the app while the iPhone is locked.
+    private(set) var isSignedIn: Bool?
     private(set) var isBusy = false
     private(set) var log: Log?
     var tab = AppTab.train
@@ -13,7 +14,11 @@ final class AppModel {
 
     /// The lift in the editor. Every change is kept on the phone, so closing the app loses nothing.
     var draft: LiftDraft? {
-        didSet { if draft != oldValue { try? drafts.save(draft) } }
+        didSet {
+            guard draft != oldValue else { return }
+            try? drafts.save(draft)
+            RestClock.shared.show(status(of: draft))
+        }
     }
 
     /// What is left of a routine or a repeated session.
@@ -21,6 +26,7 @@ final class AppModel {
         didSet { if plan != oldValue { try? plans.save(plan) } }
     }
 
+    private let store: any TokenStore
     private let account: Account
     private let api: API
     private let drafts = KeptFile<LiftDraft>("lift-draft")
@@ -29,15 +35,23 @@ final class AppModel {
     init() {
         let http = LiveHTTP()
         #if DEBUG
-        let local = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].flatMap(URL.init(string:))
+        // Kept until you sign out: iOS starts the app without this setting for a button on the lock screen.
+        if let given = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"] { UserDefaults.standard.set(given, forKey: "localServer") }
+        let local = UserDefaults.standard.string(forKey: "localServer").flatMap(URL.init(string:))
         #else
         let local: URL? = nil
         #endif
-        let store: any TokenStore = local == nil ? KeychainTokenStore() : LocalServerStore()
+        store = local == nil ? KeychainTokenStore() : LocalServerStore()
         account = Account(store: store, http: http)
         api = API(base: local ?? Self.server, http: http, account: account)
-        // Read at once, so a signed-in user never sees the sign-in screen flash by.
-        isSignedIn = (try? store.load()) != nil
+        RestClock.shared.actions = self
+        readSignIn() // at once, so a signed-in user never sees the sign-in screen flash by
+    }
+
+    /// Again when the app comes to the front, for when it was started while locked.
+    func readSignIn() {
+        guard isSignedIn == nil else { return }
+        do { isSignedIn = try store.load() != nil } catch let error as KeychainError where error.isLocked {} catch { isSignedIn = false }
     }
 
     /// Set in Config/Local.xcconfig.
@@ -68,6 +82,9 @@ final class AppModel {
             try self.plans.save(nil)
             try await self.account.signOut()
             self.plan = nil
+            UserDefaults.standard.removeObject(forKey: "localServer") // debug builds only
+            RestClock.shared.stop()
+            RestClock.shared.show(nil)
             self.showSignIn()
         }
     }
@@ -100,6 +117,7 @@ final class AppModel {
             } else if let open = self.openSession {
                 self.trainPath = [.session(open.id)]
             }
+            if self.draft == nil { RestClock.shared.show(nil) }
         }
     }
 
@@ -186,6 +204,76 @@ final class AppModel {
         await run { self.log?.settings = try await self.api.setBodyType(type) }
     }
 
+    // MARK: Rest
+
+    /// Ticks a set, or takes the tick away. A tick starts the rest (klift ADR 0019).
+    func toggleDone(_ set: DraftSet, number: Int) {
+        change { $0.toggleDone(set.id) }
+        if !set.isDone { startRest(after: set, number: number) }
+    }
+
+    private func startRest(after set: DraftSet, number: Int) {
+        guard let lift = RestClock.shared.lift ?? status(of: draft) else { return }
+        RestClock.shared.start(set.isWarmup ? Settings.warmupRest : lift.rest, "\(set.isWarmup ? "Warm-up" : "Set \(number)") · \(lift.exercise)")
+    }
+
+    private func status(of draft: LiftDraft?, problem: String? = nil) -> LiftStatus? {
+        guard let draft, let exercise = draft.exercise else { return nil }
+        // Without the log, as when the lock screen started the app, the time from before still holds.
+        let rest = log.map { $0.settings.exerciseRest[exercise.id] ?? $0.settings.restS } ?? RestClock.shared.lift?.rest ?? 120
+        var status = draft.status(rest: rest)
+        status?.problem = problem
+        return status
+    }
+
+    /// Changes the lift being logged. A button on the lock screen can start the app without loading the log:
+    /// then the change goes to the kept copy, which opens later.
+    private func change(_ edit: (inout LiftDraft) -> Void) {
+        if var open = draft {
+            edit(&open)
+            draft = open
+        } else if log == nil, var kept = try? drafts.load() {
+            edit(&kept)
+            try? drafts.save(kept)
+            RestClock.shared.show(status(of: kept))
+        }
+    }
+
+    // MARK: From the lock screen
+
+    func doneNextSet() {
+        var done: (number: Int, set: DraftSet)?
+        change { draft in
+            done = draft.next
+            if let done { draft.toggleDone(done.set.id) }
+        }
+        if let done { startRest(after: done.set, number: done.number) }
+    }
+
+    func nudgeNextSet(by kg: Double) {
+        let bar = UserDefaults.standard.object(forKey: "bar") as? Double ?? 20
+        change { draft in if let next = draft.next { draft.nudge(next.set.id, by: kg, bar: bar) } }
+    }
+
+    func saveFromLockScreen() async {
+        readSignIn()
+        if log == nil { await load() }
+        if draft != nil { await saveLift() }
+        if let problem { RestClock.shared.show(status(of: (try? drafts.load()) ?? draft, problem: problem)) }
+    }
+
+    func setDefaultRest(_ seconds: Int) async {
+        await run { self.log?.settings = try await self.api.setDefaultRest(seconds) }
+    }
+
+    func setRest(_ seconds: Int?, of exercise: Int) async {
+        await run {
+            try await self.api.setRest(seconds, of: exercise)
+            self.log?.settings.setRest(seconds, of: exercise)
+            RestClock.shared.show(self.status(of: self.draft))
+        }
+    }
+
     /// Records over the whole log. The copy on the phone stops at the last 2,000 lifts.
     func records(_ exercise: Int) async throws -> ExerciseRecords { try await api.records(exercise) }
 
@@ -250,6 +338,7 @@ final class AppModel {
             let kept = draft
             showSignIn()
             if let kept { try? drafts.save(kept) }
+            RestClock.shared.show(status(of: kept, problem: "Open Klift to sign in"))
             problem = KliftError.notSignedIn.localizedDescription
         } catch {
             problem = error.localizedDescription

@@ -32,6 +32,29 @@ public struct DraftSet: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+/// What the lock screen shows of the lift being logged.
+public struct LiftStatus: Codable, Hashable, Sendable {
+    public struct Next: Codable, Hashable, Sendable {
+        public let number: Int
+        public let weight: String
+        public let reps: String
+        public let isWarmup: Bool
+        public let step: Double
+
+        /// "102.5 kg × 5"
+        public var text: String { [weight.isEmpty ? "" : "\(weight) kg", reps.isEmpty ? "" : weight.isEmpty ? "\(reps) reps" : "× \(reps)"].filter { !$0.isEmpty }.joined(separator: " ") }
+    }
+
+    public let exercise: String
+    public let count: Int
+    /// Nil when every set is done: time to save.
+    public let next: Next?
+    public let toSave: Int
+    /// Seconds to rest after a working set.
+    public let rest: Int
+    public var problem: String?
+}
+
 public struct DraftProblem: LocalizedError, Equatable {
     public let message: String
     public var errorDescription: String? { message }
@@ -99,6 +122,19 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     }
 
     public mutating func toggleDone(_ id: UUID) { change(id) { $0.isDone.toggle() } }
+    /// The first set that is not ticked, with its number.
+    public var next: (number: Int, set: DraftSet)? {
+        sets.firstIndex { !$0.isDone }.map { ($0 + 1, sets[$0]) }
+    }
+
+    /// Nil unless a new lift is being logged.
+    public func status(rest: Int) -> LiftStatus? {
+        guard let exercise, entryId == nil else { return nil }
+        return LiftStatus(exercise: exercise.name, count: sets.count, next: next.map { number, set in
+            .init(number: number, weight: set.weight, reps: set.reps, isWarmup: set.isWarmup, step: exercise.step ?? 2.5)
+        }, toSave: countToSave, rest: rest)
+    }
+
     public mutating func toggleWarmup(_ id: UUID) { change(id) { $0.isWarmup.toggle() } }
     public mutating func nextSide(_ id: UUID) {
         change(id) { $0.side = switch $0.side { case nil: .left; case .left: .right; case .right: nil } }

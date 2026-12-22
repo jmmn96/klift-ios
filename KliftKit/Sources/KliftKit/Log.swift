@@ -110,8 +110,8 @@ public struct Routine: Decodable, Identifiable, Equatable, Sendable {
 
 public struct Settings: Decodable, Equatable, Sendable {
     public let bodyType: String?
-    public let restS: Int
-    public let exerciseRest: [Int: Int]
+    public let restS: Int // default rest after a working set
+    public internal(set) var exerciseRest: [Int: Int]
 }
 
 public struct TrainingSession: Decodable, Identifiable, Equatable, Sendable {

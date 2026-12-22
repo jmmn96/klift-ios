@@ -3,14 +3,14 @@ import KliftKit
 import SwiftUI
 
 struct BodyView: View {
-    @AppStorage("bodyMode") private var isShowingMuscles = false
+    @AppStorage("bodyShowsMuscles") private var isShowingMuscles = true
 
     var body: some View {
         List {
             Section {
                 Picker("Body", selection: $isShowingMuscles) {
-                    Text("Weight").tag(false)
                     Text("Muscles").tag(true)
+                    Text("Weight").tag(false)
                 }
                 .pickerStyle(.segmented)
             }

@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026 and 0029 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 and 0030 first.
 
 ## Rules
 
@@ -21,6 +21,15 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - `Log` is the whole `/bootstrap` answer. After a write, put the server's answer in it; a best that can go down is asked again.
 - The app opens on the open session, if there is one. What is typed but not saved is a `KeptFile`, deleted at sign-out.
+
+## Rest timer and lock screen (klift ADR 0030)
+
+- `RestClock` (in `Shared/`, built into the app and the widget) owns the timer, the notification and the Live Activity.
+  Its changes run one after the other; keep it so, or an old alert comes back.
+- Buttons on the Live Activity run in the app, which iOS may have to start for it: locked, without the log and without tokens.
+  `AppModel.change` then edits the kept lift. Only saving needs the tokens, and iOS asks for Face ID first.
+- iOS redraws the activity at the end of a rest up to two minutes late. Every state must make sense at 0:00.
+- `testRestTimer` kills the app before it taps the lock screen. Keep that: it is the normal case at the gym.
 
 ## Working here
 

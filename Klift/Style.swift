@@ -2,9 +2,6 @@ import KliftKit
 import SwiftUI
 
 extension Color {
-    static let rubber = Color(red: 0.082, green: 0.09, blue: 0.106) // the platform, #15171b
-    static let kliftRed = Color(red: 0.843, green: 0.149, blue: 0.118) // #d7261e
-
     /// Competition colours, as on the web.
     static func plate(_ kg: Double) -> Color {
         switch kg {

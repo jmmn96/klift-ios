@@ -1,16 +1,44 @@
 import KliftKit
 import SwiftUI
+import UserNotifications
 
 @main
 struct KliftApp: App {
     @State private var model = AppModel()
+    @Environment(\.scenePhase) private var phase
+
+    init() { UNUserNotificationCenter.current().delegate = AlertDelegate.shared }
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if model.isSignedIn { RootView() } else { SignInView() }
-            }
-            .environment(model)
+            Gate().environment(model).modifier(RestTaps())
+        }
+        .onChange(of: phase, initial: true) {
+            if phase == .active { model.readSignIn() }
+            RestClock.shared.setOnScreen(phase == .active)
+        }
+    }
+}
+
+/// The app, the sign-in screen, or nothing while the tokens can't be read yet.
+private struct Gate: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        switch model.isSignedIn {
+        case .some(true): RootView()
+        case .some(false): SignInView()
+        case .none: Color(.systemBackground)
+        }
+    }
+}
+
+/// Taps you feel in the last three seconds of a rest, and at the end.
+private struct RestTaps: ViewModifier {
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(trigger: RestClock.shared.lastSeconds) { (_: Int?, second: Int?) -> SensoryFeedback? in
+            guard let second else { return nil }
+            return second == 0 ? .success : .impact
         }
     }
 }
@@ -32,14 +60,15 @@ struct RootView: View {
             } else {
                 TabView(selection: $model.tab) {
                     Tab("Train", systemImage: "figure.strengthtraining.traditional", value: AppTab.train) {
-                        NavigationStack(path: $model.trainPath) { TrainView().routes() }
+                        NavigationStack(path: $model.trainPath) { TrainView().routes() }.modifier(RestInset())
                     }
-                    Tab("Exercises", systemImage: "dumbbell", value: AppTab.exercises) { NavigationStack { ExercisesView().routes() } }
-                    Tab("History", systemImage: "calendar", value: AppTab.history) { NavigationStack { HistoryView().routes() } }
-                    Tab("Records", systemImage: "trophy", value: AppTab.records) { NavigationStack { RecordsView().routes() } }
-                    Tab("Body", systemImage: "figure.arms.open", value: AppTab.body) { NavigationStack { BodyView().routes() } }
+                    Tab("Exercises", systemImage: "dumbbell", value: AppTab.exercises) { NavigationStack { ExercisesView().routes() }.modifier(RestInset()) }
+                    Tab("History", systemImage: "calendar", value: AppTab.history) { NavigationStack { HistoryView().routes() }.modifier(RestInset()) }
+                    Tab("Records", systemImage: "trophy", value: AppTab.records) { NavigationStack { RecordsView().routes() }.modifier(RestInset()) }
+                    Tab("Body", systemImage: "figure.arms.open", value: AppTab.body) { NavigationStack { BodyView().routes() }.modifier(RestInset()) }
                 }
                 .modifier(ShrinkingTabBar())
+                .modifier(RestAccessory())
             }
         }
         .sheet(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
@@ -87,15 +116,18 @@ private struct LoadingView: View {
 private struct Routes: ViewModifier {
     @Environment(AppModel.self) private var model
     @State private var isShowingSettings = false
+    @State private var isShowingTimer = false
 
     func body(content: Content) -> some View {
         content
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Timer", systemImage: "timer") { isShowingTimer = true }
                     Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
                 }
             }
             .sheet(isPresented: $isShowingSettings) { SettingsView() }
+            .sheet(isPresented: $isShowingTimer) { TimerView() }
             .refreshable { await model.load() }
             .navigationDestination(for: Route.self) { route in
                 switch route {
