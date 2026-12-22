@@ -41,7 +41,7 @@ public struct LiftSet: Codable, Equatable, Sendable {
     public var isWarmup: Bool
 }
 
-public struct Entry: Decodable, Identifiable, Equatable, Sendable {
+public struct Entry: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let sessionId: UUID?
     public let performedOn: String
@@ -65,7 +65,7 @@ public struct Entry: Decodable, Identifiable, Equatable, Sendable {
     }
 }
 
-public struct WodResult: Decodable, Identifiable, Equatable, Sendable {
+public struct WodResult: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let sessionId: UUID?
     public let performedOn: String
@@ -88,7 +88,7 @@ public struct WodResult: Decodable, Identifiable, Equatable, Sendable {
     public var scaleName: String { ["rx": "Rx", "rx_plus": "Rx+", "scaled": "Scaled"][scale] ?? scale }
 }
 
-public struct Wod: Decodable, Identifiable, Hashable, Sendable {
+public struct Wod: Codable, Identifiable, Hashable, Sendable {
     public let id: Int
     public let name: String
     public let category: String
@@ -97,8 +97,8 @@ public struct Wod: Decodable, Identifiable, Hashable, Sendable {
     public let timeCapS: Int?
 }
 
-public struct Routine: Decodable, Identifiable, Equatable, Sendable {
-    public struct Item: Decodable, Equatable, Sendable {
+public struct Routine: Codable, Identifiable, Equatable, Sendable {
+    public struct Item: Codable, Equatable, Sendable {
         public let exerciseId: Int?
         public let wodId: Int?
         public let sets: [PlannedSets]
@@ -108,13 +108,13 @@ public struct Routine: Decodable, Identifiable, Equatable, Sendable {
     public let items: [Item]
 }
 
-public struct Settings: Decodable, Equatable, Sendable {
+public struct Settings: Codable, Equatable, Sendable {
     public let bodyType: String?
     public let restS: Int // default rest after a working set
     public internal(set) var exerciseRest: [Int: Int]
 }
 
-public struct TrainingSession: Decodable, Identifiable, Equatable, Sendable {
+public struct TrainingSession: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let performedOn: String // a calendar day, "2026-12-22": no time and no time zone
     public let title: String
@@ -142,7 +142,7 @@ public struct TrainingSession: Decodable, Identifiable, Equatable, Sendable {
 }
 
 /// The user's log, as `/api/v1/bootstrap` returns it.
-public struct Log: Decodable, Equatable, Sendable {
+public struct Log: Codable, Equatable, Sendable {
     public private(set) var exercises: [Exercise]
     public private(set) var sessions: [TrainingSession]
     public private(set) var entries: [Entry]
@@ -229,7 +229,9 @@ public struct Log: Decodable, Equatable, Sendable {
     public mutating func removeResult(_ id: UUID) { results.removeAll { $0.id == id } }
 
     public mutating func put(_ wod: Wod) { if self.wod(wod.id) == nil { wods.append(wod) } }
-    public mutating func put(_ exercise: Exercise) { if self.exercise(exercise.id) == nil { exercises.append(exercise) } }
+    public mutating func put(_ exercise: Exercise) {
+        if let i = exercises.firstIndex(where: { $0.id == exercise.id }) { exercises[i] = exercise } else { exercises.append(exercise) }
+    }
 
     public mutating func put(_ routine: Routine) {
         if let i = routines.firstIndex(where: { $0.id == routine.id }) { routines[i] = routine } else { routines.append(routine) }
@@ -303,10 +305,10 @@ public func calendarDate(_ day: String) -> Date? {
     return gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
 }
 
-/// The seven days of this week, from Monday.
-public func thisWeek(_ now: Date) -> [String] {
+/// The seven days of this week, from Monday. -1 is last week.
+public func thisWeek(_ now: Date, addingWeeks weeks: Int = 0) -> [String] {
     let sinceMonday = (gregorian.component(.weekday, from: now) + 5) % 7
-    return (0..<7).map { calendarDay(now, addingDays: $0 - sinceMonday) }
+    return (0..<7).map { calendarDay(now, addingDays: 7 * weeks + $0 - sinceMonday) }
 }
 
 /// 100, 102.5 or 61.25: at most two decimals, and none that say nothing.

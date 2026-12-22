@@ -1,0 +1,43 @@
+import Foundation
+
+/// A new record, as the screen and the shared image show it (klift ADR 0022). It holds nothing else about you.
+public struct Celebration: Identifiable, Equatable, Sendable {
+    public let id = UUID()
+    public let title: String
+    public let big: String
+    public let unit: String
+    public let gain: String
+    public let old: String
+    public let oldDay: String?
+    public let day: String
+    /// To draw the bar. Nil for lifts without one.
+    public let barWeight: Double?
+
+    /// `bests` is everything logged before this lift.
+    public init?(_ entry: Entry, before bests: Bests?) {
+        switch bests?.record(in: entry.sets) {
+        case .weight(let set, let old):
+            (big, unit, gain) = (plain(set.weightKg), "kg × \(set.reps)", "+\(plain(set.weightKg - old.weightKg)) kg")
+            (self.old, oldDay) = ("\(plain(old.weightKg)) kg × \(old.reps)", old.performedOn)
+            barWeight = entry.exercise.isBarbell ? set.weightKg : nil
+        case .reps(let reps, let old):
+            (big, unit, gain, self.old, oldDay, barWeight) = (String(reps), "reps", "+\(reps - old)", "\(old) reps", nil, nil)
+        case nil: return nil
+        }
+        (title, day) = (entry.exercise.name, entry.performedOn)
+    }
+
+    /// A result is a record when it beats the best one of the same named WOD and scale.
+    public init?(_ result: WodResult, beating best: WodResult?) {
+        guard result.wodId != nil, let best, best.scale == result.scale, result.isBetter(than: best) else { return nil }
+        (title, big, unit, day) = ("\(result.title) (\(result.scaleName))", result.score, "", result.performedOn)
+        (old, oldDay, barWeight) = (best.score, best.performedOn, nil)
+        gain = switch result.scoreType {
+        case "time": if let new = result.timeS, let old = best.timeS, !result.capped, !best.capped { "\(clockText(Double(old - new))) faster" } else { "" }
+        case "reps": "+\((result.reps ?? 0) - (best.reps ?? 0))"
+        case "load": "+\(plain((result.loadKg ?? 0) - (best.loadKg ?? 0))) kg"
+        case "calories", "distance": "+\(plain((result.amount ?? 0) - (best.amount ?? 0)))"
+        default: "" // rounds and reps: no one number says it
+        }
+    }
+}

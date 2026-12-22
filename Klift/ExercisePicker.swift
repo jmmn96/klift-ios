@@ -17,7 +17,11 @@ struct ExercisePicker: View {
             Section(isSearching ? (found.isEmpty ? "" : "Exercises") : "Recent lifts") {
                 ForEach(found) { exercise in
                     Button { onPick(exercise) } label: {
-                        LabeledContent(exercise.name, value: exercise.category).contentShape(.rect)
+                        HStack(spacing: 12) {
+                            LiftPicture(exercise: exercise)
+                            LabeledContent(exercise.name, value: exercise.category)
+                        }
+                        .contentShape(.rect)
                     }
                     .tint(.primary)
                 }

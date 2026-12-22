@@ -12,6 +12,12 @@ public struct NewExercise: Encodable, Equatable, Sendable {
 
     public init(name: String) { self.name = name.trimmed }
 
+    /// To change the muscles of one you made.
+    public init(_ exercise: Exercise) {
+        (name, equipment, unilateral) = (exercise.name, exercise.equipment, exercise.unilateral)
+        (primaryMuscles, secondaryMuscles) = (exercise.primaryMuscles, exercise.secondaryMuscles)
+    }
+
     public func isPrimary(_ muscle: Muscle) -> Bool { primaryMuscles.contains(muscle.rawValue) }
     public func isSecondary(_ muscle: Muscle) -> Bool { secondaryMuscles.contains(muscle.rawValue) }
 

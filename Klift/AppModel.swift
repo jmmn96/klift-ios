@@ -7,10 +7,20 @@ final class AppModel: LiftActions {
     /// Nil while the tokens can't be read: a button on the lock screen can start the app while the iPhone is locked.
     private(set) var isSignedIn: Bool?
     private(set) var isBusy = false
-    private(set) var log: Log?
+    private(set) var log: Log? {
+        didSet { keepCopy() }
+    }
+    /// The log shown is the copy on this phone: the fresh one is not in yet, or can't be reached (klift ADR 0023).
+    private(set) var isCopy = false
+    private(set) var isRefreshing = false
+    /// A new record to show, once the screen it was saved from has closed.
+    var celebration: Celebration?
     var tab = AppTab.train
     var trainPath: [Route] = []
     var problem: String?
+
+    /// The set to open the editor on, when one was tapped.
+    var firstSet: Int?
 
     /// The lift in the editor. Every change is kept on the phone, so closing the app loses nothing.
     var draft: LiftDraft? {
@@ -39,6 +49,9 @@ final class AppModel: LiftActions {
     private let api: API
     private let drafts = KeptFile<LiftDraft>("lift-draft")
     private let plans = KeptFile<Plan>("plan")
+    private let copies = LogCopy()
+    private var copying: Task<Void, Never>?
+    private var refreshing: Task<Void, any Error>?
     private let wodDrafts = KeptFile<WodDraft>("wod-draft")
     private let routineDrafts = KeptFile<RoutineDraft>("routine-draft")
 
@@ -53,7 +66,8 @@ final class AppModel: LiftActions {
         #endif
         store = local == nil ? KeychainTokenStore() : LocalServerStore()
         account = Account(store: store, http: http)
-        api = API(base: local ?? Self.server, http: http, account: account)
+        web = local ?? Self.server
+        api = API(base: web, http: http, account: account)
         RestClock.shared.actions = self
         readSignIn() // at once, so a signed-in user never sees the sign-in screen flash by
     }
@@ -76,7 +90,7 @@ final class AppModel: LiftActions {
     // MARK: Sign-in
 
     func signIn(with browser: WebAuthenticationSession) async {
-        await run {
+        await run(needsFresh: false) {
             let attempt = try SignInAttempt(config: try await self.api.signInConfig())
             // Ephemeral: no cookie is left behind, so signing out here really asks for the password next time.
             let callback = try await browser.authenticate(using: attempt.url, callback: .customScheme(SignInAttempt.scheme),
@@ -87,7 +101,9 @@ final class AppModel: LiftActions {
     }
 
     func signOut() async {
-        await run {
+        await run(needsFresh: false) {
+            self.refreshing?.cancel()
+            self.copying?.cancel()
             try self.drafts.save(nil)
             try self.plans.save(nil)
             try self.wodDrafts.save(nil)
@@ -102,38 +118,75 @@ final class AppModel: LiftActions {
     }
 
     private func showSignIn() {
-        (log, trainPath, tab, isSignedIn) = (nil, [], .train, false)
+        (log, trainPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .train, false, false, nil)
+        try? copies.clear()
+        UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft) = (nil, nil, nil)
     }
 
     // MARK: The log
 
+    /// Shows the copy on this phone at once, if there is one, and gets the fresh log.
     func load() async {
-        await run {
-            let log = try await self.api.log()
-            guard self.log == nil else {
-                self.log = log
-                return
+        if log == nil, let copy = copies.load(), (try? open(copy, isCopy: true)) == true { isCopy = true }
+        if log == nil {
+            await run(needsFresh: false) { try await self.refresh() }
+        } else if !isBusy {
+            do {
+                try await refresh()
+                problem = nil
+            } catch {
+                show(error)
             }
-            let (wod, routine) = (try self.wodDrafts.load(), try self.routineDrafts.load())
-            let (kept, plan) = (try self.drafts.load(), try self.plans.load()) // before anything is shown: a try again reads them too
-            self.log = log
-            self.plan = plan.flatMap { log.session($0.sessionId) == nil ? nil : $0 }
-            // Back to where you were at the gym: the open session, and the lift that was being logged.
-            if let kept {
-                if log.session(kept.sessionId) != nil {
-                    self.trainPath = [.session(kept.sessionId)]
-                    self.draft = kept
-                } else {
-                    try self.drafts.save(nil)
-                }
-            } else if let open = self.openSession {
-                self.trainPath = [.session(open.id)]
+        }
+    }
+
+    /// Everyone who needs the fresh log at the same moment waits for one answer.
+    private func refresh() async throws {
+        if let refreshing { return try await refreshing.value }
+        isRefreshing = true
+        let task = Task {
+            let fresh = try await self.api.log()
+            self.isCopy = false // first: the copy on the phone is written when the log changes, but never from a copy
+            if self.log == nil { _ = try self.open(fresh, isCopy: false) } else { self.log = fresh }
+        }
+        refreshing = task
+        defer { (refreshing, isRefreshing) = (nil, false) }
+        try await task.value
+    }
+
+    /// The first log after a launch: back to where you were at the gym, the open session and what was being written.
+    /// False for a copy that misses that session: showing it would throw the lift away.
+    private func open(_ log: Log, isCopy: Bool) throws -> Bool {
+        let (wod, routine) = (try wodDrafts.load(), try routineDrafts.load())
+        let (kept, plan) = (try drafts.load(), try plans.load()) // before anything is shown: a try again reads them too
+        if isCopy, [kept?.sessionId, plan?.sessionId, wod?.sessionId].compactMap(\.self).contains(where: { log.session($0) == nil }) { return false }
+        self.log = log
+        self.plan = plan.flatMap { log.session($0.sessionId) == nil ? nil : $0 }
+        if let kept {
+            if log.session(kept.sessionId) != nil {
+                trainPath = [.session(kept.sessionId)]
+                draft = kept
+            } else {
+                try drafts.save(nil)
             }
-            if self.draft == nil {
-                RestClock.shared.show(nil)
-                (self.wodDraft, self.routineDraft) = (wod, wod == nil ? routine : nil)
-            }
+        } else if let open = openSession {
+            trainPath = [.session(open.id)]
+        }
+        if draft == nil {
+            RestClock.shared.show(nil)
+            (wodDraft, routineDraft) = (wod, wod == nil ? routine : nil)
+        }
+        return true
+    }
+
+    /// Writes the copy a moment after the last change, off the main thread.
+    private func keepCopy() {
+        copying?.cancel()
+        guard let log, !isCopy else { return }
+        copying = Task.detached { [copies] in
+            try? await Task.sleep(for: .seconds(0.8))
+            if !Task.isCancelled { try? copies.save(log) }
         }
     }
 
@@ -322,6 +375,7 @@ final class AppModel: LiftActions {
                 }
             }
             if draft.entryId == nil {
+                self.celebration = Celebration(entry, before: self.log?.bests[entry.exercise.id])
                 self.log?.add(entry)
             } else {
                 self.log?.put(entry)
@@ -353,6 +407,9 @@ final class AppModel: LiftActions {
                 }
             }
             if let wod = saved.wod { self.log?.put(wod) }
+            if draft.resultId == nil, let id = saved.result.wodId {
+                self.celebration = Celebration(saved.result, beating: self.log?.bestResults(of: id).first { $0.scale == saved.result.scale })
+            }
             self.log?.put(saved.result)
             self.wodDraft = nil
             // Without a session the server chose or made one
@@ -401,6 +458,43 @@ final class AppModel: LiftActions {
         return made
     }
 
+    func setMuscles(_ choice: NewExercise, of exercise: Int) async -> Bool {
+        await run { self.log?.put(try await self.api.setMuscles(choice, of: exercise)) }
+    }
+
+    // MARK: CSV
+
+    func exportLifts() async -> Data? {
+        var csv: Data?
+        await run(needsFresh: false) { csv = try await self.api.exportLifts() }
+        return csv
+    }
+
+    func checkImport(_ csv: Data) async -> ImportReport? {
+        var report: ImportReport?
+        await run { report = try await self.api.importLifts(csv, isCheck: true) }
+        return report
+    }
+
+    func importLifts(_ csv: Data, creatingMissing: Bool) async -> ImportReport? {
+        var report: ImportReport?
+        await run {
+            report = try await self.api.importLifts(csv, isCheck: false, createMissing: creatingMissing)
+            self.log = try await self.api.log()
+        }
+        return report
+    }
+
+    func undoImport(_ id: UUID) async -> Bool {
+        await run {
+            try await self.api.undoImport(id)
+            self.log = try await self.api.log()
+        }
+    }
+
+    /// Where the web app is: it draws the lifts.
+    let web: URL
+
     private func refreshBests(_ exercises: Set<Int?>) async {
         for id in exercises.compactMap(\.self) {
             if let records = try? await api.records(id) { log?.setBests(records, of: id) }
@@ -409,19 +503,29 @@ final class AppModel: LiftActions {
 
     // MARK: -
 
-    /// False when it did not work. `problem` then says why.
+    /// False when it did not work. `problem` then says why. A change needs the fresh log first: made on the copy, it
+    /// could be lost under the answer that is still on its way.
     @discardableResult
-    private func run(_ work: () async throws -> Void) async -> Bool {
+    private func run(needsFresh: Bool = true, _ work: () async throws -> Void) async -> Bool {
         guard !isBusy else { return false }
         isBusy = true
         problem = nil
         defer { isBusy = false }
         do {
+            if needsFresh, isCopy || refreshing != nil { try await refresh() }
             try await work()
             return true
-        } catch is CancellationError {
-        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-        } catch KliftError.notSignedIn {
+        } catch {
+            show(error)
+            return false
+        }
+    }
+
+    private func show(_ error: any Error) {
+        switch error {
+        case is CancellationError: break
+        case let error as ASWebAuthenticationSessionError where error.code == .canceledLogin: break
+        case KliftError.notSignedIn:
             // What is being written stays on the phone: it opens again after signing in.
             let (kept, wod, routine) = (draft, wodDraft, routineDraft)
             showSignIn()
@@ -430,9 +534,7 @@ final class AppModel: LiftActions {
             if let routine { try? routineDrafts.save(routine) }
             RestClock.shared.show(status(of: kept, problem: "Open Klift to sign in"))
             problem = KliftError.notSignedIn.localizedDescription
-        } catch {
-            problem = error.localizedDescription
+        default: problem = error.localizedDescription
         }
-        return false
     }
 }

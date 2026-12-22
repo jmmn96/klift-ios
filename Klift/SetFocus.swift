@@ -9,6 +9,8 @@ struct SetFocus: View {
     @FocusState private var isTyping: Bool
     @State private var chosen: UUID?
     @State private var hidesRest = false
+    @State private var showsDetails = false
+    @State private var showsMovement = false
     let draft: LiftDraft
     let exercise: Exercise
     let onChange: () -> Void
@@ -30,6 +32,11 @@ struct SetFocus: View {
         .environment(\.colorScheme, .dark)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .disabled(model.isBusy)
+        .onAppear {
+            if let first = model.firstSet, draft.sets.indices.contains(first) { chosen = draft.sets[first].id }
+            model.firstSet = nil
+        }
+        .sheet(isPresented: $showsDetails) { LiftDetailsSheet(exercise: exercise, session: draft.sessionId) }
     }
 
     private func oneSet(_ set: DraftSet) -> some View {
@@ -41,7 +48,7 @@ struct SetFocus: View {
             ScrollView {
                 VStack(spacing: isShort ? 8 : 12) {
                     heading.lineLimit(isShort ? 1 : 2)
-                    progress(current: set)
+                    progress(current: set, isShort: isShort)
                     Spacer(minLength: 0)
                     weight(set, number, size: isShort ? 88 : space.size.height < 640 ? 100 : 116)
                     if !isTyping {
@@ -89,22 +96,34 @@ struct SetFocus: View {
         return "\(dayText(last.performedOn)): \(last.summary)"
     }
 
-    /// One bar per set. Tapping one opens it.
-    private func progress(current: DraftSet) -> some View {
-        HStack(spacing: 6) {
-            ForEach(Array(draft.sets.enumerated()), id: \.element.id) { index, set in
-                Button { chosen = set.id } label: {
-                    Capsule()
-                        .fill(set.isDone ? Color.green : set.id == current.id ? .white : .white.opacity(0.22))
-                        .frame(height: 6)
-                        .frame(maxWidth: .infinity, minHeight: 28)
-                        .contentShape(.rect)
+    /// The whole lift as cells, or as thin bars on a short screen. Tapping one opens it.
+    @ViewBuilder private func progress(current: DraftSet, isShort: Bool) -> some View {
+        let sets = Array(draft.sets.enumerated())
+        if isShort || sets.count > 5 {
+            HStack(spacing: 6) {
+                ForEach(sets, id: \.element.id) { index, set in
+                    cell(index, set) {
+                        Capsule().fill(set.isDone ? Color.green : set.id == current.id ? .white : .white.opacity(0.22))
+                            .frame(height: 6).frame(maxWidth: .infinity, minHeight: 28).contentShape(.rect)
+                    }
                 }
-                .accessibilityLabel("Show set \(index + 1)")
-                .accessibilityValue(set.isDone ? "done" : "not done")
+            }
+        } else {
+            LazyVGrid(columns: SetCell.columns(sets.count), spacing: 6) {
+                ForEach(sets, id: \.element.id) { index, set in
+                    cell(index, set) {
+                        SetCell(weight: parseNumber(set.weight) ?? 0, reps: set.reps, isWarmup: set.isWarmup, state: set.isDone ? .done : set.id == current.id ? .current : .planned, height: 48)
+                    }
+                }
             }
         }
-        .buttonStyle(.plain)
+    }
+
+    private func cell(_ index: Int, _ set: DraftSet, @ViewBuilder _ look: () -> some View) -> some View {
+        Button { chosen = set.id } label: { look() }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show set \(index + 1)")
+            .accessibilityValue(set.isDone ? "done" : "not done")
     }
 
     private func weight(_ set: DraftSet, _ number: Int, size: Double) -> some View {
@@ -128,7 +147,9 @@ struct SetFocus: View {
         if exercise.isBarbell {
             let plates = parseNumber(set.weight).flatMap { PlateLoad(total: $0, bar: bar) }
             VStack(spacing: 10) {
-                BarView(plates: plates?.plates ?? []) { model.draft?.nudge(set.id, by: -2 * $0, bar: bar) }.opacity(plates == nil ? 0.45 : 1)
+                if showsMovement { MoveView(exercise: exercise, height: isShort ? 76 : 130) } else {
+                    BarView(plates: plates?.plates ?? []) { model.draft?.nudge(set.id, by: -2 * $0, bar: bar) }.opacity(plates == nil ? 0.45 : 1)
+                }
                 Text(plates.map { $0.plates.isEmpty ? "Empty \(plain(bar)) kg bar" : "\(plain(bar)) kg bar + \($0.plates.map(plain).joined(separator: " · ")) each side" } ?? "Tap a plate, or type a weight")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if !isShort {
@@ -146,8 +167,11 @@ struct SetFocus: View {
                     .buttonStyle(.plain)
                 }
             }
-        } else if let caption = ["dumbbell": "Weight per hand", "kettlebell": "Weight per bell", "bodyweight": "Add kg only if you load it"][exercise.equipment] {
-            Text(caption).font(.subheadline).foregroundStyle(.secondary)
+        } else {
+            if !isShort { MoveView(exercise: exercise, height: 170) }
+            if let caption = ["dumbbell": "Weight per hand", "kettlebell": "Weight per bell", "bodyweight": "Add kg only if you load it"][exercise.equipment] {
+                Text(caption).font(.subheadline).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -177,6 +201,8 @@ struct SetFocus: View {
             if exercise.unilateral {
                 mark(set.side == .left ? "Left" : set.side == .right ? "Right" : "Both sides", isOn: set.side != nil) { model.draft?.nextSide(set.id) }
             }
+            if exercise.isBarbell, Drawings.shared.pictures[exercise.name] != nil { mark("Movement", isOn: showsMovement) { showsMovement.toggle() } }
+            mark("Details", isOn: false) { showsDetails = true }
             mark("Add set", isOn: false) {
                 model.draft?.addSet()
                 chosen = nil
@@ -186,7 +212,7 @@ struct SetFocus: View {
 
     private func mark(_ text: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(isOn ? Color.rubber : .white).padding(.horizontal, 14).frame(minHeight: 44)
+            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(isOn ? Color.rubber : .white).padding(.horizontal, 12).frame(minHeight: 44).lineLimit(1).minimumScaleFactor(0.8)
                 .background(isOn ? Color.white : .white.opacity(0.08), in: .capsule)
         }
         .buttonStyle(.plain)

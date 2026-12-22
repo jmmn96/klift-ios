@@ -1,6 +1,6 @@
 import Foundation
 
-public struct WeighIn: Decodable, Equatable, Sendable, Identifiable {
+public struct WeighIn: Codable, Equatable, Sendable, Identifiable {
     public let measuredOn: String
     public let weightKg: Double
     public var id: String { measuredOn }

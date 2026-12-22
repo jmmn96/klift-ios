@@ -74,6 +74,13 @@ public struct Plan: Codable, Equatable, Sendable {
 }
 
 extension Log {
+    /// The sets that logging this planned lift would fill in. Nothing here is done yet.
+    public func plannedSets(_ exercise: Exercise, lines: [PlannedSets], in session: TrainingSession) -> [(weight: Double, reps: Int, isWarmup: Bool)] {
+        var draft = LiftDraft(sessionId: session.id)
+        draft.pick(exercise, lastTime: lastTime(exercise.id, before: session), planned: lines)
+        return draft.sets.compactMap { set in parseNumber(set.reps).map { (parseNumber(set.weight) ?? 0, Int($0), set.isWarmup) } }
+    }
+
     /// The lifts of a session, each once, in order: what Repeat plans.
     public func planToRepeat(_ session: UUID) -> [PlanItem] {
         var seen = Set<Int>()

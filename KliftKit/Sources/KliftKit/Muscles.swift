@@ -37,8 +37,11 @@ public struct MuscleWork: Sendable {
     public var target: Double { Self.weeklyTarget * Double(days) / 7 }
 
     public init(_ log: Log, days: Int, until now: Date) {
+        self.init(log, from: calendarDay(now, addingDays: 1 - days), to: calendarDay(now), days: days)
+    }
+
+    init(_ log: Log, from: String, to: String, days: Int) {
         self.days = days
-        let from = calendarDay(now, addingDays: 1 - days), to = calendarDay(now)
         let known = Dictionary(log.exercises.map { ($0.id, $0) }) { first, _ in first }
         for entry in log.entries where (from...to).contains(entry.performedOn) {
             let exercise = known[entry.exercise.id] ?? entry.exercise

@@ -146,6 +146,23 @@ public actor API {
         }
     }
 
+    public func setMuscles(_ choice: NewExercise, of exercise: Int) async throws -> Exercise {
+        struct Body: Encodable { let primaryMuscles, secondaryMuscles: [String] }
+        return try decode(try await write("PUT", "exercises/\(exercise)/muscles", Body(primaryMuscles: choice.primaryMuscles, secondaryMuscles: choice.secondaryMuscles)))
+    }
+
+    /// Every lift as CSV (klift ADR 0015).
+    public func exportLifts() async throws -> Data { try await read(try await request("export/lifts.csv")) }
+
+    /// A check first, then all or nothing. Lifts that are in the log already are skipped, so trying again is safe.
+    public func importLifts(_ csv: Data, isCheck: Bool, createMissing: Bool = false) async throws -> ImportReport {
+        try decode(try await write("POST", "import/lifts.csv", query: [.init(name: "dry_run", value: "\(isCheck)"), .init(name: "create_missing", value: "\(createMissing)")],
+                                   data: csv, type: "text/csv"))
+    }
+
+    /// Deletes every lift an import added.
+    public func undoImport(_ id: UUID) async throws { try await delete("imports/\(id.uuidString.lowercased())") }
+
     public func create(_ exercise: NewExercise) async throws -> Exercise {
         do {
             return try decode(try await write("POST", "exercises", exercise))
@@ -238,14 +255,19 @@ public actor API {
     /// Writes go out once. The database pauses after 5 idle minutes, which is a normal rest between lifts,
     /// so after 4 a small read wakes it first.
     private func write(_ method: String, _ path: String, _ body: (some Encodable)?) async throws -> Data {
+        try await write(method, path, data: try body.map { try Self.encoder.encode($0) }, type: "application/json")
+    }
+
+    private func write(_ method: String, _ path: String, query: [URLQueryItem] = [], data: Data?, type: String) async throws -> Data {
         if lastAnswer.map({ now().timeIntervalSince($0) > 240 }) ?? true {
             _ = try await read(try await request("settings"))
             lastAnswer = now()
         }
         var request = try await request(path, method)
-        if let body {
-            request.httpBody = try Self.encoder.encode(body)
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !query.isEmpty { request.url?.append(queryItems: query) }
+        if let data {
+            request.httpBody = data
+            request.setValue(type, forHTTPHeaderField: "Content-Type")
         }
         let answer: (body: Data, status: Int)
         do { answer = try await http.send(request) } catch KliftError.noAnswer { throw KliftError.notConfirmed }
