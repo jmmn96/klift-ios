@@ -1,49 +1,100 @@
 import Foundation
 
-public struct TrainingSession: Decodable, Identifiable, Equatable, Sendable {
-    public let id: UUID
-    public let performedOn: String // a calendar day, "2026-12-22": no time and no time zone
-    public let title: String
-
-    enum CodingKeys: String, CodingKey { case id, performedOn = "performed_on", title }
-
-    /// Noon on that day here, for showing it. Nil if the server sent something else.
-    public var day: Date? {
-        let parts = performedOn.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        return Calendar(identifier: .gregorian)
-            .date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
-    }
-}
-
 /// Calls to `/api/v1`. It sends the access token only (klift ADR 0017).
-public struct API: Sendable {
+public actor API {
     private let base: URL
     private let http: any HTTP
     private let account: Account
+    private let now: @Sendable () -> Date
     private let wait: @Sendable (Duration) async throws -> Void
+    private var lastAnswer: Date? // from the database, not just the server
 
-    public init(base: URL, http: any HTTP, account: Account,
+    public init(base: URL, http: any HTTP, account: Account, now: @escaping @Sendable () -> Date = { Date() },
                 wait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
-        (self.base, self.http, self.account, self.wait) = (base, http, account, wait)
+        (self.base, self.http, self.account, self.now, self.wait) = (base, http, account, now, wait)
     }
 
     public func signInConfig() async throws -> SignInConfig {
-        let config: SignInConfig = try decode(try await send(URLRequest(url: base.appending(path: "api/v1/config"))))
-        guard config.usesHTTPS else { throw KliftError.badAnswer }
+        let data = try await read(URLRequest(url: base.appending(path: "api/v1/config")))
+        guard let config = try? JSONDecoder().decode(SignInConfig.self, from: data), config.usesHTTPS else {
+            throw KliftError.badAnswer
+        }
         return config
     }
 
-    /// Newest first.
-    public func latestSessions(limit: Int = 20) async throws -> [TrainingSession] {
-        let url = base.appending(path: "api/v1/sessions").appending(queryItems: [.init(name: "limit", value: "\(limit)")])
-        var request = URLRequest(url: url)
-        request.setValue("Bearer \(try await account.accessToken())", forHTTPHeaderField: "Authorization")
-        return try decode(try await send(request))
+    /// Everything the app shows, in one call.
+    public func log() async throws -> Log {
+        let data = try await read(try await request("bootstrap"))
+        lastAnswer = now()
+        return try decode(data)
     }
 
-    /// For reads only: a paused database can outlast API Gateway's 30 s, so 503 and 504 are tried again.
-    private func send(_ request: URLRequest) async throws -> Data {
+    public func startSession(title: String) async throws -> TrainingSession {
+        struct Body: Encodable { let performedOn, title: String; let startedAt: Date }
+        return try decode(try await write("POST", "sessions", Body(performedOn: calendarDay(now()), title: title.trimmed, startedAt: now())))
+    }
+
+    /// PUT replaces every field, so the ones that stay the same are sent too.
+    public func finish(_ session: TrainingSession) async throws -> TrainingSession {
+        struct Body: Encodable { let performedOn, title, notes: String; let startedAt: Date?; let endedAt: Date }
+        let end = max(now(), session.startedAt ?? .distantPast) // the web may run on a clock a little ahead
+        return try decode(try await write("PUT", "sessions/\(session.id.uuidString.lowercased())", Body(
+            performedOn: session.performedOn, title: session.title, notes: session.notes, startedAt: session.startedAt, endedAt: end)))
+    }
+
+    /// Saves a lift, and never twice. A new lift can arrive while its answer gets lost on the way back, so
+    /// before another try the log is read again: if the lift is there, that one is used. `keep` stores the
+    /// draft before the first try, so this also holds when the app is closed in between.
+    public func save(_ draft: LiftDraft, in log: Log, keep: @Sendable (LiftDraft) async throws -> Void) async throws -> Entry {
+        guard let exercise = draft.exercise else { throw DraftProblem(message: "Pick an exercise") }
+        let body = EntryBody(sessionId: draft.sessionId, exerciseId: exercise.id, notes: draft.notes.trimmed, sets: try draft.setsToSave())
+        if let id = draft.entryId { return try await update(id, body) }
+
+        var before = Set(log.entries(in: draft.sessionId).map(\.id))
+        if let tried = draft.before {
+            before = tried
+            if let arrived = try await self.log().arrived(body, before) { return try await match(arrived, body) }
+        } else {
+            var marked = draft
+            marked.before = before
+            try await keep(marked)
+        }
+        do {
+            return try decode(try await write("POST", "entries", body))
+        } catch KliftError.notConfirmed {
+            guard let fresh = try? await self.log(), let arrived = fresh.arrived(body, before) else { throw KliftError.notConfirmed }
+            return try await match(arrived, body)
+        }
+    }
+
+    public func deleteEntry(_ id: UUID) async throws {
+        do {
+            _ = try await write("DELETE", "entries/\(id.uuidString.lowercased())", Optional<String>.none)
+        } catch KliftError.server(404) {} // already gone
+    }
+
+    // MARK: -
+
+    struct EntryBody: Encodable { let sessionId: UUID; let exerciseId: Int; let notes: String; let sets: [LiftSet] }
+
+    private func update(_ id: UUID, _ body: EntryBody) async throws -> Entry {
+        try decode(try await write("PUT", "entries/\(id.uuidString.lowercased())", body))
+    }
+
+    /// The first try arrived. If the sets were changed since, it gets the new ones.
+    private func match(_ entry: Entry, _ body: EntryBody) async throws -> Entry {
+        entry.sets == body.sets && entry.notes == body.notes ? entry : try await update(entry.id, body)
+    }
+
+    private func request(_ path: String, _ method: String = "GET") async throws -> URLRequest {
+        var request = URLRequest(url: base.appending(path: "api/v1/\(path)"))
+        request.httpMethod = method
+        request.setValue("Bearer \(try await account.accessToken())", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    /// Reads can be repeated: a paused database can outlast API Gateway's 30 s, so 503 and 504 are tried again.
+    private func read(_ request: URLRequest) async throws -> Data {
         for attempt in 1...3 {
             let (body, status) = try await http.send(request)
             switch status {
@@ -56,7 +107,61 @@ public struct API: Sendable {
         throw KliftError.databaseAsleep
     }
 
+    /// Writes go out once. The database pauses after 5 idle minutes, which is a normal rest between lifts,
+    /// so after 4 a small read wakes it first.
+    private func write(_ method: String, _ path: String, _ body: (some Encodable)?) async throws -> Data {
+        if lastAnswer.map({ now().timeIntervalSince($0) > 240 }) ?? true {
+            _ = try await read(try await request("settings"))
+            lastAnswer = now()
+        }
+        var request = try await request(path, method)
+        if let body {
+            request.httpBody = try Self.encoder.encode(body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let answer: (body: Data, status: Int)
+        do { answer = try await http.send(request) } catch KliftError.noAnswer { throw KliftError.notConfirmed }
+        switch answer.status {
+        case 200...299:
+            lastAnswer = now()
+            return answer.body
+        case 401: throw KliftError.notSignedIn
+        case 500, 502, 503, 504: throw KliftError.notConfirmed
+        default: throw KliftError.server(answer.status)
+        }
+    }
+
     private func decode<T: Decodable>(_ data: Data) throws -> T {
-        do { return try JSONDecoder().decode(T.self, from: data) } catch { throw KliftError.badAnswer }
+        do { return try Self.decoder.decode(T.self, from: data) } catch { throw KliftError.badAnswer }
+    }
+
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var value = encoder.singleValueContainer()
+            try value.encode(date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+        }
+        return encoder
+    }()
+
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let text = try decoder.singleValueContainer().decode(String.self)
+            for fraction in [true, false] { // Python leaves the fraction out when it is zero
+                if let date = try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: fraction)) { return date }
+            }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "not a time: \(text)"))
+        }
+        return decoder
+    }()
+}
+
+extension Log {
+    /// A lift of this exercise that was not in the session before the first try to save it.
+    func arrived(_ body: API.EntryBody, _ before: Set<UUID>) -> Entry? {
+        entries(in: body.sessionId).last { $0.exercise.id == body.exerciseId && !before.contains($0.id) }
     }
 }

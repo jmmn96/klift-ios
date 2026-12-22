@@ -15,10 +15,20 @@ With a free Apple ID the app stops opening after 7 days. Run it again from Xcode
 
 ## Tests
 
-`cd KliftKit && swift test` runs on the Mac, without a simulator.
+`cd KliftKit && swift test` runs on the Mac, without a simulator. CI runs these.
+
+The UI test taps through a whole session against a Klift server on your Mac with `AUTH_MODE=dev`, never
+the live one. It needs an earlier session called "Snatch + squat" with a back squat in it (a 60 kg warm-up
+set and three sets of 100 kg × 5). Without a server it is skipped:
+
+    TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
+      -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'
+
+Debug builds also use that server when `KLIFT_LOCAL_SERVER` is set in the scheme's environment.
 
 ## Layout
 
 - `Klift/`: the app's screens. New files here join the build by themselves.
 - `KliftKit/`: everything that needs no screen (sign-in, tokens, API calls), with its tests.
+- `KliftUITests/`: the UI test.
 - `Config/`: build settings. `Klift.xcconfig` is shared; `Local.xcconfig` is yours.

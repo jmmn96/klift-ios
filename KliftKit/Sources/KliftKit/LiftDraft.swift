@@ -1,0 +1,172 @@
+import Foundation
+
+/// One row of the lift being logged. Numbers stay text, exactly as typed, until they are saved.
+public struct DraftSet: Codable, Identifiable, Equatable, Sendable {
+    public enum Field: Sendable, Hashable { case weight, reps, rpe }
+
+    public let id: UUID
+    public internal(set) var weight = ""
+    public internal(set) var reps = ""
+    public internal(set) var rpe = ""
+    public internal(set) var side: Side?
+    public internal(set) var isWarmup = false
+    public internal(set) var isDone = false
+    /// Filled in from last time, and nobody has said yet that it was done (klift ADR 0021).
+    public internal(set) var isSuggested = false
+
+    init() { id = UUID() }
+
+    init(_ set: LiftSet) {
+        self.init()
+        weight = set.weightKg > 0 ? plain(set.weightKg) : ""
+        reps = String(set.reps)
+        rpe = set.rpe.map(plain) ?? ""
+        (side, isWarmup) = (set.side, set.isWarmup)
+    }
+
+    /// Will this set be saved?
+    public var counts: Bool { (number(reps) ?? 0) >= 0.5 && (!isSuggested || isDone) }
+
+    public subscript(field: Field) -> String {
+        switch field { case .weight: weight; case .reps: reps; case .rpe: rpe }
+    }
+}
+
+public struct DraftProblem: LocalizedError, Equatable {
+    public let message: String
+    public var errorDescription: String? { message }
+}
+
+/// The lift being logged or changed. It is kept on the phone until it is saved or thrown away.
+public struct LiftDraft: Codable, Equatable, Sendable {
+    public let sessionId: UUID
+    public let entryId: UUID? // nil for a new lift
+    public private(set) var exercise: Exercise?
+    public private(set) var sets: [DraftSet]
+    public var notes: String
+    private var original: Original?
+    /// The lifts in the session before the first try to save this one. Set once a save was tried, so a
+    /// later try can tell whether the first one arrived after all.
+    var before: Set<UUID>?
+
+    private struct Original: Codable, Equatable { let exercise: Int?; let notes: String; let sets: [LiftSet] }
+
+    public init(sessionId: UUID) {
+        (self.sessionId, entryId, exercise, sets, notes) = (sessionId, nil, nil, [DraftSet()], "")
+    }
+
+    public init(editing entry: Entry, in session: UUID) {
+        (sessionId, entryId, exercise, notes) = (session, entry.id, entry.exercise, entry.notes)
+        sets = entry.sets.map(DraftSet.init)
+        original = Original(exercise: entry.exercise.id, notes: entry.notes, sets: entry.sets)
+    }
+
+    /// Picks the exercise. Last time's sets come along, without their RPE, unless something was already logged here.
+    public mutating func pick(_ exercise: Exercise, lastTime: Entry?) {
+        let untouched = entryId == nil && !sets.contains(where: Self.isTouched)
+        self.exercise = exercise
+        guard untouched else { return }
+        sets = (lastTime?.sets ?? []).map {
+            var set = DraftSet($0)
+            (set.rpe, set.isSuggested) = ("", true)
+            return set
+        }
+        if sets.isEmpty { sets = [DraftSet()] }
+    }
+
+    /// Typing in a suggested set makes it yours. A text field may report the text it already had: that is not typing.
+    public mutating func type(_ text: String, in field: DraftSet.Field, of id: UUID) {
+        change(id) { set in
+            guard set[field] != text else { return }
+            switch field { case .weight: set.weight = text; case .reps: set.reps = text; case .rpe: set.rpe = text }
+            set.isSuggested = false
+        }
+    }
+
+    /// −/+ on the weight. It does not count as doing the set, and suggested sets after it that had the
+    /// same weight and warm-up mark follow.
+    public mutating func nudge(_ id: UUID, by kg: Double) {
+        guard let i = sets.firstIndex(where: { $0.id == id }) else { return }
+        let old = sets[i].weight
+        let from = number(old) ?? (exercise?.equipment == "barbell" ? 20 : 0) // an empty bar
+        let new = max(0, old.isEmpty ? from + max(0, kg) : from + kg)
+        sets[i].weight = new > 0 ? plain(new) : ""
+        for k in sets.indices.dropFirst(i + 1)
+        where sets[k].isSuggested && !sets[k].isDone && sets[k].weight == old && sets[k].isWarmup == sets[i].isWarmup {
+            sets[k].weight = sets[i].weight
+        }
+    }
+
+    public mutating func toggleDone(_ id: UUID) { change(id) { $0.isDone.toggle() } }
+    public mutating func toggleWarmup(_ id: UUID) { change(id) { $0.isWarmup.toggle() } }
+    public mutating func nextSide(_ id: UUID) {
+        change(id) { $0.side = switch $0.side { case nil: .left; case .left: .right; case .right: nil } }
+    }
+
+    /// Copies the last set. For one-sided lifts it takes the other side.
+    public mutating func addSet() {
+        var set = DraftSet()
+        if let last = sets.last {
+            (set.weight, set.reps) = (last.weight, last.reps)
+            set.side = switch last.side { case .left: .right; case .right: .left; case nil: nil }
+        }
+        sets.append(set)
+    }
+
+    public mutating func remove(_ id: UUID) {
+        sets.removeAll { $0.id == id }
+        if sets.isEmpty { sets = [DraftSet()] }
+    }
+
+    public var countToSave: Int { sets.count(where: \.counts) }
+
+    /// Is there anything here that would be lost?
+    public var isDirty: Bool {
+        guard let original else { return !notes.trimmed.isEmpty || sets.contains(where: Self.isTouched) }
+        guard let now = try? setsToSave() else { return true }
+        return Original(exercise: exercise?.id, notes: notes.trimmed, sets: now) != original || countToSave != sets.count
+    }
+
+    /// The sets that count, or what is wrong with them. Nothing unreadable is ever saved as 0 kg.
+    func setsToSave() throws -> [LiftSet] {
+        let ready = try sets.enumerated().filter(\.element.counts).map { index, set in
+            let n = index + 1
+            guard set.weight.trimmed.isEmpty || number(set.weight).map({ (0...1000).contains($0) }) == true else {
+                throw DraftProblem(message: "Check the weight of set \(n)")
+            }
+            if set.isSuggested, set.weight.isEmpty, exercise?.step != nil {
+                throw DraftProblem(message: "Add the weight for set \(n)")
+            }
+            guard let reps = number(set.reps), reps <= 1000 else { throw DraftProblem(message: "Check the reps of set \(n)") }
+            guard set.rpe.trimmed.isEmpty || number(set.rpe).map({ (1...10).contains($0) }) == true else {
+                throw DraftProblem(message: "RPE runs from 1 to 10")
+            }
+            return LiftSet(weightKg: number(set.weight) ?? 0, reps: Int(reps.rounded()), rpe: number(set.rpe),
+                           side: set.side, isWarmup: set.isWarmup)
+        }
+        if let i = sets.firstIndex(where: { !$0.counts && !$0.isSuggested && !($0.weight + $0.reps).trimmed.isEmpty }) {
+            throw DraftProblem(message: "Add the reps for set \(i + 1), or remove it")
+        }
+        guard !ready.isEmpty else {
+            throw DraftProblem(message: sets.contains(where: \.isSuggested) ? "Tick the sets you did first" : "Add reps to at least one set")
+        }
+        return ready
+    }
+
+    private mutating func change(_ id: UUID, _ edit: (inout DraftSet) -> Void) {
+        if let i = sets.firstIndex(where: { $0.id == id }) { edit(&sets[i]) }
+    }
+
+    private static func isTouched(_ set: DraftSet) -> Bool {
+        set.isSuggested ? set.isDone : !(set.weight + set.reps + set.rpe).isEmpty
+    }
+}
+
+extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+/// "102.5" and "102,5": a Spanish keypad types a comma.
+func number(_ text: String) -> Double? {
+    Double(text.trimmed.replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite ? $0 : nil }
+}
