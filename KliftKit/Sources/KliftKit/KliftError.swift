@@ -8,6 +8,8 @@ public enum KliftError: Error, Equatable {
     case notConfirmed
     case databaseAsleep
     case server(Int)
+    /// The server says what is wrong, such as "'Snatch' already exists".
+    case refused(String)
     case badAnswer
     case locked
 }
@@ -23,6 +25,7 @@ extension KliftError: LocalizedError {
         case .databaseAsleep: "The database is still waking up. Try again in a moment."
         case .server(let status): "The server answered with an error (\(status)). Try again."
         case .locked: "Klift can't read the lift you were logging yet. Unlock the iPhone and try again."
+        case .refused(let why): why
         case .badAnswer: "The server sent something this version of the app can't read."
         }
     }

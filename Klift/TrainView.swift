@@ -17,6 +17,19 @@ struct TrainView: View {
                 Section { start(due, log) }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
+                Section("Routines") {
+                    ForEach(log.routines.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { routine in
+                        HStack {
+                            Button { model.routineDraft = RoutineDraft(editing: routine) } label: { InfoRow(title: routine.name, detail: details(routine, log)) }
+                                .tint(.primary)
+                                .accessibilityHint("Opens the routine to change it")
+                            Button("Start") { Task { await model.start(routine) } }.buttonStyle(.bordered).accessibilityLabel("Start routine \(routine.name)")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
+                }
+                .disabled(model.isBusy)
                 Section { WeekStrip(trained: Set(log.sessions.map(\.performedOn))) }
                 if let record = log.latestRecord {
                     Section("Latest record") {
@@ -104,6 +117,7 @@ struct TrainView: View {
                 if !again.isEmpty {
                     Section("Repeat") { ForEach(again) { session in Button("\(session.name), \(dayText(session.performedOn))") { Task { await model.repeatSession(session) } } } }
                 }
+                Button("Log only a WOD", systemImage: "stopwatch") { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
                 Button("Add a past session", systemImage: "calendar") { isAddingPast = true }
             } label: {
                 Text(model.openSession == nil ? "Start something else" : "Start another session").frame(minHeight: 32).frame(maxWidth: .infinity)
@@ -117,6 +131,11 @@ struct TrainView: View {
     private func main(_ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 40) }
             .mainAction()
+    }
+
+    private func details(_ routine: Routine, _ log: Log) -> String {
+        let names = routine.items.compactMap { $0.exerciseId.flatMap(log.exercise)?.name ?? $0.wodId.flatMap(log.wod)?.name }.joined(separator: ", ")
+        return names + (log.lastDone(routine).map { " · \(dayText($0.performedOn))" } ?? "")
     }
 
     private func ask() {

@@ -4,13 +4,17 @@ import SwiftUI
 struct ExercisePicker: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
+    @State private var isCreating = false
     let onPick: (Exercise) -> Void
 
     var body: some View {
-        let isSearching = !query.trimmingCharacters(in: .whitespaces).isEmpty
+        let name = query.trimmingCharacters(in: .whitespaces), isSearching = !name.isEmpty
         let found = (isSearching ? model.log?.search(query) : model.log?.recentExercises()) ?? []
         List {
-            Section(isSearching ? "" : "Recent lifts") {
+            if isSearching, !found.contains(where: { $0.name.compare(name, options: .caseInsensitive) == .orderedSame }) {
+                Section { Button("Create “\(name)”", systemImage: "plus") { isCreating = true } }
+            }
+            Section(isSearching ? (found.isEmpty ? "" : "Exercises") : "Recent lifts") {
                 ForEach(found) { exercise in
                     Button { onPick(exercise) } label: {
                         LabeledContent(exercise.name, value: exercise.category).contentShape(.rect)
@@ -19,10 +23,10 @@ struct ExercisePicker: View {
                 }
             }
         }
-        .overlay {
-            if isSearching, found.isEmpty {
-                ContentUnavailableView("No exercise called “\(query)”", systemImage: "magnifyingglass",
-                                       description: Text("New exercises are added on the web."))
+        .navigationDestination(isPresented: $isCreating) {
+            NewExerciseView(name: name) { made in
+                isCreating = false // before the screen under it changes, or the form stays
+                onPick(made)
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find an exercise")

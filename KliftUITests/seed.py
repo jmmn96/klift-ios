@@ -43,6 +43,11 @@ def session(ago, title, minutes, lifts, wod=None):
 
 for old in call("GET", "bootstrap")["sessions"]:
     call("DELETE", "sessions/" + old["id"])
+for old in call("GET", "routines"):
+    call("DELETE", "routines/" + old["id"])
+for old in call("GET", "exercises"):
+    if old["custom"]:
+        call("DELETE", f"exercises/{old['id']}")
 for old in call("GET", "bodyweight"):
     call("DELETE", "bodyweight/" + old["measured_on"])
 

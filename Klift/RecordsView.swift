@@ -52,8 +52,12 @@ struct RecordsView: View {
         Section {
             ForEach(done) { wod in
                 let best = log.bestResults(of: wod.id), count = log.results.count { $0.wodId == wod.id }
-                InfoRow(title: wod.name, detail: best.map { "\($0.scaleName) \($0.score) (\(shortDay($0.performedOn)))" }.joined(separator: " · ") + " · \(count) logged",
-                        value: best.first?.score ?? "")
+                Button { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now), wod: wod) } label: {
+                    InfoRow(title: wod.name, detail: best.map { "\($0.scaleName) \($0.score) (\(shortDay($0.performedOn)))" }.joined(separator: " · ") + " · \(count) logged",
+                            value: best.first?.score ?? "")
+                }
+                .tint(.primary)
+                .accessibilityHint("Logs it again")
             }
             if done.isEmpty { Text("Log a benchmark or a saved WOD to see your bests here").foregroundStyle(.secondary) }
         }

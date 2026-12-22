@@ -20,6 +20,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `Plan.swift` (`routine.js`, `app.js`), `BodyMap.swift` (`body.js`).
 - A new lift is logged in `SetFocus` (one set, then its rest; klift ADR 0031). `LiftEditor`'s list is "All sets", and the screen for
   changing a saved lift. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
+- WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
+  `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
+- A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`.
 - Train starts from `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. It suggests only what exists.
 - Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - `Log` is the whole `/bootstrap` answer. After a write, put the server's answer in it; a best that can go down is asked again.
@@ -39,7 +42,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Logic goes in `KliftKit` with a test; `Klift/` holds screens and `AppModel`.
 - Tests: `cd KliftKit && swift test`. Build: `xcodebuild -project Klift.xcodeproj -scheme Klift
   -destination 'generic/platform=iOS Simulator' build`.
-- UI tests: README.md. Seed, then run them against a local server when a screen or the editor changes, and look at its screenshots.
+- UI tests: README.md. Delete the app from the simulator (a kept draft opens again), seed, then run them against a local server when a screen or the editor changes, and look at its screenshots.
 - The rules of the lift editor (klift ADR 0021) are in `LiftDraft.swift`; keep them the same as `web/app.js`.
 - A new lift is POSTed once. `API.save` reads the log before any second try, so a lost answer never makes a duplicate.
 - The database pauses after 5 idle minutes, so `API.write` wakes it with a read first.

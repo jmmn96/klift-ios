@@ -29,13 +29,20 @@ struct SessionView: View {
                     }
                 }
                 if !results.isEmpty {
-                    Section("WODs") { ForEach(results) { ResultRow(result: $0) } }
+                    Section("WODs") {
+                        ForEach(results) { result in
+                            Button { model.wodDraft = WodDraft(editing: result) } label: { ResultRow(result: result) }
+                                .tint(.primary)
+                                .accessibilityHint("Opens the result to change it")
+                        }
+                    }
                 }
                 if !steps.isEmpty {
                     Section("Still to do") { ForEach(steps) { StepRow(step: $0, session: session, log: log) } }
                 }
                 Section {
                     Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: id) }.fontWeight(.semibold)
+                    Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }.fontWeight(.semibold)
                 }
                 if session.isOpen(at: .now) {
                     Section {
@@ -58,6 +65,9 @@ struct SessionView: View {
                     Button("Edit session", systemImage: "pencil") { isEditing = true }
                     if !entries.isEmpty, !session.isOpen(at: .now) {
                         Button("Repeat today", systemImage: "arrow.clockwise") { Task { await model.repeatSession(session) } }
+                    }
+                    if !entries.isEmpty || results.contains(where: { $0.wodId != nil }) {
+                        Button("Save as routine", systemImage: "list.bullet.rectangle") { model.routineDraft = RoutineDraft(from: session, in: log) }
                     }
                     Button("Delete session", systemImage: "trash", role: .destructive) { isDeleting = true }
                 }
@@ -99,8 +109,13 @@ private struct StepRow: View {
             }
             .swipeActions { Button("Skip") { model.skip(step) } }
         } else if case .wod(let id) = step.item, let wod = log.wod(id) {
-            InfoRow(title: wod.name, detail: "WOD. Log it on the web for now.")
-                .swipeActions { Button("Skip") { model.skip(step) } }
+            HStack {
+                InfoRow(title: wod.name, detail: "WOD · \(firstLines(wod.description))")
+                Button("Log") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now), wod: wod) }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Log \(wod.name)")
+            }
+            .swipeActions { Button("Skip") { model.skip(step) } }
         }
     }
 }

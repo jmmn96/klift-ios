@@ -21,6 +21,7 @@ The UI tests tap through the app against a Klift server on your Mac with `AUTH_M
 one. `seed.py` replaces that server's log with test data; it only talks to localhost, and only in dev mode.
 Without a server the tests are skipped. CI does not run them:
 
+    xcrun simctl uninstall booted com.jmmn96.klift   # or a half-written draft opens first
     python3 KliftUITests/seed.py http://localhost:8000
     TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
       -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'

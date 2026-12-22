@@ -222,6 +222,34 @@ public struct Log: Decodable, Equatable, Sendable {
         bests[entry.exercise.id, default: Bests()].add(entry.sets, on: entry.performedOn)
     }
 
+    public mutating func put(_ result: WodResult) {
+        if let i = results.firstIndex(where: { $0.id == result.id }) { results[i] = result } else { results.append(result) }
+    }
+
+    public mutating func removeResult(_ id: UUID) { results.removeAll { $0.id == id } }
+
+    public mutating func put(_ wod: Wod) { if self.wod(wod.id) == nil { wods.append(wod) } }
+    public mutating func put(_ exercise: Exercise) { if self.exercise(exercise.id) == nil { exercises.append(exercise) } }
+
+    public mutating func put(_ routine: Routine) {
+        if let i = routines.firstIndex(where: { $0.id == routine.id }) { routines[i] = routine } else { routines.append(routine) }
+    }
+
+    public mutating func removeRoutine(_ id: UUID) { routines.removeAll { $0.id == id } }
+
+    /// The last session with the routine's name: the only link between them (klift ADR 0024).
+    public func lastDone(_ routine: Routine) -> TrainingSession? {
+        latestSessions.first { Self.normal($0.title) == Self.normal(routine.name) }
+    }
+
+    /// Named WODs that match, those that start with the text first. Everything for no text.
+    public func searchWods(_ text: String) -> [Wod] {
+        let query = Self.normal(text)
+        if query.isEmpty { return wods }
+        let found = wods.filter { Self.normal($0.name).contains(query) }
+        return found.filter { Self.normal($0.name).hasPrefix(query) } + found.filter { !Self.normal($0.name).hasPrefix(query) }
+    }
+
     public mutating func removeEntry(_ id: UUID) { entries.removeAll { $0.id == id } }
 
     public mutating func removeSession(_ id: UUID) {
