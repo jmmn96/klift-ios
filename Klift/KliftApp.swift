@@ -72,6 +72,8 @@ struct RootView: View {
             }
         }
         .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
+        .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
+        .sheet(isPresented: Binding { model.routineDraft != nil } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .task { if model.log == nil { await model.load() } }
     }
 }

@@ -103,6 +103,83 @@ public actor API {
         }
     }
 
+    /// Saves a WOD result, and never twice: the same way as `save(_:in:keep:)` for a lift. A class WOD that should get a
+    /// name is saved as a named one first.
+    public func save(_ draft: WodDraft, in log: Log, keep: @Sendable (WodDraft) async throws -> Void) async throws -> (result: WodResult, wod: Wod?) {
+        var draft = draft, made: Wod?
+        _ = try draft.body() // say what is missing before anything is sent
+        if draft.wodId == nil, draft.savesAsNamed, draft.resultId == nil {
+            let wod = try await createWod(name: draft.title.trimmed, type: draft.type, text: draft.text.trimmed)
+            draft.named(wod.id)
+            made = wod
+            try await keep(draft)
+        }
+        let body = try draft.body()
+        if let id = draft.resultId { return (try decode(try await write("PUT", "wod-results/\(id.uuidString.lowercased())", body)), made) }
+
+        var before = Set(log.results.map(\.id))
+        if let tried = draft.before {
+            before = tried
+            if let arrived = try await self.log().arrived(body, before) { return (try await match(arrived, body), made) }
+        } else {
+            draft.before = before
+            try await keep(draft)
+        }
+        do {
+            return (try decode(try await write("POST", "wod-results", body)), made)
+        } catch KliftError.notConfirmed {
+            guard let fresh = try? await self.log(), let arrived = fresh.arrived(body, before) else { throw KliftError.notConfirmed }
+            return (try await match(arrived, body), made)
+        }
+    }
+
+    public func deleteResult(_ id: UUID) async throws { try await delete("wod-results/\(id.uuidString.lowercased())") }
+
+    /// One that was made before, but whose answer got lost, is found by its name.
+    private func createWod(name: String, type: ScoreType, text: String) async throws -> Wod {
+        struct Body: Encodable { let name: String; let scoreType: ScoreType; let description: String }
+        do {
+            return try decode(try await write("POST", "wods", Body(name: name, scoreType: type, description: text)))
+        } catch KliftError.notConfirmed {
+            guard let made = try await log().wods.first(where: { $0.name == name && $0.category == "custom" }) else { throw KliftError.notConfirmed }
+            return made
+        }
+    }
+
+    public func create(_ exercise: NewExercise) async throws -> Exercise {
+        do {
+            return try decode(try await write("POST", "exercises", exercise))
+        } catch KliftError.notConfirmed {
+            guard let made = try await log().exercises.first(where: { $0.name == exercise.name && $0.custom }) else { throw KliftError.notConfirmed }
+            return made
+        }
+    }
+
+    /// Replaces the whole routine, or makes a new one, but never twice.
+    public func save(_ draft: RoutineDraft, in log: Log, keep: @Sendable (RoutineDraft) async throws -> Void) async throws -> Routine {
+        let body = try draft.body(in: log)
+        func replace(_ id: UUID) async throws -> Routine { try decode(try await write("PUT", "routines/\(id.uuidString.lowercased())", body)) }
+        if let id = draft.routineId { return try await replace(id) }
+
+        let before = draft.before ?? Set(log.routines.map(\.id))
+        func arrived(_ log: Log) -> Routine? { log.routines.first { $0.name == body.name && !before.contains($0.id) } }
+        if draft.before != nil {
+            if let made = arrived(try await self.log()) { return try await replace(made.id) }
+        } else {
+            var marked = draft
+            marked.before = before
+            try await keep(marked)
+        }
+        do {
+            return try decode(try await write("POST", "routines", body))
+        } catch KliftError.notConfirmed {
+            guard let fresh = try? await self.log(), let made = arrived(fresh) else { throw KliftError.notConfirmed }
+            return made
+        }
+    }
+
+    public func deleteRoutine(_ id: UUID) async throws { try await delete("routines/\(id.uuidString.lowercased())") }
+
     public func deleteEntry(_ id: UUID) async throws { try await delete("entries/\(id.uuidString.lowercased())") }
 
     // MARK: -
@@ -130,6 +207,11 @@ public actor API {
     /// The first try arrived. If the sets were changed since, it gets the new ones.
     private func match(_ entry: Entry, _ body: EntryBody) async throws -> Entry {
         entry.sets == body.sets && entry.notes == body.notes ? entry : try await update(entry.id, body)
+    }
+
+    /// The first try arrived. The same result again is harmless, so it always gets what is on the phone now.
+    private func match(_ result: WodResult, _ body: ResultBody) async throws -> WodResult {
+        try decode(try await write("PUT", "wod-results/\(result.id.uuidString.lowercased())", body))
     }
 
     private func request(_ path: String, _ method: String = "GET") async throws -> URLRequest {
@@ -173,9 +255,13 @@ public actor API {
             return answer.body
         case 401: throw KliftError.notSignedIn
         case 500, 502, 503, 504: throw KliftError.notConfirmed
+        case 409, 422: throw (try? JSONDecoder().decode(Refusal.self, from: answer.body)).map { KliftError.refused($0.detail) } ?? .server(answer.status)
         default: throw KliftError.server(answer.status)
         }
     }
+
+    /// FastAPI's own checks answer with a list instead; those are for programmers.
+    private struct Refusal: Decodable { let detail: String }
 
     private func decode<T: Decodable>(_ data: Data) throws -> T {
         do { return try Self.decoder.decode(T.self, from: data) } catch { throw KliftError.badAnswer }
@@ -209,5 +295,10 @@ extension Log {
     /// A lift of this exercise that was not in the session before the first try to save it.
     func arrived(_ body: API.EntryBody, _ before: Set<UUID>) -> Entry? {
         entries(in: body.sessionId).last { $0.exercise.id == body.exerciseId && !before.contains($0.id) }
+    }
+
+    /// A result of the same WOD on the same day that was not there before the first try to save it.
+    func arrived(_ body: ResultBody, _ before: Set<UUID>) -> WodResult? {
+        results.last { !before.contains($0.id) && $0.performedOn == body.performedOn && $0.wodId == body.wodId && (body.title == nil || $0.title == body.title) }
     }
 }

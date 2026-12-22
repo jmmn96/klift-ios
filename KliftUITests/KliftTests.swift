@@ -158,6 +158,111 @@ final class KliftTests: XCTestCase {
     }
 
     @MainActor
+    private func find(_ text: String) {
+        let search = app.searchFields.firstMatch
+        XCTAssert(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText(text)
+    }
+
+    @MainActor
+    private func scrollTo(_ element: XCUIElement) {
+        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeDown(velocity: .slow) } // it went past
+        XCTAssert(element.isHittable)
+    }
+
+    @MainActor
+    func testRoutineAndWods() throws {
+        try launch()
+        // Write a routine: a lift gets the sets of last time
+        scrollTo(app.buttons["New routine"])
+        app.buttons["New routine"].tap()
+        let name = app.textFields["Name, such as Snatch day"]
+        XCTAssert(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Leg day")
+        app.buttons["Add lift"].tap()
+        find("back squat")
+        button(startingWith: "Back squat").tap()
+        XCTAssert(app.textFields["Sets"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Add WOD"].tap()
+        find("fran")
+        button(startingWith: "Fran").tap()
+        XCTAssert(app.staticTexts["Fran · WOD"].waitForExistence(timeout: 5))
+        shot("u routine")
+
+        // Closing the app loses nothing
+        app.terminate()
+        app.launch()
+        XCTAssert(app.staticTexts["Fran · WOD"].waitForExistence(timeout: 20))
+        app.buttons["Save"].tap()
+        XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 10))
+        scrollTo(app.buttons["Start routine Leg day"])
+        app.buttons["Start routine Leg day"].tap()
+
+        // Its lift and WOD are still to do. Each leaves the list when it is logged
+        XCTAssert(app.buttons["Log Fran"].waitForExistence(timeout: 10))
+        shot("v routine started")
+        app.buttons["Log Fran"].tap()
+        XCTAssert(app.textFields["Minutes"].waitForExistence(timeout: 5))
+        app.buttons["Save"].tap()
+        XCTAssert(app.staticTexts["Enter your time"].waitForExistence(timeout: 5))
+        app.textFields["Minutes"].tap()
+        app.textFields["Minutes"].typeText("4")
+        app.textFields["Seconds"].tap()
+        app.textFields["Seconds"].typeText("10")
+        shot("w wod")
+        app.buttons["Save"].tap()
+        XCTAssert(button(containing: "4:10").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Log Fran"].exists)
+        app.buttons["Log Back squat"].tap()
+        XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Show set 4"].exists) // one warm-up and three sets, as planned
+        app.buttons["Cancel"].tap()
+
+        // A WOD typed in, saved under its own name
+        let title = "UI \(Int(Date().timeIntervalSince1970))"
+        app.buttons["Add WOD"].tap()
+        XCTAssert(app.textFields["Title"].waitForExistence(timeout: 5))
+        app.textFields["Title"].tap()
+        app.textFields["Title"].typeText(title)
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Scored by'")).firstMatch.tap()
+        app.buttons["Total reps"].tap()
+        let named = app.switches["Save as a named WOD"]
+        named.switches.firstMatch.exists ? named.switches.firstMatch.tap() : named.tap()
+        scrollTo(app.textFields["Total reps"])
+        app.textFields["Total reps"].tap()
+        app.textFields["Total reps"].typeText("250")
+        app.buttons["Save"].tap()
+        XCTAssert(button(containing: "250 reps").waitForExistence(timeout: 10))
+
+        // An exercise Klift doesn't have
+        app.buttons["Add lift"].tap()
+        find("Atlas stone lift")
+        app.buttons["Create “Atlas stone lift”"].tap()
+        XCTAssert(app.buttons["Create"].waitForExistence(timeout: 5))
+        let quads = button(startingWith: "Quads")
+        scrollTo(quads)
+        quads.tap()
+        XCTAssert(button(containing: "Primary").waitForExistence(timeout: 5))
+        shot("x new exercise")
+        app.buttons["Create"].tap()
+        XCTAssert(button(startingWith: "Atlas stone lift").waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["New exercise"].exists)
+        app.buttons["Cancel"].tap()
+
+        // The named WOD has a best now. After scrolling, the tab bar is one icon; a tap opens it again
+        if !app.tabBars.buttons["Records"].exists { app.buttons["Train"].firstMatch.tap() }
+        XCTAssert(app.tabBars.buttons["Records"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Records"].tap()
+        app.buttons["WODs"].tap()
+        XCTAssert(button(startingWith: title).waitForExistence(timeout: 5))
+        XCTAssert(button(startingWith: "Fran").label.contains("4:10"))
+    }
+
+    @MainActor
     func testRestTimer() throws {
         try launch()
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")

@@ -21,6 +21,14 @@ final class AppModel: LiftActions {
         }
     }
 
+    /// The WOD result and the routine being written. Kept like the lift.
+    var wodDraft: WodDraft? {
+        didSet { if wodDraft != oldValue { try? wodDrafts.save(wodDraft) } }
+    }
+    var routineDraft: RoutineDraft? {
+        didSet { if routineDraft != oldValue { try? routineDrafts.save(routineDraft) } }
+    }
+
     /// What is left of a routine or a repeated session.
     private(set) var plan: Plan? {
         didSet { if plan != oldValue { try? plans.save(plan) } }
@@ -31,6 +39,8 @@ final class AppModel: LiftActions {
     private let api: API
     private let drafts = KeptFile<LiftDraft>("lift-draft")
     private let plans = KeptFile<Plan>("plan")
+    private let wodDrafts = KeptFile<WodDraft>("wod-draft")
+    private let routineDrafts = KeptFile<RoutineDraft>("routine-draft")
 
     init() {
         let http = LiveHTTP()
@@ -80,6 +90,8 @@ final class AppModel: LiftActions {
         await run {
             try self.drafts.save(nil)
             try self.plans.save(nil)
+            try self.wodDrafts.save(nil)
+            try self.routineDrafts.save(nil)
             try await self.account.signOut()
             self.plan = nil
             UserDefaults.standard.removeObject(forKey: "localServer") // debug builds only
@@ -91,7 +103,7 @@ final class AppModel: LiftActions {
 
     private func showSignIn() {
         (log, trainPath, tab, isSignedIn) = (nil, [], .train, false)
-        draft = nil
+        (draft, wodDraft, routineDraft) = (nil, nil, nil)
     }
 
     // MARK: The log
@@ -103,6 +115,7 @@ final class AppModel: LiftActions {
                 self.log = log
                 return
             }
+            let (wod, routine) = (try self.wodDrafts.load(), try self.routineDrafts.load())
             let (kept, plan) = (try self.drafts.load(), try self.plans.load()) // before anything is shown: a try again reads them too
             self.log = log
             self.plan = plan.flatMap { log.session($0.sessionId) == nil ? nil : $0 }
@@ -117,7 +130,10 @@ final class AppModel: LiftActions {
             } else if let open = self.openSession {
                 self.trainPath = [.session(open.id)]
             }
-            if self.draft == nil { RestClock.shared.show(nil) }
+            if self.draft == nil {
+                RestClock.shared.show(nil)
+                (self.wodDraft, self.routineDraft) = (wod, wod == nil ? routine : nil)
+            }
         }
     }
 
@@ -325,6 +341,66 @@ final class AppModel: LiftActions {
         }
     }
 
+    // MARK: WODs, routines and your own exercises
+
+    func saveWod() async {
+        await run {
+            guard let draft = self.wodDraft, let log = self.log else { return }
+            let saved = try await self.api.save(draft, in: log) { marked in
+                try await MainActor.run {
+                    try self.wodDrafts.save(marked)
+                    self.wodDraft = marked
+                }
+            }
+            if let wod = saved.wod { self.log?.put(wod) }
+            self.log?.put(saved.result)
+            self.wodDraft = nil
+            // Without a session the server chose or made one
+            if let id = saved.result.sessionId, self.log?.session(id) == nil, let fresh = try? await self.api.log() { self.log = fresh }
+        }
+    }
+
+    func deleteWod() async {
+        await run {
+            guard let id = self.wodDraft?.resultId else { return }
+            try await self.api.deleteResult(id)
+            self.log?.removeResult(id)
+            self.wodDraft = nil
+        }
+    }
+
+    func saveRoutine() async {
+        await run {
+            guard let draft = self.routineDraft, let log = self.log else { return }
+            let routine = try await self.api.save(draft, in: log) { marked in
+                try await MainActor.run {
+                    try self.routineDrafts.save(marked)
+                    self.routineDraft = marked
+                }
+            }
+            self.log?.put(routine)
+            self.routineDraft = nil
+        }
+    }
+
+    func deleteRoutine(_ id: UUID) async {
+        await run {
+            try await self.api.deleteRoutine(id)
+            self.log?.removeRoutine(id)
+            self.routineDraft = nil
+        }
+    }
+
+    func create(_ exercise: NewExercise) async -> Exercise? {
+        var made: Exercise?
+        await run {
+            let new = try await self.api.create(exercise)
+            self.log?.put(new)
+            made = new
+        }
+        return made
+    }
+
     private func refreshBests(_ exercises: Set<Int?>) async {
         for id in exercises.compactMap(\.self) {
             if let records = try? await api.records(id) { log?.setBests(records, of: id) }
@@ -346,10 +422,12 @@ final class AppModel: LiftActions {
         } catch is CancellationError {
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
         } catch KliftError.notSignedIn {
-            // The lift being logged stays on the phone: it opens again after signing in.
-            let kept = draft
+            // What is being written stays on the phone: it opens again after signing in.
+            let (kept, wod, routine) = (draft, wodDraft, routineDraft)
             showSignIn()
             if let kept { try? drafts.save(kept) }
+            if let wod { try? wodDrafts.save(wod) }
+            if let routine { try? routineDrafts.save(routine) }
             RestClock.shared.show(status(of: kept, problem: "Open Klift to sign in"))
             problem = KliftError.notSignedIn.localizedDescription
         } catch {
