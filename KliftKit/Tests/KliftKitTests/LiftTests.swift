@@ -5,12 +5,14 @@ import Testing
 let monday = "6F9619FF-8B86-4011-B42D-00CF4FC964F1", today = "6F9619FF-8B86-4011-B42D-00CF4FC964F2"
 let noon = Date(timeIntervalSince1970: 1_798_200_000) // 2026-12-25 12:00 UTC
 
-func exercise(_ id: Int, _ name: String, _ equipment: String = "barbell", _ aliases: [String] = []) -> String {
-    let list = aliases.map { "\"\($0)\"" }.joined(separator: ",")
-    return #"{"id":\#(id),"name":"\#(name)","category":"X","equipment":"\#(equipment)","unilateral":false,"aliases":[\#(list)],"primary_muscles":[],"secondary_muscles":[],"custom":false}"#
+func exercise(_ id: Int, _ name: String, _ equipment: String = "barbell", _ aliases: [String] = [],
+              primary: [String] = [], secondary: [String] = []) -> String {
+    func json(_ list: [String]) -> String { list.map { "\"\($0)\"" }.joined(separator: ",") }
+    let list = json(aliases)
+    return #"{"id":\#(id),"name":"\#(name)","category":"X","equipment":"\#(equipment)","unilateral":false,"aliases":[\#(list)],"primary_muscles":[\#(json(primary))],"secondary_muscles":[\#(json(secondary))],"custom":false}"#
 }
-func set(_ kg: Double, _ reps: Int, rpe: String = "null", warmup: Bool = false) -> String {
-    #"{"weight_kg":\#(kg),"reps":\#(reps),"rpe":\#(rpe),"side":null,"is_warmup":\#(warmup),"position":1}"#
+func set(_ kg: Double, _ reps: Int, rpe: String = "null", warmup: Bool = false, side: String = "null") -> String {
+    #"{"weight_kg":\#(kg),"reps":\#(reps),"rpe":\#(rpe),"side":\#(side),"is_warmup":\#(warmup),"position":1}"#
 }
 func entry(_ n: Int, in session: String, on day: String, _ exercise: String, _ sets: [String]) -> String {
     #"{"id":"00000000-0000-0000-0000-00000000000\#(n)","session_id":"\#(session)","performed_on":"\#(day)","exercise":\#(exercise),"notes":"","sets":[\#(sets.joined(separator: ","))],"created_at":"\#(day)T10:0\#(n):00.123456Z","updated_at":"\#(day)T10:00:00Z"}"#
@@ -20,10 +22,14 @@ func session(_ id: String, _ day: String, started: String = "null", ended: Strin
 }
 let squat = exercise(1, "Back squat", "barbell", ["squat"]), pullUp = exercise(3, "Pull-up", "bodyweight")
 let mondaySquat = entry(1, in: monday, on: "2026-12-21", squat, [set(60, 5, warmup: true), set(100, 5, rpe: "8.5"), set(100, 5), set(110, 3)])
-func logJSON(_ entries: [String] = [mondaySquat]) -> String {
-    #"{"me":{},"bests":{"1":{"rep_maxes":[]}},"exercises":[\#(exercise(2, "Front squat")),\#(squat),\#(pullUp)],"sessions":[\#(session(monday, "2026-12-21")),\#(session(today, "2026-12-25", started: "\"2026-12-25T11:00:00+00:00\""))],"entries":[\#(entries.joined(separator: ","))],"results":[]}"#
+let mondayBests = #"{"1":{"rep_maxes":[{"reps":3,"weight_kg":110,"performed_on":"2026-12-21","rpe":null},{"reps":5,"weight_kg":100,"performed_on":"2026-12-21","rpe":8.5}],"best_reps_bodyweight":null}}"#
+let rest = #""wods":[{"id":7,"name":"Fran","category":"girl","score_type":"time","description":"21-15-9","time_cap_s":null,"custom":false}],"routines":[],"bodyweight":[],"settings":{"body_type":null,"rest_s":120,"exercise_rest":{"1":180}}"#
+func logJSON(_ entries: [String] = [mondaySquat], results: [String] = []) -> String {
+    #"{"me":{},"bests":\#(mondayBests),\#(rest),"exercises":[\#(exercise(2, "Front squat")),\#(squat),\#(pullUp)],"sessions":[\#(session(monday, "2026-12-21")),\#(session(today, "2026-12-25", started: "\"2026-12-25T11:00:00+00:00\""))],"entries":[\#(entries.joined(separator: ","))],"results":[\#(results.joined(separator: ","))]}"#
 }
-func log(_ entries: [String] = [mondaySquat]) throws -> Log { try API.decoder.decode(Log.self, from: Data(logJSON(entries).utf8)) }
+func log(_ entries: [String] = [mondaySquat], results: [String] = []) throws -> Log {
+    try API.decoder.decode(Log.self, from: Data(logJSON(entries, results: results).utf8))
+}
 
 func squatDraft() throws -> LiftDraft {
     let log = try log()
@@ -53,10 +59,10 @@ func squatDraft() throws -> LiftDraft {
         #expect(try log().search("  ").isEmpty)
     }
 
-    @Test func onlyAnOpenSessionOrTodaysCanBeChanged() throws {
+    @Test func aSessionIsOpenForADay() throws {
         let log = try log(), old = log.session(UUID(uuidString: monday)!)!, open = log.session(UUID(uuidString: today)!)!
-        #expect(!old.isEditable(at: noon))
-        #expect(open.isEditable(at: noon) && open.isOpen(at: noon.addingTimeInterval(13 * 3600))) // past midnight
+        #expect(!old.isOpen(at: noon)) // it was never started
+        #expect(open.isOpen(at: noon.addingTimeInterval(13 * 3600))) // past midnight
         #expect(!open.isOpen(at: noon.addingTimeInterval(48 * 3600)))
     }
 }
@@ -95,6 +101,10 @@ func squatDraft() throws -> LiftDraft {
         draft.pick(try log().exercises[1], lastTime: nil)
         draft.nudge(draft.sets[0].id, by: 2.5)
         #expect(draft.sets[0].weight == "22.5")
+        draft.nudge(draft.sets[0].id, by: -50)
+        #expect(draft.sets[0].weight == "20") // never lighter than the bar
+        draft.nudge(draft.sets[0].id, by: -50, bar: 15)
+        #expect(draft.sets[0].weight == "15")
     }
 
     @Test func readsACommaAndNeverSavesNonsenseAsZero() throws {
@@ -144,13 +154,22 @@ func squatDraft() throws -> LiftDraft {
     @Test func theDraftSurvivesARestartAndIsDeleted() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let store = DraftStore(folder: folder), draft = try squatDraft()
-        #expect(store.load() == nil)
+        let store = KeptFile<LiftDraft>("draft", folder: folder), draft = try squatDraft()
+        #expect(try store.load() == nil)
         try store.save(draft)
-        #expect(DraftStore(folder: folder).load() == draft)
+        #expect(try KeptFile<LiftDraft>("draft", folder: folder).load() == draft)
         try store.save(nil)
         try store.save(nil)
-        #expect(store.load() == nil)
+        #expect(try store.load() == nil)
+    }
+
+    @Test func aDraftThatCannotBeReadIsNotTreatedAsNone() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = KeptFile<LiftDraft>("draft", folder: folder)
+        try store.save(try squatDraft())
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.appending(path: "draft.json").path)
+        #expect(throws: KliftError.locked) { try store.load() }
     }
 }
 

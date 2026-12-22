@@ -7,7 +7,8 @@ final class AppModel {
     private(set) var isSignedIn = false
     private(set) var isBusy = false
     private(set) var log: Log?
-    var path: [UUID] = [] // the open session
+    var tab = AppTab.train
+    var trainPath: [Route] = []
     var problem: String?
 
     /// The lift in the editor. Every change is kept on the phone, so closing the app loses nothing.
@@ -15,9 +16,15 @@ final class AppModel {
         didSet { if draft != oldValue { try? drafts.save(draft) } }
     }
 
+    /// What is left of a routine or a repeated session.
+    private(set) var plan: Plan? {
+        didSet { if plan != oldValue { try? plans.save(plan) } }
+    }
+
     private let account: Account
     private let api: API
-    private let drafts = DraftStore()
+    private let drafts = KeptFile<LiftDraft>("lift-draft")
+    private let plans = KeptFile<Plan>("plan")
 
     init() {
         let http = LiveHTTP()
@@ -58,13 +65,15 @@ final class AppModel {
     func signOut() async {
         await run {
             try self.drafts.save(nil)
+            try self.plans.save(nil)
             try await self.account.signOut()
+            self.plan = nil
             self.showSignIn()
         }
     }
 
     private func showSignIn() {
-        (log, path, isSignedIn) = (nil, [], false)
+        (log, trainPath, tab, isSignedIn) = (nil, [], .train, false)
         draft = nil
     }
 
@@ -73,43 +82,112 @@ final class AppModel {
     func load() async {
         await run {
             let log = try await self.api.log()
+            guard self.log == nil else {
+                self.log = log
+                return
+            }
+            let (kept, plan) = (try self.drafts.load(), try self.plans.load()) // before anything is shown: a try again reads them too
             self.log = log
-            guard self.draft == nil, let kept = self.drafts.load() else { return }
-            // Back to the lift that was open when the app closed. Its session can be gone or over by now.
-            if let session = log.session(kept.sessionId), session.isEditable(at: .now) {
-                self.path = [session.id]
-                self.draft = kept
-            } else {
-                try self.drafts.save(nil)
+            self.plan = plan.flatMap { log.session($0.sessionId) == nil ? nil : $0 }
+            // Back to where you were at the gym: the open session, and the lift that was being logged.
+            if let kept {
+                if log.session(kept.sessionId) != nil {
+                    self.trainPath = [.session(kept.sessionId)]
+                    self.draft = kept
+                } else {
+                    try self.drafts.save(nil)
+                }
+            } else if let open = self.openSession {
+                self.trainPath = [.session(open.id)]
             }
         }
     }
+
+    // MARK: Sessions
 
     /// The session to continue, if one is under way.
     var openSession: TrainingSession? { log?.latestSessions.first { $0.isOpen(at: .now) } }
 
-    func startSession(title: String) async {
+    func show(_ session: UUID) {
+        tab = .train
+        trainPath = [.session(session)]
+    }
+
+    /// Starts a session now, or adds one for an earlier day. A plan lists what to do in it.
+    func startSession(title: String, on day: String? = nil, plan items: [PlanItem] = []) async {
         await run {
+            let known = Set(self.log?.sessions.map(\.id) ?? [])
             let session: TrainingSession
             do {
-                session = try await self.api.startSession(title: title)
+                session = try await self.api.startSession(title: title, on: day)
             } catch KliftError.notConfirmed {
-                // It may have started all the same: look before anyone starts a second one.
-                self.log = try await self.api.log()
-                guard let started = self.openSession else { throw KliftError.notConfirmed }
-                session = started
+                // It may have been made all the same: look before anyone makes a second one.
+                let fresh = try await self.api.log()
+                self.log = fresh
+                guard let made = fresh.latestSessions.first(where: { !known.contains($0.id) }) else { throw KliftError.notConfirmed }
+                session = made
             }
             self.log?.put(session)
-            self.path = [session.id]
+            if !items.isEmpty { self.plan = Plan(sessionId: session.id, items: items) }
+            self.show(session.id)
         }
     }
 
-    func finish(_ session: TrainingSession) async {
+    func repeatSession(_ session: TrainingSession) async {
+        guard let log else { return }
+        await startSession(title: session.title, plan: log.planToRepeat(session.id))
+    }
+
+    func steps(of session: UUID) -> [Plan.Step] {
+        guard let plan, let log, plan.sessionId == session else { return [] }
+        return plan.steps(in: log)
+    }
+
+    func skip(_ step: Plan.Step) { plan?.skip(step) }
+
+    @discardableResult
+    func finish(_ session: TrainingSession) async -> Bool {
+        await run { self.log?.put(try await self.api.finish(session)) }
+    }
+
+    @discardableResult
+    func update(_ session: UUID, _ body: API.SessionBody) async -> Bool {
         await run {
-            self.log?.put(try await self.api.finish(session))
-            self.path = []
+            self.log?.put(try await self.api.update(session, body))
+            if let fresh = try? await self.api.log() { self.log = fresh } // a new date moves its lifts, and with them the records
         }
     }
+
+    @discardableResult
+    func delete(_ session: UUID) async -> Bool {
+        await run {
+            try await self.api.deleteSession(session)
+            self.log?.removeSession(session)
+            if self.plan?.sessionId == session { self.plan = nil }
+            if let fresh = try? await self.api.log() { self.log = fresh }
+        }
+    }
+
+    // MARK: Body
+
+    @discardableResult
+    func weighIn(_ kg: Double, on day: String) async -> Bool {
+        await run { self.log?.put(try await self.api.weighIn(kg, on: day)) }
+    }
+
+    func deleteWeighIn(_ day: String) async {
+        await run {
+            try await self.api.deleteWeighIn(day)
+            self.log?.removeWeighIn(day)
+        }
+    }
+
+    func setBodyType(_ type: String) async {
+        await run { self.log?.settings = try await self.api.setBodyType(type) }
+    }
+
+    /// Records over the whole log. The copy on the phone stops at the last 2,000 lifts.
+    func records(_ exercise: Int) async throws -> ExerciseRecords { try await api.records(exercise) }
 
     // MARK: The lift in the editor
 
@@ -127,29 +205,44 @@ final class AppModel {
                     self.draft = marked
                 }
             }
-            self.log?.put(entry)
+            if draft.entryId == nil {
+                self.log?.add(entry)
+            } else {
+                self.log?.put(entry)
+                await self.refreshBests([draft.exerciseBefore, entry.exercise.id])
+            }
             self.draft = nil
         }
     }
 
     func deleteLift() async {
         await run {
-            guard let id = self.draft?.entryId else { return }
+            guard let draft = self.draft, let id = draft.entryId else { return }
             try await self.api.deleteEntry(id)
             self.log?.removeEntry(id)
+            await self.refreshBests([draft.exerciseBefore])
             self.draft = nil
+        }
+    }
+
+    private func refreshBests(_ exercises: Set<Int?>) async {
+        for id in exercises.compactMap(\.self) {
+            if let records = try? await api.records(id) { log?.setBests(records, of: id) }
         }
     }
 
     // MARK: -
 
-    private func run(_ work: () async throws -> Void) async {
-        guard !isBusy else { return }
+    /// False when it did not work. `problem` then says why.
+    @discardableResult
+    private func run(_ work: () async throws -> Void) async -> Bool {
+        guard !isBusy else { return false }
         isBusy = true
         problem = nil
         defer { isBusy = false }
         do {
             try await work()
+            return true
         } catch is CancellationError {
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
         } catch KliftError.notSignedIn {
@@ -161,5 +254,6 @@ final class AppModel {
         } catch {
             problem = error.localizedDescription
         }
+        return false
     }
 }

@@ -6,6 +6,7 @@ struct LiftEditor: View {
     private struct Spot: Hashable { let set: UUID; let field: DraftSet.Field }
 
     @Environment(AppModel.self) private var model
+    @AppStorage("bar") private var bar = 20.0
     @FocusState private var focus: Spot?
     @State private var isPicking = false
     @State private var isDiscarding = false
@@ -41,15 +42,28 @@ struct LiftEditor: View {
     }
 
     private func form(_ draft: LiftDraft, _ exercise: Exercise) -> some View {
+        ScrollViewReader { scroll in
+            sets(draft, exercise)
+                .onChange(of: focus?.set) { _, set in
+                    guard let set else { return }
+                    withAnimation { scroll.scrollTo(set, anchor: .center) }
+                }
+        }
+    }
+
+    private func sets(_ draft: LiftDraft, _ exercise: Exercise) -> some View {
         List {
             Section {
                 Button { isPicking = true } label: {
                     LabeledContent { Text("Change") } label: { Text(exercise.name).font(.headline).foregroundStyle(Color.primary) }
                 }
             }
+            Section { load(draft, exercise) }
+                .listRowBackground(Color.rubber)
             Section {
                 ForEach(Array(draft.sets.enumerated()), id: \.element.id) { index, set in
                     row(index + 1, set, oneSided: exercise.unilateral)
+                        .id(set.id)
                         .swipeActions { Button("Remove", role: .destructive) { model.draft?.remove(set.id) } }
                 }
                 Button("Add set", systemImage: "plus") { model.draft?.addSet() }
@@ -79,13 +93,76 @@ struct LiftEditor: View {
             ToolbarItemGroup(placement: .keyboard) {
                 if let focus, focus.field == .weight {
                     let step = exercise.step ?? 2.5
-                    Button("−\(plain(step))") { model.draft?.nudge(focus.set, by: -step) }.accessibilityLabel("\(plain(step)) kg less")
-                    Button("+\(plain(step))") { model.draft?.nudge(focus.set, by: step) }.accessibilityLabel("\(plain(step)) kg more")
+                    Button("−\(plain(step))") { model.draft?.nudge(focus.set, by: -step, bar: bar) }.accessibilityLabel("\(plain(step)) kg less")
+                    Button("+\(plain(step))") { model.draft?.nudge(focus.set, by: step, bar: bar) }.accessibilityLabel("\(plain(step)) kg more")
                 }
                 Spacer()
                 Button("Done") { focus = nil }
             }
         }
+    }
+
+    /// The set in hand: the one being typed in, else the next one to do.
+    private func current(_ draft: LiftDraft) -> DraftSet? {
+        draft.sets.first { $0.id == focus?.set } ?? draft.sets.first { !$0.isDone } ?? draft.sets.last
+    }
+
+    /// What to load for the set in hand, and plates to tap.
+    @ViewBuilder private func load(_ draft: LiftDraft, _ exercise: Exercise) -> some View {
+        if let set = current(draft) {
+            let weight = parseNumber(set.weight), plates = weight.flatMap { PlateLoad(total: $0, bar: bar) }
+            VStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("Set \((draft.sets.firstIndex { $0.id == set.id } ?? 0) + 1)").foregroundStyle(.white.opacity(0.7))
+                    Spacer()
+                    Text(weight.map(plain) ?? "–").font(.system(size: 40, weight: .semibold)).monospacedDigit()
+                    Text("kg").foregroundStyle(.white.opacity(0.7))
+                }
+                if exercise.isBarbell {
+                    BarView(plates: plates?.plates ?? []) { model.draft?.nudge(set.id, by: -2 * $0, bar: bar) }
+                        .opacity(plates == nil ? 0.45 : 1)
+                }
+                if focus == nil { // while typing, the row needs the room, and the keyboard has −/+
+                    Text(caption(exercise, weight, plates)).font(.footnote).foregroundStyle(.white.opacity(0.7))
+                    HStack(spacing: 6) {
+                        let step = exercise.step ?? 2.5
+                        stepButton("−\(plain(step))", "\(plain(step)) kg less on set") { model.draft?.nudge(set.id, by: -step, bar: bar) }
+                        if exercise.isBarbell {
+                            ForEach([25, 20, 15, 10, 5, 2.5], id: \.self) { plate in
+                                Button { model.draft?.nudge(set.id, by: 2 * plate, bar: bar) } label: {
+                                    Text(plain(plate)).font(.footnote.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
+                                        .foregroundStyle(plate == 15 || plate == 5 ? Color.rubber : .white)
+                                        .frame(maxWidth: .infinity, minHeight: 38)
+                                        .background(Color.plate(plate), in: .circle)
+                                }
+                                .accessibilityLabel("Add a pair of \(plain(plate)) kg plates")
+                            }
+                        }
+                        stepButton("+\(plain(step))", "\(plain(step)) kg more on set") { model.draft?.nudge(set.id, by: step, bar: bar) }
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            .foregroundStyle(.white)
+        }
+    }
+
+    private func stepButton(_ title: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 38)
+                .background(.white.opacity(0.16), in: .rect(cornerRadius: 10))
+        }
+        .accessibilityLabel(label)
+    }
+
+    private func caption(_ exercise: Exercise, _ weight: Double?, _ load: PlateLoad?) -> String {
+        guard exercise.isBarbell else {
+            return ["dumbbell": "Weight per hand", "kettlebell": "Weight per bell", "bodyweight": "Bodyweight: add kg only if you load it"][exercise.equipment] ?? ""
+        }
+        guard weight != nil else { return "Tap a plate, or type a weight" }
+        guard let load else { return "Lighter than the \(plain(bar)) kg bar" }
+        return (load.plates.isEmpty ? "Empty \(plain(bar)) kg bar" : "\(plain(bar)) kg bar + \(load.plates.map(plain).joined(separator: " · ")) each side")
+            + (load.left > 0 ? " (\(plain(load.left)) kg won't load)" : "")
     }
 
     private func saveBar(_ draft: LiftDraft) -> some View {
