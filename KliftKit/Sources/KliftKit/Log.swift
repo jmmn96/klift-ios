@@ -305,10 +305,10 @@ public func calendarDate(_ day: String) -> Date? {
     return gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
 }
 
-/// The seven days of this week, from Monday.
-public func thisWeek(_ now: Date) -> [String] {
+/// The seven days of this week, from Monday. -1 is last week.
+public func thisWeek(_ now: Date, addingWeeks weeks: Int = 0) -> [String] {
     let sinceMonday = (gregorian.component(.weekday, from: now) + 5) % 7
-    return (0..<7).map { calendarDay(now, addingDays: $0 - sinceMonday) }
+    return (0..<7).map { calendarDay(now, addingDays: 7 * weeks + $0 - sinceMonday) }
 }
 
 /// 100, 102.5 or 61.25: at most two decimals, and none that say nothing.

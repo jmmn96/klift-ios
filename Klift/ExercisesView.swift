@@ -41,7 +41,10 @@ struct ExercisesView: View {
     private func row(_ exercise: Exercise) -> some View {
         let best = model.log?.bests[exercise.id]?.heaviest, muscles = Muscle.names(exercise.primaryMuscles)
         return NavigationLink(value: Route.exercise(exercise.id)) {
-            InfoRow(title: exercise.name, detail: muscles.isEmpty ? "No muscles set" : muscles, value: best.map { "\(plain($0.weightKg)) kg × \($0.reps)" } ?? "")
+            HStack(spacing: 12) {
+                LiftPicture(exercise: exercise)
+                InfoRow(title: exercise.name, detail: muscles.isEmpty ? "No muscles set" : muscles, value: best.map { "\(plain($0.weightKg)) kg × \($0.reps)" } ?? "")
+            }
         }
     }
 

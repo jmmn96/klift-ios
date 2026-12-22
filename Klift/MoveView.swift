@@ -8,11 +8,14 @@ struct MoveView: View {
     @Environment(AppModel.self) private var model
     @State private var hasDrawing: Bool?
     let exercise: Exercise
+    var height = 230.0
 
     var body: some View {
-        if !exercise.custom, hasDrawing != false {
+        if hasDrawing == false, let still = Drawings.shared.pictures[exercise.name] { // no connection: the still picture
+            Image(uiImage: still).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: height).accessibilityHidden(true)
+        } else if !exercise.custom, hasDrawing != false {
             Drawing(name: exercise.name, web: model.web, hasDrawing: $hasDrawing)
-                .frame(height: 230)
+                .frame(height: height)
                 .opacity(hasDrawing == true ? 1 : 0)
                 .overlay { if hasDrawing == nil { ProgressView().tint(.white) } }
                 .accessibilityElement()

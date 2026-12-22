@@ -64,7 +64,7 @@ struct RecordsView: View {
     }
 }
 
-private struct TotalTile: View {
+struct TotalTile: View {
     let lifts: [(exercise: Exercise, best: RepMax?)]
 
     var body: some View {

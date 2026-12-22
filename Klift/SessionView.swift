@@ -22,9 +22,10 @@ struct SessionView: View {
                 if !entries.isEmpty {
                     Section("Lifts") {
                         ForEach(entries) { entry in
-                            Button { model.draft = LiftDraft(editing: entry, in: id) } label: { EntryRow(entry: entry) }
-                                .tint(.primary)
-                                .accessibilityHint("Opens the lift to change it")
+                            LiftBoard(exercise: entry.exercise, detail: [entry.effort, entry.notes].filter { !$0.isEmpty }.joined(separator: " · "),
+                                      sets: entry.sets.map { ($0.weightKg, $0.reps, $0.isWarmup) }, isDone: true) { _ in model.draft = LiftDraft(editing: entry, in: id) } trailing: {
+                                Button("Change \(entry.exercise.name)", systemImage: "pencil") { model.draft = LiftDraft(editing: entry, in: id) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                            }
                         }
                     }
                 }
@@ -94,18 +95,20 @@ private struct StepRow: View {
     let session: TrainingSession
     let log: Log
 
+    /// Opens logging, on the set that was tapped. That does not mark it as done.
+    private func start(_ exercise: Exercise, _ lines: [PlannedSets], at set: Int? = nil) {
+        model.draft = LiftDraft(sessionId: session.id)
+        model.pick(exercise, planned: lines)
+        model.firstSet = set
+    }
+
     var body: some View {
         if case .lift(let id, let lines) = step.item, let exercise = log.exercise(id) {
-            HStack {
-                InfoRow(title: exercise.name, detail: lines.isEmpty
-                    ? log.lastTime(id, before: session).map { "Last time: " + $0.summary } ?? "Planned"
-                    : lines.map(\.text).joined(separator: ", "))
-                Button("Log") {
-                    model.draft = LiftDraft(sessionId: session.id)
-                    model.pick(exercise, planned: lines)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Log \(exercise.name)")
+            LiftBoard(exercise: exercise, detail: log.lastTime(id, before: session).map { "Last time \(dayText($0.performedOn))" } ?? "First time",
+                      sets: log.plannedSets(exercise, lines: lines, in: session), isDone: false, onTap: { start(exercise, lines, at: $0) }) {
+                Button("Log") { start(exercise, lines) }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Log \(exercise.name)")
             }
             .swipeActions { Button("Skip") { model.skip(step) } }
         } else if case .wod(let id) = step.item, let wod = log.wod(id) {
@@ -120,11 +123,20 @@ private struct StepRow: View {
     }
 }
 
+extension Entry {
+    /// "RPE 8, 8, 8.5", when any was given.
+    var effort: String {
+        let rpes = sets.compactMap(\.rpe).map(plain)
+        return rpes.isEmpty ? "" : "RPE " + rpes.joined(separator: ", ")
+    }
+}
+
 struct EntryRow: View {
     let entry: Entry
 
     var body: some View {
         HStack {
+            LiftPicture(exercise: entry.exercise, size: 36)
             InfoRow(title: entry.exercise.name, detail: [entry.summary, entry.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             if entry.topWeight > 0 {
                 PlateStack(exercise: entry.exercise, weight: entry.topWeight)

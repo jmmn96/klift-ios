@@ -17,15 +17,28 @@ final class KliftTests: XCTestCase {
     func testEveryTab() throws {
         try launch()
         // The body comes first: the muscles that are due, and a session for them
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Time for '")).firstMatch.exists)
-        XCTAssert(button(startingWith: "Start ").exists && app.buttons["Start something else"].exists)
+        sleep(4) // the pictures of the lifts are made once, on the first launch
         shot("a train")
+        // The week comes first: days trained and muscle groups. Then the one before it
+        button(containing: "trained this week").tap()
+        XCTAssert(app.staticTexts["This week, 21 Dec – 27 Dec"].exists || app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'This week'")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Earlier week"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Last week'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'days trained'")).firstMatch.exists)
+        shot("6 week")
+        app.swipeUp()
+        app.swipeUp()
+        shot("7 week below")
+        app.navigationBars.buttons.firstMatch.tap()
+        // Then the body: the muscles that are due, and a session for them
+        scrollTo(button(containing: "of 15 sets"))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Time for '")).firstMatch.exists)
         button(containing: "of 15 sets").tap()
         XCTAssert(app.staticTexts["Sets a week"].waitForExistence(timeout: 5))
         shot("s muscle")
         app.navigationBars.buttons.firstMatch.tap()
 
-        app.tabBars.buttons["Exercises"].tap()
+        openTab("Exercises")
         let search = app.searchFields.firstMatch
         XCTAssert(search.waitForExistence(timeout: 5))
         shot("b exercises")
@@ -43,11 +56,11 @@ final class KliftTests: XCTestCase {
         sleep(2)
         shot("2 no drawing")
 
-        app.tabBars.buttons["History"].tap()
+        openTab("History")
         XCTAssert(button(containing: "Test day").waitForExistence(timeout: 5) || app.staticTexts["Snatch + squat"].exists)
         shot("d history")
 
-        app.tabBars.buttons["Records"].tap()
+        openTab("Records")
         XCTAssert(app.staticTexts["Total"].firstMatch.waitForExistence(timeout: 5) || button(containing: "Total").exists)
         shot("e records")
         button(startingWith: "Back squat").tap()
@@ -55,7 +68,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.staticTexts["Last top set"].firstMatch.waitForExistence(timeout: 10) || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Last top set'")).firstMatch.exists)
         shot("f lift records")
 
-        app.tabBars.buttons["Body"].tap()
+        openTab("Body")
         XCTAssert(app.buttons["Weight"].waitForExistence(timeout: 5))
         app.buttons["Weight"].tap()
         let field = app.textFields["Weight in kg"]
@@ -81,6 +94,7 @@ final class KliftTests: XCTestCase {
     /// The suggestion is the main button; an empty session is in the menu.
     @MainActor
     private func startEmptySession(_ name: String) {
+        scrollTo(app.buttons["Start something else"])
         app.buttons["Start something else"].tap()
         app.buttons["Empty session"].tap()
         XCTAssert(app.alerts.textFields.firstMatch.waitForExistence(timeout: 5))
@@ -157,7 +171,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Set 3 done"].exists)
         stop.tap()
         dismissRecord("+2.5 kg")
-        let row = button(containing: "102.5×5 @8 · +1 warm-up")
+        let row = button(startingWith: "Back squat, set 2: 102.5 kg times 5")
         XCTAssert(row.waitForExistence(timeout: 10))
         shot("4 open session")
 
@@ -166,19 +180,35 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Save changes"].waitForExistence(timeout: 5))
         app.buttons["Add set"].tap()
         app.buttons["Save changes"].tap()
-        XCTAssert(button(containing: "102.5×5 @8, 102.5×5").waitForExistence(timeout: 10))
+        XCTAssert(button(startingWith: "Back squat, set 3: 102.5 kg times 5").waitForExistence(timeout: 10))
         app.buttons["Finish session"].tap()
-        XCTAssert(app.buttons["Start something else"].waitForExistence(timeout: 10))
+        XCTAssert(app.tabBars.buttons["Train"].waitForExistence(timeout: 10))
 
         // Repeat an older session: its lifts are a plan. Then delete it
+        scrollTo(app.buttons["Start something else"])
         app.buttons["Start something else"].tap()
         button(startingWith: "Pull day, ").tap()
         XCTAssert(app.buttons["Log Deadlift"].waitForExistence(timeout: 10))
         shot("5 plan")
+        // Tapping a planned set opens logging on it, and marks nothing as done
+        button(startingWith: "Deadlift, set 2: 140 kg times 5, planned").tap()
+        XCTAssert(app.buttons["Set 2 done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(button(startingWith: "Stop here").isHittable)
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.buttons["Log Deadlift"].waitForExistence(timeout: 5))
         app.buttons["More"].tap()
         app.buttons["Delete session"].tap()
         app.alerts.buttons["Delete"].tap()
-        XCTAssert(app.buttons["Start something else"].waitForExistence(timeout: 10))
+        XCTAssert(app.tabBars.buttons["Train"].waitForExistence(timeout: 10))
+    }
+
+    /// After scrolling, the tab bar is one icon, the open tab. A tap on it brings the others back.
+    @MainActor
+    private func openTab(_ name: String) {
+        let tab = app.tabBars.buttons[name]
+        if !tab.exists { app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch.tap() }
+        XCTAssert(tab.waitForExistence(timeout: 5))
+        tab.tap()
     }
 
     @MainActor
@@ -278,10 +308,8 @@ final class KliftTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["New exercise"].exists)
         app.buttons["Cancel"].tap()
 
-        // The named WOD has a best now. After scrolling, the tab bar is one icon; a tap opens it again
-        if !app.tabBars.buttons["Records"].exists { app.buttons["Train"].firstMatch.tap() }
-        XCTAssert(app.tabBars.buttons["Records"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Records"].tap()
+        // The named WOD has a best now.
+        openTab("Records")
         app.buttons["WODs"].tap()
         XCTAssert(button(startingWith: title).waitForExistence(timeout: 5))
         XCTAssert(button(startingWith: "Fran").label.contains("4:10"))
@@ -298,9 +326,9 @@ final class KliftTests: XCTestCase {
         app.launch()
         XCTAssert(app.staticTexts["This is your last saved log. You can log sets; saving needs a connection."].waitForExistence(timeout: 15))
         shot("1 offline")
-        app.tabBars.buttons["Records"].tap()
+        openTab("Records")
         XCTAssert(button(startingWith: "Back squat").waitForExistence(timeout: 5))
-        app.tabBars.buttons["Train"].tap()
+        openTab("Train")
         scrollTo(button(startingWith: "Start Pull day"))
         button(startingWith: "Start Pull day").tap()
         sleep(2)
@@ -309,7 +337,8 @@ final class KliftTests: XCTestCase {
         app.terminate()
         app.launchEnvironment["KLIFT_LOCAL_SERVER"] = server
         app.launch()
-        XCTAssert(button(startingWith: "Start Pull day").waitForExistence(timeout: 10))
+        XCTAssert(app.tabBars.buttons["Train"].waitForExistence(timeout: 10))
+        scrollTo(button(startingWith: "Start Pull day"))
         button(startingWith: "Start Pull day").tap() // it waits for the fresh log
         XCTAssert(app.buttons["Log Deadlift"].waitForExistence(timeout: 15))
     }
@@ -378,7 +407,7 @@ final class KliftTests: XCTestCase {
         // The lift is in the session, with the weight changed on the lock screen
         app.activate()
         dismissRecord("+2.5 kg")
-        XCTAssert(button(containing: "102.5×5 ×3 · +1 warm-up").waitForExistence(timeout: 15))
+        XCTAssert(button(startingWith: "Back squat, set 4: 102.5 kg times 5").waitForExistence(timeout: 15))
         shot("q saved from the lock screen")
         XCTAssertFalse(app.buttons["Save 4 sets"].exists)
     }

@@ -19,6 +19,9 @@ final class AppModel: LiftActions {
     var trainPath: [Route] = []
     var problem: String?
 
+    /// The set to open the editor on, when one was tapped.
+    var firstSet: Int?
+
     /// The lift in the editor. Every change is kept on the phone, so closing the app loses nothing.
     var draft: LiftDraft? {
         didSet {

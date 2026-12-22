@@ -24,6 +24,7 @@ struct TrainView: View {
                     }
                 }
                 if let problem = model.problem, !model.isCopy { Text(problem).foregroundStyle(.red) }
+                Section { NavigationLink(value: Route.week) { WeekCard(log: log) } }
                 Section { body(due, log) }.listRowSeparator(.hidden)
                 Section { start(due, log) }
                     .listRowBackground(Color.clear)
@@ -41,7 +42,11 @@ struct TrainView: View {
                     Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
                 }
                 .disabled(model.isBusy)
-                Section { WeekStrip(trained: Set(log.sessions.map(\.performedOn))) }
+                if log.olympic.contains(where: { $0.best != nil }) {
+                    Section { TotalTile(lifts: log.olympic) }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.rubber)
+                }
                 if let record = log.latestRecord {
                     Section("Latest record") {
                         NavigationLink(value: Route.records(record.entry.exercise.id)) {
@@ -152,34 +157,6 @@ struct TrainView: View {
     private func ask() {
         name = ""
         isNaming = true
-    }
-}
-
-private struct WeekStrip: View {
-    let trained: Set<String>
-
-    var body: some View {
-        let week = thisWeek(.now), today = calendarDay(.now), count = week.filter(trained.contains).count
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                ForEach(week, id: \.self) { day in
-                    let isOn = trained.contains(day), date = calendarDate(day) ?? .now
-                    VStack(spacing: 4) {
-                        Text(date.formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(.secondary)
-                        Text(date.formatted(.dateTime.day()))
-                            .font(.callout.weight(.semibold)).monospacedDigit()
-                            .foregroundStyle(isOn ? Color(.systemBackground) : .secondary)
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                            .background(isOn ? Color.primary : Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
-                            .overlay { if day == today { RoundedRectangle(cornerRadius: 12).strokeBorder(.secondary, lineWidth: 2).padding(-3) } }
-                    }
-                }
-            }
-            .accessibilityHidden(true)
-            Text(count == 0 ? "No sessions this week yet" : "Trained \(counted(count, "day")) this week")
-                .font(.subheadline).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 4)
     }
 }
 

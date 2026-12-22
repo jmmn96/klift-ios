@@ -23,7 +23,11 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`.
-- Train starts from `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. It suggests only what exists.
+- The first card of Train and `WeekView` show `TrainingWeek`: Monday to Sunday, six muscle groups, a set counts once per group.
+  In the calendar only trained days get a mark, and never by colour alone. Runs will join it here.
+- Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
+- `Drawings` keeps still pictures of the lifts, made once a day by the web app's drawing code. `LiftPicture` shows one, or nothing.
+- Under the week, Train names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. It suggests only what exists.
 - Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - Without a connection the app shows `LogCopy` (klift ADR 0023, 0032). `AppModel.run` waits for the fresh log before any change.
   A copy that misses the session you are in is not shown, or the open lift would be thrown away. Raise its version when `Log` changes.

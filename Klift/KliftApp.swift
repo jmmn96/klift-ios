@@ -46,7 +46,7 @@ private struct RestTaps: ViewModifier {
 enum AppTab: Hashable { case train, exercises, history, records, body }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle) }
+enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle), week }
 
 /// The tabs of the web app (klift ADR 0028). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -75,6 +75,7 @@ struct RootView: View {
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         .sheet(isPresented: Binding { model.routineDraft != nil } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .modifier(Celebrations())
+        .task(id: model.log == nil || model.isCopy) { if let log = model.log, !model.isCopy { Drawings.shared.update(log.exercises, from: model.web) } }
         .task { if model.log == nil { await model.load() } }
     }
 }
@@ -138,6 +139,7 @@ private struct Routes: ViewModifier {
                 case .exercise(let id): ExerciseView(id: id)
                 case .records(let id): LiftRecordsView(id: id)
                 case .muscle(let muscle): MuscleView(muscle: muscle)
+                case .week: WeekView()
                 }
             }
     }
