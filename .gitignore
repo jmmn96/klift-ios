@@ -1,0 +1,7 @@
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+# Your signing team and the live app's address
+Config/Local.xcconfig

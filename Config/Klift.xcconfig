@@ -1,0 +1,7 @@
+// Shared build settings. Your own values go in Local.xcconfig, which git ignores (see README.md).
+PRODUCT_BUNDLE_IDENTIFIER = com.jmmn96.klift
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+KLIFT_API_HOST = klift.invalid
+
+#include? "Local.xcconfig"

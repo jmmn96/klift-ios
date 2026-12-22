@@ -1,0 +1,4 @@
+// Copy to Local.xcconfig. Host only: "//" starts a comment in this file.
+KLIFT_API_HOST = example.execute-api.eu-north-1.amazonaws.com
+// The 10-character team id: Xcode > Settings > Accounts, or pick the team once in Signing & Capabilities.
+DEVELOPMENT_TEAM =
