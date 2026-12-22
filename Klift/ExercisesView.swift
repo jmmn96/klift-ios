@@ -50,23 +50,27 @@ struct ExercisesView: View {
 
 struct ExerciseView: View {
     @Environment(AppModel.self) private var model
+    @State private var isEditing = false
     let id: Int
 
     var body: some View {
         if let log = model.log, let exercise = log.exercise(id) {
             List {
+                Section { MoveView(exercise: exercise) }.listRowBackground(Color.rubber).listRowInsets(EdgeInsets())
                 Section {
                     Text("\(exercise.category) · \(exercise.equipment.replacingOccurrences(of: "_", with: " ").capitalized)" + (exercise.unilateral ? " · One side at a time" : ""))
                         .foregroundStyle(.secondary)
                     if exercise.primaryMuscles.isEmpty, exercise.secondaryMuscles.isEmpty { Text("No muscles set") }
                     if !exercise.primaryMuscles.isEmpty { LabeledContent("Primary", value: Muscle.names(exercise.primaryMuscles)) }
                     if !exercise.secondaryMuscles.isEmpty { LabeledContent("Secondary", value: Muscle.names(exercise.secondaryMuscles)) }
+                    if exercise.custom { Button("Change muscles") { isEditing = true } }
                 }
                 LiftDetails(exercise: exercise, last: log.lastTime(id), bests: log.bests[id])
                 if log.bests[id] != nil { NavigationLink("Records", value: Route.records(id)) }
             }
             .navigationTitle(exercise.name)
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $isEditing) { MusclesView(exercise: exercise) }
         } else {
             ContentUnavailableView("That exercise no longer exists", systemImage: "dumbbell")
         }

@@ -14,6 +14,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Used to work out the plates on each side.")
                 }
+                Section { NavigationLink("Export and import lifts") { CSVView() } }
                 Section {
                     Button("Sign out", role: .destructive) { isSigningOut = true }
                         .confirmationDialog("Sign out of Klift?", isPresented: $isSigningOut, titleVisibility: .visible) {
@@ -25,7 +26,11 @@ struct SettingsView: View {
                 } header: {
                     Text("Account")
                 } footer: {
-                    Text("Your log stays on the server. A lift you are still logging is deleted from this iPhone.")
+                    Text("Your log stays on the server. The copy on this iPhone and anything you haven't saved yet are deleted.")
+                }
+                Section("Credits") {
+                    Text("Klift draws the Olympic lifts and the deadlift itself. The other moving drawings are adapted from [Everkinetic](https://github.com/everkinetic/data) by Greg Priday (one through [Zekt](https://github.com/SalvadorRomeroB/zekt-exercise-illustrations)): background removed, figure filled, two poses combined. They are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).")
+                        .font(.footnote)
                 }
             }
             .navigationTitle("Settings")

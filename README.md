@@ -15,7 +15,8 @@ With a free Apple ID the app stops opening after 7 days. Run it again from Xcode
 
 ## Tests
 
-`cd KliftKit && swift test` runs on the Mac, without a simulator. CI runs these.
+`cd KliftKit && swift test` runs on the Mac, without a simulator. CI runs these. With `KLIFT_LOCAL_SERVER=http://localhost:8000`
+in front, they also check the app's calls against that Klift dev server.
 
 The UI tests tap through the app against a Klift server on your Mac with `AUTH_MODE=dev`, never the live
 one. `seed.py` replaces that server's log with test data; it only talks to localhost, and only in dev mode.

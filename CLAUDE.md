@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029, 0030 and 0031 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026 and 0029 to 0032 first.
 
 ## Rules
 
@@ -25,6 +25,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`.
 - Train starts from `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. It suggests only what exists.
 - Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
+- Without a connection the app shows `LogCopy` (klift ADR 0023, 0032). `AppModel.run` waits for the fresh log before any change.
+  A copy that misses the session you are in is not shown, or the open lift would be thrown away. Raise its version when `Log` changes.
+- `MoveView` runs `/moves.js` of the live web app in a web view. It gets no token. A lift without a drawing shows nothing.
 - `Log` is the whole `/bootstrap` answer. After a write, put the server's answer in it; a best that can go down is asked again.
 - The app opens on the open session, if there is one. What is typed but not saved is a `KeptFile`, deleted at sign-out.
 

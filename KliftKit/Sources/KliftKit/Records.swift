@@ -1,6 +1,6 @@
 import Foundation
 
-public struct RepMax: Decodable, Equatable, Sendable {
+public struct RepMax: Codable, Equatable, Sendable {
     public let reps: Int
     public let weightKg: Double
     public let performedOn: String
@@ -9,7 +9,7 @@ public struct RepMax: Decodable, Equatable, Sendable {
 
 /// The heaviest working set for each rep count over the whole log. Real lifts only: no estimates and
 /// no warm-ups (klift ADR 0005).
-public struct Bests: Decodable, Equatable, Sendable {
+public struct Bests: Codable, Equatable, Sendable {
     public private(set) var repMaxes: [RepMax] = []
     public private(set) var bestRepsBodyweight: Int?
 

@@ -9,6 +9,7 @@ struct SetFocus: View {
     @FocusState private var isTyping: Bool
     @State private var chosen: UUID?
     @State private var hidesRest = false
+    @State private var showsDetails = false
     let draft: LiftDraft
     let exercise: Exercise
     let onChange: () -> Void
@@ -30,6 +31,7 @@ struct SetFocus: View {
         .environment(\.colorScheme, .dark)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .disabled(model.isBusy)
+        .sheet(isPresented: $showsDetails) { LiftDetailsSheet(exercise: exercise, session: draft.sessionId) }
     }
 
     private func oneSet(_ set: DraftSet) -> some View {
@@ -177,6 +179,7 @@ struct SetFocus: View {
             if exercise.unilateral {
                 mark(set.side == .left ? "Left" : set.side == .right ? "Right" : "Both sides", isOn: set.side != nil) { model.draft?.nextSide(set.id) }
             }
+            mark("Details", isOn: false) { showsDetails = true }
             mark("Add set", isOn: false) {
                 model.draft?.addSet()
                 chosen = nil

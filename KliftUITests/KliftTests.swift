@@ -33,7 +33,15 @@ final class KliftTests: XCTestCase {
         search.typeText("back squat")
         button(startingWith: "Back squat").tap()
         XCTAssert(app.staticTexts["Last time"].waitForExistence(timeout: 5))
+        sleep(3) // the drawing comes from the web app
         shot("c exercise")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}pull-up")
+        button(startingWith: "Pull-up, ").tap()
+        XCTAssert(app.staticTexts["Last time"].waitForExistence(timeout: 5))
+        sleep(2)
+        shot("2 no drawing")
 
         app.tabBars.buttons["History"].tap()
         XCTAssert(button(containing: "Test day").waitForExistence(timeout: 5) || app.staticTexts["Snatch + squat"].exists)
@@ -65,6 +73,9 @@ final class KliftTests: XCTestCase {
         app.navigationBars.buttons["Settings"].tap()
         XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
         shot("i settings")
+        app.buttons["Export and import lifts"].tap()
+        XCTAssert(app.buttons["Export lifts"].waitForExistence(timeout: 5))
+        shot("z csv")
     }
 
     /// The suggestion is the main button; an empty session is in the menu.
@@ -76,6 +87,18 @@ final class KliftTests: XCTestCase {
         if !name.isEmpty { app.alerts.textFields.firstMatch.typeText(name) }
         app.alerts.buttons["Start"].tap()
         XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
+    }
+
+    /// A new record shows after the editor has closed.
+    @MainActor
+    private func dismissRecord(_ gain: String) {
+        let record = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'New record' AND label CONTAINS %@", gain)).firstMatch
+        XCTAssert(record.waitForExistence(timeout: 10))
+        XCTAssert(button(startingWith: "Share image").exists)
+        sleep(1)
+        shot("y record")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(record.waitForNonExistence(timeout: 5))
     }
 
     @MainActor
@@ -133,6 +156,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(stop.waitForExistence(timeout: 20))
         XCTAssert(app.buttons["Set 3 done"].exists)
         stop.tap()
+        dismissRecord("+2.5 kg")
         let row = button(containing: "102.5×5 @8 · +1 warm-up")
         XCTAssert(row.waitForExistence(timeout: 10))
         shot("4 open session")
@@ -214,6 +238,7 @@ final class KliftTests: XCTestCase {
         app.textFields["Seconds"].typeText("10")
         shot("w wod")
         app.buttons["Save"].tap()
+        dismissRecord("0:22 faster")
         XCTAssert(button(containing: "4:10").waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Log Fran"].exists)
         app.buttons["Log Back squat"].tap()
@@ -260,6 +285,33 @@ final class KliftTests: XCTestCase {
         app.buttons["WODs"].tap()
         XCTAssert(button(startingWith: title).waitForExistence(timeout: 5))
         XCTAssert(button(startingWith: "Fran").label.contains("4:10"))
+    }
+
+    /// Without a connection the app opens on the copy, and says so. With one again, it goes on.
+    @MainActor
+    func testWithoutAConnection() throws {
+        try launch()
+        sleep(3) // the copy is written a moment after the log came in
+        let server = app.launchEnvironment["KLIFT_LOCAL_SERVER"]
+        app.terminate()
+        app.launchEnvironment["KLIFT_LOCAL_SERVER"] = "http://localhost:9" // nothing answers there
+        app.launch()
+        XCTAssert(app.staticTexts["This is your last saved log. You can log sets; saving needs a connection."].waitForExistence(timeout: 15))
+        shot("1 offline")
+        app.tabBars.buttons["Records"].tap()
+        XCTAssert(button(startingWith: "Back squat").waitForExistence(timeout: 5))
+        app.tabBars.buttons["Train"].tap()
+        scrollTo(button(startingWith: "Start Pull day"))
+        button(startingWith: "Start Pull day").tap()
+        sleep(2)
+        scrollTo(app.staticTexts["Klift can't be reached. Check your connection and try again."])
+        XCTAssertFalse(app.buttons["Add lift"].exists)
+        app.terminate()
+        app.launchEnvironment["KLIFT_LOCAL_SERVER"] = server
+        app.launch()
+        XCTAssert(button(startingWith: "Start Pull day").waitForExistence(timeout: 10))
+        button(startingWith: "Start Pull day").tap() // it waits for the fresh log
+        XCTAssert(app.buttons["Log Deadlift"].waitForExistence(timeout: 15))
     }
 
     @MainActor
@@ -325,6 +377,7 @@ final class KliftTests: XCTestCase {
 
         // The lift is in the session, with the weight changed on the lock screen
         app.activate()
+        dismissRecord("+2.5 kg")
         XCTAssert(button(containing: "102.5×5 ×3 · +1 warm-up").waitForExistence(timeout: 15))
         shot("q saved from the lock screen")
         XCTAssertFalse(app.buttons["Save 4 sets"].exists)

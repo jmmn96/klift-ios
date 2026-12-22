@@ -12,7 +12,18 @@ struct TrainView: View {
         List {
             if let log = model.log {
                 let due = DueMuscles(log, now: .now)
-                if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+                if model.isCopy {
+                    Section {
+                        if model.isRefreshing {
+                            HStack(spacing: 12) { ProgressView(); Text("Getting your latest log…").foregroundStyle(.secondary) }
+                        } else {
+                            Text("This is your last saved log. You can log sets; saving needs a connection.")
+                            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+                            Button("Try again") { Task { await model.load() } }
+                        }
+                    }
+                }
+                if let problem = model.problem, !model.isCopy { Text(problem).foregroundStyle(.red) }
                 Section { body(due, log) }.listRowSeparator(.hidden)
                 Section { start(due, log) }
                     .listRowBackground(Color.clear)
