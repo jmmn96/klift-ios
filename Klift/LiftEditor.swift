@@ -11,12 +11,17 @@ struct LiftEditor: View {
     @State private var isPicking = false
     @State private var isDiscarding = false
     @State private var isDeleting = false
+    @State private var showsAllSets = false
 
     var body: some View {
         NavigationStack {
             Group {
                 if let draft = model.draft, let exercise = draft.exercise, !isPicking {
-                    form(draft, exercise)
+                    if draft.entryId == nil, !showsAllSets {
+                        SetFocus(draft: draft, exercise: exercise) { isPicking = true }
+                    } else {
+                        form(draft, exercise)
+                    }
                 } else {
                     ExercisePicker { exercise in
                         model.pick(exercise)
@@ -25,6 +30,11 @@ struct LiftEditor: View {
                 }
             }
             .toolbar {
+                if let draft = model.draft, draft.exercise != nil, draft.entryId == nil, !isPicking {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(showsAllSets ? "One set" : "All sets") { showsAllSets.toggle() }
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         if isPicking { isPicking = false } else if model.draft?.isDirty == true { isDiscarding = true } else { model.draft = nil }
@@ -37,7 +47,6 @@ struct LiftEditor: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.isBusy || model.draft?.isDirty == true)
         .onAppear { model.problem = nil }
     }
 
@@ -161,7 +170,7 @@ struct LiftEditor: View {
 
     private func stepButton(_ title: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 38)
+            Text(title).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 38)
                 .background(.white.opacity(0.16), in: .rect(cornerRadius: 10))
         }
         .accessibilityLabel(label)

@@ -85,10 +85,15 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     }
 
     /// Picks the exercise. Last time's sets come along, without their RPE, unless something was already logged here.
-    public mutating func pick(_ exercise: Exercise, lastTime: Entry?) {
+    /// With planned sets, those are filled in instead (klift ADR 0024).
+    public mutating func pick(_ exercise: Exercise, lastTime: Entry?, planned: [PlannedSets] = []) {
         let untouched = entryId == nil && !sets.contains(where: Self.isTouched)
         self.exercise = exercise
         guard untouched else { return }
+        if !planned.isEmpty {
+            sets = planned.sets(for: exercise, lastTime: lastTime?.sets ?? [])
+            return
+        }
         sets = (lastTime?.sets ?? []).map {
             var set = DraftSet($0)
             (set.rpe, set.isSuggested) = ("", true)
@@ -119,6 +124,16 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         where sets[k].isSuggested && !sets[k].isDone && sets[k].weight == old && sets[k].isWarmup == sets[i].isWarmup {
             sets[k].weight = sets[i].weight
         }
+    }
+
+    /// One rep more or less. Like −/+ on the weight, it does not count as doing the set.
+    public mutating func nudgeReps(_ id: UUID, by reps: Int) {
+        change(id) { $0.reps = String(max(1, Int((parseNumber($0.reps) ?? 0).rounded()) + reps)) }
+    }
+
+    /// How hard a set was. The same value again takes it away. It does not count as doing the set.
+    public mutating func rate(_ id: UUID, rpe: Double) {
+        change(id) { $0.rpe = parseNumber($0.rpe) == rpe ? "" : plain(rpe) }
     }
 
     public mutating func toggleDone(_ id: UUID) { change(id) { $0.isDone.toggle() } }

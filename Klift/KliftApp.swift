@@ -46,7 +46,7 @@ private struct RestTaps: ViewModifier {
 enum AppTab: Hashable { case train, exercises, history, records, body }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case session(UUID), exercise(Int), records(Int) }
+enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle) }
 
 /// The tabs of the web app (klift ADR 0028). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -71,7 +71,7 @@ struct RootView: View {
                 .modifier(RestAccessory())
             }
         }
-        .sheet(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
+        .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
         .task { if model.log == nil { await model.load() } }
     }
 }
@@ -134,6 +134,7 @@ private struct Routes: ViewModifier {
                 case .session(let id): SessionView(id: id)
                 case .exercise(let id): ExerciseView(id: id)
                 case .records(let id): LiftRecordsView(id: id)
+                case .muscle(let muscle): MuscleView(muscle: muscle)
                 }
             }
     }

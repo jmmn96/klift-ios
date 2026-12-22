@@ -7,7 +7,8 @@ struct BodyMap: View {
     let isMale: Bool
     let isFront: Bool
     let work: MuscleWork
-    @Binding var selected: Muscle?
+    var selected: Muscle?
+    let onTap: (Muscle) -> Void
 
     var body: some View {
         ZStack {
@@ -18,12 +19,12 @@ struct BodyMap: View {
                 shape.fill(Color.heat(sets / work.target))
                     .overlay { shape.stroke(selected == muscle ? Color.primary : Color(light: 0x8b9199, dark: 0x6b7380), lineWidth: selected == muscle ? 2.5 : 0.8) }
                     .contentShape(shape)
-                    .onTapGesture { selected = selected == muscle ? nil : muscle }
+                    .onTapGesture { onTap(muscle) }
                     .accessibilityElement()
                     .accessibilityLabel(muscle.name)
                     .accessibilityValue("\(plain(sets)) sets")
                     .accessibilityAddTraits(selected == muscle ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityAction { selected = muscle }
+                    .accessibilityAction { onTap(muscle) }
             }
         }
         .aspectRatio(200 / 440, contentMode: .fit)

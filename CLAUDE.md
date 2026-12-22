@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 and 0030 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029, 0030 and 0031 first.
 
 ## Rules
 
@@ -18,6 +18,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - The app does what the web app does, by the same rules (klift ADR 0029). When a rule changes there, change it here:
   `Records.swift` (`web/record.js`), `Plates.swift` (`plates.js`), `Muscles.swift` (`app/muscles.py`, `app.js`),
   `Plan.swift` (`routine.js`, `app.js`), `BodyMap.swift` (`body.js`).
+- A new lift is logged in `SetFocus` (one set, then its rest; klift ADR 0031). `LiftEditor`'s list is "All sets", and the screen for
+  changing a saved lift. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
+- Train starts from `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. It suggests only what exists.
 - Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - `Log` is the whole `/bootstrap` answer. After a write, put the server's answer in it; a best that can go down is asked again.
 - The app opens on the open session, if there is one. What is typed but not saved is a `KeptFile`, deleted at sign-out.

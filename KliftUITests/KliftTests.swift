@@ -16,9 +16,14 @@ final class KliftTests: XCTestCase {
     @MainActor
     func testEveryTab() throws {
         try launch()
-        XCTAssert(app.buttons["Start session"].exists)
-        XCTAssert(app.buttons["Repeat Pull day"].exists)
+        // The body comes first: the muscles that are due, and a session for them
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Time for '")).firstMatch.exists)
+        XCTAssert(button(startingWith: "Start ").exists && app.buttons["Start something else"].exists)
         shot("a train")
+        button(containing: "of 15 sets").tap()
+        XCTAssert(app.staticTexts["Sets a week"].waitForExistence(timeout: 5))
+        shot("s muscle")
+        app.navigationBars.buttons.firstMatch.tap()
 
         app.tabBars.buttons["Exercises"].tap()
         let search = app.searchFields.firstMatch
@@ -62,14 +67,29 @@ final class KliftTests: XCTestCase {
         shot("i settings")
     }
 
+    /// The suggestion is the main button; an empty session is in the menu.
+    @MainActor
+    private func startEmptySession(_ name: String) {
+        app.buttons["Start something else"].tap()
+        app.buttons["Empty session"].tap()
+        XCTAssert(app.alerts.textFields.firstMatch.waitForExistence(timeout: 5))
+        if !name.isEmpty { app.alerts.textFields.firstMatch.typeText(name) }
+        app.alerts.buttons["Start"].tap()
+        XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func skipRest() {
+        XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 5))
+        sleep(1) // a tap in the first moment is taken for a double tap on "Set done"
+        app.buttons["skip-rest"].tap()
+        XCTAssert(app.buttons["skip-rest"].waitForNonExistence(timeout: 5))
+    }
+
     @MainActor
     func testLogALift() throws {
         try launch()
-        // Start a session, and pick a lift: the sets from last time come along
-        app.buttons["Start session"].tap()
-        app.alerts.textFields.firstMatch.typeText("UI test")
-        app.alerts.buttons["Start"].tap()
-        XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
+        startEmptySession("UI test")
         app.buttons["Add lift"].tap()
         let search = app.searchFields.firstMatch
         XCTAssert(search.waitForExistence(timeout: 5))
@@ -77,30 +97,43 @@ final class KliftTests: XCTestCase {
         shot("0 recent lifts")
         search.typeText("back squat")
         button(startingWith: "Back squat").tap()
-        XCTAssert(app.buttons["Set 2 done"].waitForExistence(timeout: 5))
-        XCTAssert(app.buttons["Save lift"].exists)
-        shot("1 suggested sets")
 
-        // −/+ carries on to the later sets and does not count
-        app.textFields["Set 2 weight in kg"].tap()
+        // One set fills the screen. −/+ carries on to the later sets and does not count as doing one
+        XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 5))
+        shot("1 one set")
+        XCTAssertLessThanOrEqual(app.buttons["Warm-up"].frame.maxY, app.buttons["Set 1 done"].frame.minY) // everything fits above it
+        let main = app.buttons["Set 1 done"].frame
+        app.buttons["Show set 2"].tap()
+        XCTAssertEqual(app.buttons["Set 2 done"].frame, main) // the main button never moves
         app.buttons["2.5 kg more"].tap()
-        XCTAssert(app.textFields["Set 2 weight in kg"].isHittable) // the keyboard doesn't cover the row being typed in
-        shot("2 keyboard")
+        XCTAssertFalse(button(startingWith: "Stop here").isHittable)
+        app.buttons["All sets"].tap()
         XCTAssertEqual(app.textFields["Set 4 weight in kg"].value as? String, "102.5")
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssert(app.buttons["Save lift"].waitForExistence(timeout: 5)) // still nothing to save
-        app.buttons["Set 1 done"].tap()
+        XCTAssert(app.buttons["Save lift"].exists) // nothing to save yet
+        shot("2 all sets")
+        app.buttons["One set"].tap()
+
+        // A tick starts the rest, which fills the screen. The effort is for the set just done
+        app.buttons["Show set 1"].tap()
+        app.buttons["Set 1 done"].doubleTap()
+        XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 5)) // the second tap did not skip it
+        XCTAssertEqual(app.buttons["skip-rest"].frame.midY, main.midY, accuracy: 1)
+        skipRest()
+        XCTAssertEqual(app.buttons["Set 2 done"].frame, main)
         app.buttons["Set 2 done"].tap()
-        XCTAssert(app.buttons["Save 2 sets"].exists)
+        XCTAssert(app.buttons["RPE 8"].waitForExistence(timeout: 5))
+        app.buttons["RPE 8"].tap()
+        shot("3 rest")
+        skipRest()
 
         // Closing the app between sets loses nothing
         app.terminate()
         app.launch()
-        XCTAssert(app.buttons["Save 2 sets"].waitForExistence(timeout: 20))
-        XCTAssertEqual(app.textFields["Set 2 weight in kg"].value as? String, "102.5")
-        shot("3 after a restart")
-        app.buttons["Save 2 sets"].tap()
-        let row = button(containing: "102.5×5 · +1 warm-up")
+        let stop = app.buttons["Stop here and save 2 sets"]
+        XCTAssert(stop.waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["Set 3 done"].exists)
+        stop.tap()
+        let row = button(containing: "102.5×5 @8 · +1 warm-up")
         XCTAssert(row.waitForExistence(timeout: 10))
         shot("4 open session")
 
@@ -109,18 +142,19 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Save changes"].waitForExistence(timeout: 5))
         app.buttons["Add set"].tap()
         app.buttons["Save changes"].tap()
-        XCTAssert(button(containing: "102.5×5 ×2").waitForExistence(timeout: 10))
+        XCTAssert(button(containing: "102.5×5 @8, 102.5×5").waitForExistence(timeout: 10))
         app.buttons["Finish session"].tap()
-        XCTAssert(app.buttons["Start session"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Start something else"].waitForExistence(timeout: 10))
 
         // Repeat an older session: its lifts are a plan. Then delete it
-        app.buttons["Repeat Pull day"].tap()
+        app.buttons["Start something else"].tap()
+        button(startingWith: "Pull day, ").tap()
         XCTAssert(app.buttons["Log Deadlift"].waitForExistence(timeout: 10))
         shot("5 plan")
         app.buttons["More"].tap()
         app.buttons["Delete session"].tap()
         app.alerts.buttons["Delete"].tap()
-        XCTAssert(app.buttons["Repeat Pull day"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Start something else"].waitForExistence(timeout: 10))
     }
 
     @MainActor
@@ -137,21 +171,19 @@ final class KliftTests: XCTestCase {
         let bar = button(startingWith: "Timer: 0:")
         XCTAssert(bar.waitForExistence(timeout: 5))
         shot("k timer bar")
-        app.buttons["Skip the rest"].tap()
+        app.buttons["Skip the rest"].firstMatch.tap()
         XCTAssert(bar.waitForNonExistence(timeout: 5))
 
         // Ticking a warm-up set starts a rest of one minute, whatever the exercise has
-        app.buttons["Start session"].tap()
-        app.alerts.buttons["Start"].tap()
-        XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
+        startEmptySession("")
         app.buttons["Add lift"].tap()
         XCTAssert(button(startingWith: "Back squat").waitForExistence(timeout: 5))
         button(startingWith: "Back squat").tap()
         app.buttons["Set 1 done"].tap()
-        let rest = button(containing: "Warm-up · Back squat")
-        XCTAssert(rest.waitForExistence(timeout: 5))
-        XCTAssert(rest.label.contains("0:5") || rest.label.contains("1:00"))
-        app.buttons["15 seconds more"].firstMatch.tap()
+        XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["of 1:00"].exists)
+        app.buttons["rest-more"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'of 1:1'")).firstMatch.waitForExistence(timeout: 5)) // 15 more than what was left
         shot("l rest in the editor")
 
         // Outside the app: the Dynamic Island, then the lock screen, which shows the next set
@@ -169,6 +201,8 @@ final class KliftTests: XCTestCase {
         home.buttons["Skip the rest"].firstMatch.tap()
         XCTAssert(home.buttons["Skip the rest"].firstMatch.waitForNonExistence(timeout: 15))
         home.buttons["2.5 kg more"].firstMatch.tap()
+        sleep(2)
+        shot("t weight changed")
         XCTAssert(home.staticTexts["102.5 kg × 5"].firstMatch.waitForExistence(timeout: 5))
         done.tap()
         XCTAssert(home.buttons["Set 3 done"].firstMatch.waitForExistence(timeout: 5))

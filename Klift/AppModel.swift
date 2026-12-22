@@ -156,6 +156,18 @@ final class AppModel: LiftActions {
         await startSession(title: session.title, plan: log.planToRepeat(session.id))
     }
 
+    func start(_ routine: Routine) async {
+        guard let log else { return }
+        await startSession(title: routine.name, plan: log.plan(of: routine))
+    }
+
+    func start(_ suggestion: DueMuscles.Suggestion) async {
+        switch suggestion.source {
+        case .session(let session): await repeatSession(session)
+        case .routine(let routine): await start(routine)
+        }
+    }
+
     func steps(of session: UUID) -> [Plan.Step] {
         guard let plan, let log, plan.sessionId == session else { return [] }
         return plan.steps(in: log)
@@ -279,9 +291,9 @@ final class AppModel: LiftActions {
 
     // MARK: The lift in the editor
 
-    func pick(_ exercise: Exercise) {
+    func pick(_ exercise: Exercise, planned: [PlannedSets] = []) {
         guard let log, let draft, let session = log.session(draft.sessionId) else { return }
-        self.draft?.pick(exercise, lastTime: log.lastTime(exercise.id, before: session))
+        self.draft?.pick(exercise, lastTime: log.lastTime(exercise.id, before: session), planned: planned)
     }
 
     func saveLift() async {
