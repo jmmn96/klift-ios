@@ -6,20 +6,14 @@ permissions: {contents: read}
 
 # Actions are pinned to full commit SHAs (klift ADR 0018). No signing and no secrets here.
 jobs:
-  test:
+  # One job, because Mac machines are scarce. The rule on main requires it by this name.
+  check:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - run: swift test --package-path KliftKit
-
-  build:
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
       - run: >-
           xcodebuild -project Klift.xcodeproj -scheme Klift
           -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
