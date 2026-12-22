@@ -7,6 +7,25 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
     public let equipment: String
     public let unilateral: Bool
     public let aliases: [String]
+    public let primaryMuscles: [String]
+    public let secondaryMuscles: [String]
+    public let custom: Bool
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        category = try c.decode(String.self, forKey: .category)
+        equipment = try c.decode(String.self, forKey: .equipment)
+        unilateral = try c.decode(Bool.self, forKey: .unilateral)
+        aliases = try c.decode([String].self, forKey: .aliases)
+        // a lift kept on the phone by an older version of the app has no muscles
+        primaryMuscles = try c.decodeIfPresent([String].self, forKey: .primaryMuscles) ?? []
+        secondaryMuscles = try c.decodeIfPresent([String].self, forKey: .secondaryMuscles) ?? []
+        custom = try c.decodeIfPresent(Bool.self, forKey: .custom) ?? false
+    }
+
+    public var isBarbell: Bool { equipment == "barbell" }
 
     /// The usual jump in weight. Nil for lifts that are often done without weight.
     public var step: Double? { ["barbell": 2.5, "dumbbell": 2, "kettlebell": 4][equipment] }
@@ -49,13 +68,50 @@ public struct Entry: Decodable, Identifiable, Equatable, Sendable {
 public struct WodResult: Decodable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let sessionId: UUID?
+    public let performedOn: String
+    public let wodId: Int?
     public let title: String
-    public let score: String
+    public let description: String
+    public let scoreType: String
+    public let timeS: Int?
+    public let rounds: Int?
+    public let reps: Int?
+    public let loadKg: Double?
+    public let amount: Double?
+    public let capped: Bool
     public let scale: String
+    public let rpe: Double?
     public let notes: String
+    public let score: String
     public let createdAt: Date
 
     public var scaleName: String { ["rx": "Rx", "rx_plus": "Rx+", "scaled": "Scaled"][scale] ?? scale }
+}
+
+public struct Wod: Decodable, Identifiable, Hashable, Sendable {
+    public let id: Int
+    public let name: String
+    public let category: String
+    public let scoreType: String
+    public let description: String
+    public let timeCapS: Int?
+}
+
+public struct Routine: Decodable, Identifiable, Equatable, Sendable {
+    public struct Item: Decodable, Equatable, Sendable {
+        public let exerciseId: Int?
+        public let wodId: Int?
+        public let sets: [PlannedSets]
+    }
+    public let id: UUID
+    public let name: String
+    public let items: [Item]
+}
+
+public struct Settings: Decodable, Equatable, Sendable {
+    public let bodyType: String?
+    public let restS: Int
+    public let exerciseRest: [Int: Int]
 }
 
 public struct TrainingSession: Decodable, Identifiable, Equatable, Sendable {
@@ -70,20 +126,13 @@ public struct TrainingSession: Decodable, Identifiable, Equatable, Sendable {
     public var name: String { title.isEmpty ? "Session" : title }
 
     /// Noon on that day here, for showing it. Nil if the server sent something else.
-    public var day: Date? {
-        let parts = performedOn.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        return gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
-    }
+    public var day: Date? { calendarDate(performedOn) }
 
     /// Started and not finished. After a day it was forgotten: finishing it now would log a 24-hour session.
     public func isOpen(at now: Date) -> Bool {
         guard let startedAt, endedAt == nil else { return false }
         return now.timeIntervalSince(startedAt) < 24 * 3600
     }
-
-    /// Earlier sessions are read-only in the app (klift ADR 0026). One that runs past midnight is still open.
-    public func isEditable(at now: Date) -> Bool { performedOn == calendarDay(now) || isOpen(at: now) }
 
     /// Whole minutes from start to finish.
     public var minutes: Int? {
@@ -98,6 +147,14 @@ public struct Log: Decodable, Equatable, Sendable {
     public private(set) var sessions: [TrainingSession]
     public private(set) var entries: [Entry]
     public private(set) var results: [WodResult]
+    public private(set) var wods: [Wod]
+    public private(set) var routines: [Routine]
+    public private(set) var bodyweight: [WeighIn]
+    public private(set) var bests: [Int: Bests]
+    public var settings: Settings
+
+    public func exercise(_ id: Int) -> Exercise? { exercises.first { $0.id == id } }
+    public func wod(_ id: Int) -> Wod? { wods.first { $0.id == id } }
 
     public func session(_ id: UUID) -> TrainingSession? { sessions.first { $0.id == id } }
 
@@ -118,6 +175,11 @@ public struct Log: Decodable, Equatable, Sendable {
     public func lastTime(_ exercise: Int, before session: TrainingSession) -> Entry? {
         entries.filter { $0.exercise.id == exercise && $0.sessionId != session.id && $0.performedOn <= session.performedOn }
             .max { ($0.performedOn, $0.createdAt) < ($1.performedOn, $1.createdAt) }
+    }
+
+    /// The last time this exercise was done at all.
+    public func lastTime(_ exercise: Int) -> Entry? {
+        entries.filter { $0.exercise.id == exercise }.max { ($0.performedOn, $0.createdAt) < ($1.performedOn, $1.createdAt) }
     }
 
     /// The exercises logged last, each once. A new log gets the common ones.
@@ -154,15 +216,47 @@ public struct Log: Decodable, Equatable, Sendable {
         if let i = sessions.firstIndex(where: { $0.id == session.id }) { sessions[i] = session } else { sessions.append(session) }
     }
 
+    /// A new lift. Its sets join the bests.
+    public mutating func add(_ entry: Entry) {
+        put(entry)
+        bests[entry.exercise.id, default: Bests()].add(entry.sets, on: entry.performedOn)
+    }
+
     public mutating func removeEntry(_ id: UUID) { entries.removeAll { $0.id == id } }
 
-    private static func normal(_ text: String) -> String {
+    public mutating func removeSession(_ id: UUID) {
+        sessions.removeAll { $0.id == id }
+        entries.removeAll { $0.sessionId == id }
+        results.removeAll { $0.sessionId == id }
+    }
+
+    public mutating func put(_ weighIn: WeighIn) {
+        bodyweight.removeAll { $0.measuredOn == weighIn.measuredOn }
+        bodyweight.append(weighIn)
+    }
+
+    public mutating func removeWeighIn(_ day: String) { bodyweight.removeAll { $0.measuredOn == day } }
+
+    /// Sessions with their lifts and WODs, newest first. A filter keeps the sessions with that name whole,
+    /// and of the others only the lifts and WODs that match.
+    public func history(_ filter: String = "") -> [(session: TrainingSession, entries: [Entry], results: [WodResult])] {
+        let query = Self.normal(filter)
+        return latestSessions.compactMap { session in
+            let entries = entries(in: session.id), results = results(in: session.id)
+            if query.isEmpty || Self.normal(session.title).contains(query) { return (session, entries, results) }
+            let lifts = entries.filter { Self.normal($0.exercise.name).contains(query) }
+            let wods = results.filter { Self.normal($0.title).contains(query) }
+            return lifts.isEmpty && wods.isEmpty ? nil : (session, lifts, wods)
+        }
+    }
+
+    static func normal(_ text: String) -> String {
         text.lowercased().replacingOccurrences(of: "&", with: " and ")
             .split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.joined(separator: " ")
     }
 }
 
-private let gregorian = Calendar(identifier: .gregorian)
+let gregorian = Calendar(identifier: .gregorian)
 
 /// The phone's calendar day, written as the API writes it.
 public func calendarDay(_ date: Date) -> String {
@@ -170,8 +264,33 @@ public func calendarDay(_ date: Date) -> String {
     return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
 }
 
+public func calendarDay(_ date: Date, addingDays days: Int) -> String {
+    calendarDay(gregorian.date(byAdding: .day, value: days, to: date) ?? date)
+}
+
+/// Noon on that day here. Nil if it is not a day.
+public func calendarDate(_ day: String) -> Date? {
+    let parts = day.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    return gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+}
+
+/// The seven days of this week, from Monday.
+public func thisWeek(_ now: Date) -> [String] {
+    let sinceMonday = (gregorian.component(.weekday, from: now) + 5) % 7
+    return (0..<7).map { calendarDay(now, addingDays: $0 - sinceMonday) }
+}
+
 /// 100, 102.5 or 61.25: at most two decimals, and none that say nothing.
 public func plain(_ number: Double) -> String {
     let rounded = (number * 100).rounded() / 100
     return rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
+}
+
+extension Log {
+    /// What the server says about one lift after a change or a delete: a best can go down.
+    public mutating func setBests(_ records: ExerciseRecords, of exercise: Int) {
+        let fresh = Bests(records)
+        bests[exercise] = fresh.isEmpty ? nil : fresh
+    }
 }

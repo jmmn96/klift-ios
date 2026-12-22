@@ -1,98 +1,193 @@
 import KliftKit
 import SwiftUI
 
-/// One session with its lifts and WODs. Only today's and open ones can be changed (klift ADR 0026).
+/// One session: what was done, and what the plan still has.
 struct SessionView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var isEditing = false
+    @State private var isDeleting = false
     let id: UUID
 
     var body: some View {
         if let log = model.log, let session = log.session(id) {
-            let entries = log.entries(in: id), results = log.results(in: id), canEdit = session.isEditable(at: .now)
+            let entries = log.entries(in: id), results = log.results(in: id), steps = model.steps(of: id)
             List {
                 Section {
-                    LabeledContent(session.dayText, value: times(session))
-                    if !session.notes.isEmpty { Text(session.notes) }
+                    Text(session.when)
+                    if !session.notes.isEmpty { Text(session.notes).foregroundStyle(.secondary) }
                     if let problem = model.problem, model.draft == nil { Text(problem).foregroundStyle(.red) }
                 }
                 if !entries.isEmpty {
                     Section("Lifts") {
                         ForEach(entries) { entry in
-                            if canEdit {
-                                Button { model.draft = LiftDraft(editing: entry, in: id) } label: { EntryRow(entry: entry) }
-                                    .tint(.primary)
-                                    .accessibilityHint("Opens the lift to change it")
-                            } else {
-                                EntryRow(entry: entry)
-                            }
+                            Button { model.draft = LiftDraft(editing: entry, in: id) } label: { EntryRow(entry: entry) }
+                                .tint(.primary)
+                                .accessibilityHint("Opens the lift to change it")
                         }
                     }
                 }
                 if !results.isEmpty {
                     Section("WODs") { ForEach(results) { ResultRow(result: $0) } }
                 }
-                if entries.isEmpty, results.isEmpty, !canEdit {
-                    Text("Nothing was logged in this session.").foregroundStyle(.secondary)
+                if !steps.isEmpty {
+                    Section("Still to do") { ForEach(steps) { StepRow(step: $0, session: session, log: log) } }
                 }
-                if canEdit {
-                    Section {
-                        Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: id) }
-                            .fontWeight(.semibold)
-                    }
+                Section {
+                    Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: id) }.fontWeight(.semibold)
                 }
                 if session.isOpen(at: .now) {
                     Section {
-                        Button("Finish session") { Task { await model.finish(session) } }
+                        Button { Task { if await model.finish(session) { dismiss() } } } label: {
+                            Text("Finish session").fontWeight(.semibold).frame(maxWidth: .infinity)
+                        }
+                        .mainAction()
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
             }
             .disabled(model.isBusy)
             .refreshable { await model.load() }
             .navigationTitle(session.name)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                Menu("More", systemImage: "ellipsis") {
+                    Button("Edit session", systemImage: "pencil") { isEditing = true }
+                    if !entries.isEmpty, !session.isOpen(at: .now) {
+                        Button("Repeat today", systemImage: "arrow.clockwise") { Task { await model.repeatSession(session) } }
+                    }
+                    Button("Delete session", systemImage: "trash", role: .destructive) { isDeleting = true }
+                }
+                .disabled(model.isBusy)
+            }
+            .sheet(isPresented: $isEditing) { SessionForm(session: session) }
+            .alert("Delete \(session.name)?", isPresented: $isDeleting) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive) { Task { if await model.delete(id) { dismiss() } } }
+            } message: {
+                Text(entries.isEmpty && results.isEmpty ? "Nothing is logged in it."
+                    : "This also deletes \([entries.isEmpty ? nil : counted(entries.count, "lift"), results.isEmpty ? nil : counted(results.count, "WOD")].compactMap(\.self).joined(separator: " and ")). It can't be undone.")
+            }
         } else {
-            ContentUnavailableView("This session is gone", systemImage: "calendar.badge.exclamationmark",
-                                   description: Text("It was deleted on the web."))
+            ContentUnavailableView("This session is gone", systemImage: "calendar.badge.exclamationmark", description: Text("It was deleted."))
         }
-    }
-
-    private func times(_ session: TrainingSession) -> String {
-        guard let start = session.startedAt?.formatted(date: .omitted, time: .shortened) else { return "" }
-        guard let end = session.endedAt?.formatted(date: .omitted, time: .shortened), let minutes = session.minutes else {
-            return "Started \(start)"
-        }
-        return "\(start)–\(end) · \(duration(minutes))"
     }
 }
 
-private struct EntryRow: View {
+private struct StepRow: View {
+    @Environment(AppModel.self) private var model
+    let step: Plan.Step
+    let session: TrainingSession
+    let log: Log
+
+    var body: some View {
+        if case .lift(let id, let lines) = step.item, let exercise = log.exercise(id) {
+            HStack {
+                InfoRow(title: exercise.name, detail: lines.isEmpty
+                    ? log.lastTime(id, before: session).map { "Last time: " + $0.summary } ?? "Planned"
+                    : lines.map(\.text).joined(separator: ", "))
+                Button("Log") {
+                    model.draft = LiftDraft(sessionId: session.id)
+                    model.pick(exercise)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Log \(exercise.name)")
+            }
+            .swipeActions { Button("Skip") { model.skip(step) } }
+        }
+    }
+}
+
+struct EntryRow: View {
     let entry: Entry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(entry.exercise.name).fontWeight(.medium)
-            Text(entry.summary).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-            if !entry.notes.isEmpty { Text(entry.notes).font(.subheadline).foregroundStyle(.secondary) }
+        HStack {
+            InfoRow(title: entry.exercise.name, detail: [entry.summary, entry.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+            if entry.topWeight > 0 {
+                PlateStack(exercise: entry.exercise, weight: entry.topWeight)
+                Text("\(plain(entry.topWeight)) kg").fontWeight(.medium).monospacedDigit()
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 }
 
-private struct ResultRow: View {
+struct ResultRow: View {
     let result: WodResult
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            LabeledContent {
-                Text(result.score).monospacedDigit()
-            } label: {
-                Text(result.title).fontWeight(.medium)
+        InfoRow(title: result.title, detail: [result.scaleName, result.notes].filter { !$0.isEmpty }.joined(separator: " · "), value: result.score)
+    }
+}
+
+/// Changes a session, or adds one for an earlier day.
+struct SessionForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let session: TrainingSession?
+    @State private var day: Date
+    @State private var name: String
+    @State private var notes: String
+    @State private var start: Date?
+    @State private var end: Date?
+
+    init(session: TrainingSession?) {
+        self.session = session
+        _day = State(initialValue: session?.day ?? .now)
+        _name = State(initialValue: session?.title ?? "")
+        _notes = State(initialValue: session?.notes ?? "")
+        _start = State(initialValue: session?.startedAt)
+        _end = State(initialValue: session?.endedAt)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+                TextField("Name (optional)", text: $name)
+                DatePicker("Date", selection: $day, displayedComponents: .date)
+                if session != nil {
+                    Section("Times") {
+                        time("Started", $start)
+                        time("Finished", $end)
+                    }
+                    Section("Notes") { TextField("Optional", text: $notes, axis: .vertical) }
+                }
             }
-            Text(result.scaleName).font(.subheadline).foregroundStyle(.secondary)
-            if !result.notes.isEmpty { Text(result.notes).font(.subheadline).foregroundStyle(.secondary) }
+            .navigationTitle(session == nil ? "Add a past session" : "Edit session")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(session == nil ? "Add" : "Save") { Task { await save() } }.disabled(model.isBusy) }
+            }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func time(_ label: String, _ value: Binding<Date?>) -> some View {
+        Toggle(label, isOn: Binding { value.wrappedValue != nil } set: { value.wrappedValue = $0 ? .now : nil })
+        if let date = value.wrappedValue {
+            DatePicker("\(label) at", selection: Binding { date } set: { value.wrappedValue = $0 }, displayedComponents: .hourAndMinute)
+        }
+    }
+
+    private func save() async {
+        guard let session else {
+            await model.startSession(title: name, on: calendarDay(day))
+            if model.problem == nil { dismiss() }
+            return
+        }
+        let started = start.map(onDay)
+        var ended = end.map(onDay)
+        if let from = started, let to = ended, to < from { ended = Calendar.current.date(byAdding: .day, value: 1, to: to) } // finished after midnight
+        let body = API.SessionBody(performedOn: calendarDay(day), title: name, notes: notes, startedAt: started, endedAt: ended)
+        if await model.update(session.id, body) { dismiss() }
+    }
+
+    /// The picker changes hours and minutes only: put them on the session's day.
+    private func onDay(_ time: Date) -> Date {
+        let clock = Calendar.current.dateComponents([.hour, .minute, .second], from: time)
+        return Calendar.current.date(bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0, second: clock.second ?? 0, of: day) ?? time
     }
 }

@@ -17,10 +17,11 @@ With a free Apple ID the app stops opening after 7 days. Run it again from Xcode
 
 `cd KliftKit && swift test` runs on the Mac, without a simulator. CI runs these.
 
-The UI test taps through a whole session against a Klift server on your Mac with `AUTH_MODE=dev`, never
-the live one. It needs an earlier session called "Snatch + squat" with a back squat in it (a 60 kg warm-up
-set and three sets of 100 kg × 5). Without a server it is skipped:
+The UI tests tap through the app against a Klift server on your Mac with `AUTH_MODE=dev`, never the live
+one. `seed.py` replaces that server's log with test data; it only talks to localhost, and only in dev mode.
+Without a server the tests are skipped. CI does not run them:
 
+    python3 KliftUITests/seed.py http://localhost:8000
     TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
       -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'
 
@@ -30,5 +31,5 @@ Debug builds also use that server when `KLIFT_LOCAL_SERVER` is set in the scheme
 
 - `Klift/`: the app's screens. New files here join the build by themselves.
 - `KliftKit/`: everything that needs no screen (sign-in, tokens, API calls), with its tests.
-- `KliftUITests/`: the UI test.
+- `KliftUITests/`: the UI tests and their test data.
 - `Config/`: build settings. `Klift.xcconfig` is shared; `Local.xcconfig` is yours.

@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026 and 0029 first.
 
 ## Rules
 
@@ -13,12 +13,21 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Product rules come from `klift`: kg everywhere, records are real rep maxes, warm-up sets don't count.
 - No third-party packages so far. Adding one needs a reason and an ADR.
 
+## Screens
+
+- The app does what the web app does, by the same rules (klift ADR 0029). When a rule changes there, change it here:
+  `Records.swift` (`web/record.js`), `Plates.swift` (`plates.js`), `Muscles.swift` (`app/muscles.py`, `app.js`),
+  `Plan.swift` (`routine.js`, `app.js`), `BodyMap.swift` (`body.js`).
+- Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
+- `Log` is the whole `/bootstrap` answer. After a write, put the server's answer in it; a best that can go down is asked again.
+- The app opens on the open session, if there is one. What is typed but not saved is a `KeptFile`, deleted at sign-out.
+
 ## Working here
 
 - Logic goes in `KliftKit` with a test; `Klift/` holds screens and `AppModel`.
 - Tests: `cd KliftKit && swift test`. Build: `xcodebuild -project Klift.xcodeproj -scheme Klift
   -destination 'generic/platform=iOS Simulator' build`.
-- UI test: README.md. Run it against a local server when a screen or the editor changes, and look at its screenshots.
+- UI tests: README.md. Seed, then run them against a local server when a screen or the editor changes, and look at its screenshots.
 - The rules of the lift editor (klift ADR 0021) are in `LiftDraft.swift`; keep them the same as `web/app.js`.
 - A new lift is POSTed once. `API.save` reads the log before any second try, so a lost answer never makes a duplicate.
 - The database pauses after 5 idle minutes, so `API.write` wakes it with a read first.

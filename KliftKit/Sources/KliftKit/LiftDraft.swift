@@ -25,7 +25,7 @@ public struct DraftSet: Codable, Identifiable, Equatable, Sendable {
     }
 
     /// Will this set be saved?
-    public var counts: Bool { (number(reps) ?? 0) >= 0.5 && (!isSuggested || isDone) }
+    public var counts: Bool { (parseNumber(reps) ?? 0) >= 0.5 && (!isSuggested || isDone) }
 
     public subscript(field: Field) -> String {
         switch field { case .weight: weight; case .reps: reps; case .rpe: rpe }
@@ -85,11 +85,12 @@ public struct LiftDraft: Codable, Equatable, Sendable {
 
     /// −/+ on the weight. It does not count as doing the set, and suggested sets after it that had the
     /// same weight and warm-up mark follow.
-    public mutating func nudge(_ id: UUID, by kg: Double) {
+    /// A barbell never gets lighter than the bar.
+    public mutating func nudge(_ id: UUID, by kg: Double, bar: Double = 20) {
         guard let i = sets.firstIndex(where: { $0.id == id }) else { return }
         let old = sets[i].weight
-        let from = number(old) ?? (exercise?.equipment == "barbell" ? 20 : 0) // an empty bar
-        let new = max(0, old.isEmpty ? from + max(0, kg) : from + kg)
+        let least = exercise?.isBarbell == true ? bar : 0
+        let new = max(least, parseNumber(old).map { $0 + kg } ?? least + max(0, kg))
         sets[i].weight = new > 0 ? plain(new) : ""
         for k in sets.indices.dropFirst(i + 1)
         where sets[k].isSuggested && !sets[k].isDone && sets[k].weight == old && sets[k].isWarmup == sets[i].isWarmup {
@@ -118,6 +119,9 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         if sets.isEmpty { sets = [DraftSet()] }
     }
 
+    /// The exercise a changed lift had when it was opened.
+    public var exerciseBefore: Int? { original?.exercise }
+
     public var countToSave: Int { sets.count(where: \.counts) }
 
     /// Is there anything here that would be lost?
@@ -131,17 +135,17 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     func setsToSave() throws -> [LiftSet] {
         let ready = try sets.enumerated().filter(\.element.counts).map { index, set in
             let n = index + 1
-            guard set.weight.trimmed.isEmpty || number(set.weight).map({ (0...1000).contains($0) }) == true else {
+            guard set.weight.trimmed.isEmpty || parseNumber(set.weight).map({ (0...1000).contains($0) }) == true else {
                 throw DraftProblem(message: "Check the weight of set \(n)")
             }
             if set.isSuggested, set.weight.isEmpty, exercise?.step != nil {
                 throw DraftProblem(message: "Add the weight for set \(n)")
             }
-            guard let reps = number(set.reps), reps <= 1000 else { throw DraftProblem(message: "Check the reps of set \(n)") }
-            guard set.rpe.trimmed.isEmpty || number(set.rpe).map({ (1...10).contains($0) }) == true else {
+            guard let reps = parseNumber(set.reps), reps <= 1000 else { throw DraftProblem(message: "Check the reps of set \(n)") }
+            guard set.rpe.trimmed.isEmpty || parseNumber(set.rpe).map({ (1...10).contains($0) }) == true else {
                 throw DraftProblem(message: "RPE runs from 1 to 10")
             }
-            return LiftSet(weightKg: number(set.weight) ?? 0, reps: Int(reps.rounded()), rpe: number(set.rpe),
+            return LiftSet(weightKg: parseNumber(set.weight) ?? 0, reps: Int(reps.rounded()), rpe: parseNumber(set.rpe),
                            side: set.side, isWarmup: set.isWarmup)
         }
         if let i = sets.firstIndex(where: { !$0.counts && !$0.isSuggested && !($0.weight + $0.reps).trimmed.isEmpty }) {
@@ -167,6 +171,6 @@ extension String {
 }
 
 /// "102.5" and "102,5": a Spanish keypad types a comma.
-func number(_ text: String) -> Double? {
+public func parseNumber(_ text: String) -> Double? {
     Double(text.trimmed.replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite ? $0 : nil }
 }

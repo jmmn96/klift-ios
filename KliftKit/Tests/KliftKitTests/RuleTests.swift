@@ -1,0 +1,139 @@
+import Foundation
+import Testing
+@testable import KliftKit
+
+func lift(_ kg: Double, _ reps: Int, warmup: Bool = false) -> LiftSet {
+    LiftSet(weightKg: kg, reps: reps, rpe: nil, side: nil, isWarmup: warmup)
+}
+func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "time", capped: Bool = false, wod: Int = 7) -> String {
+    #"{"id":"00000000-0000-0000-0001-00000000000\#(n)","session_id":"\#(monday)","performed_on":"2026-12-21","wod_id":\#(wod),"title":"Fran","description":"","score_type":"\#(type)",\#(score),"load_kg":null,"amount":null,"capped":\#(capped),"scale":"\#(scale)","rpe":null,"notes":"","score":"s\#(n)","created_at":"2026-12-21T11:0\#(n):00Z","updated_at":"2026-12-21T11:00:00Z"}"#
+}
+
+@Suite struct RecordTests {
+    @Test func aRecordBeatsEveryOlderSetOfAtLeastAsManyReps() throws {
+        let bests = try #require(try log().bests[1])
+        #expect(bests.best(atLeast: 1)?.weightKg == 110 && bests.best(atLeast: 4)?.weightKg == 100)
+        #expect(bests.record(in: [lift(111, 1)]) == .weight(lift(111, 1), bests.best(atLeast: 3)!))
+        #expect(bests.record(in: [lift(110, 1)]) == nil) // 110 was done for 3
+        #expect(bests.record(in: [lift(105, 5), lift(200, 1, warmup: true)]) == .weight(lift(105, 5), bests.best(atLeast: 5)!))
+        #expect(bests.record(in: [lift(20, 8)]) == nil) // nothing to beat for 8 reps
+        #expect(Bests().record(in: [lift(100, 1)]) == nil)
+    }
+
+    @Test func unweightedLiftsCompareReps() {
+        var bests = Bests()
+        bests.add([lift(0, 8)], on: "2026-12-01")
+        #expect(bests.record(in: [lift(0, 10)]) == .reps(10, 8))
+        #expect(bests.record(in: [lift(0, 8)]) == nil)
+    }
+
+    @Test func aNewLiftJoinsTheBestsAndWarmupsDoNot() throws {
+        var log = try log()
+        let new = try API.decoder.decode(Entry.self, from: Data(entry(2, in: today, on: "2026-12-25", squat, [set(130, 1, warmup: true), set(105, 5), set(120, 1)]).utf8))
+        log.add(new)
+        #expect(log.bests[1]?.repMaxes.map(\.weightKg) == [120, 110, 105])
+        #expect(log.latestRecord?.set.weightKg == 120)
+        #expect(log.topWeights(1) == [110, 120])
+    }
+
+    @Test func theTotalNeedsBothLifts() throws {
+        #expect(try log().olympic.isEmpty)
+        #expect(try log().otherLifts.map(\.name) == ["Back squat"])
+    }
+
+    @Test func wodResultsRankAsOnTheServer() throws {
+        let log = try log(results: [
+            result(1, #""time_s":300,"rounds":null,"reps":null"#), result(2, #""time_s":272,"rounds":null,"reps":null"#),
+            result(3, #""time_s":null,"rounds":null,"reps":80"#, capped: true), result(4, #""time_s":200,"rounds":null,"reps":null"#, scale: "scaled"),
+        ])
+        #expect(log.bestResults(of: 7).map(\.score) == ["s2", "s4"]) // Rx first, then scaled
+        #expect(log.results[0].isBetter(than: log.results[2])) // finished beats capped
+    }
+}
+
+@Suite struct PlateTests {
+    @Test func loadsTheHeaviestPlatesFirst() {
+        #expect(PlateLoad(total: 142.5, bar: 20)?.plates == [25, 25, 10, 1.25])
+        #expect(PlateLoad(total: 20, bar: 20)?.plates == [])
+        #expect(PlateLoad(total: 15, bar: 20) == nil)
+        #expect(PlateLoad(total: 100.6, bar: 20)?.left == 0.6)
+    }
+}
+
+@Suite struct MuscleTests {
+    let snatch = exercise(1, "Back squat", primary: ["quads", "new_key"], secondary: ["abs"])
+
+    @Test func countsWorkingSetsAndHalves() throws {
+        let json = logJSON([entry(1, in: monday, on: "2026-12-21", squat, [set(60, 5, warmup: true), set(100, 5), set(100, 5, side: "\"L\""), set(100, 5, side: "\"R\"")])])
+            .replacingOccurrences(of: exercise(1, "Back squat", "barbell", ["squat"]), with: snatch)
+        let log = try API.decoder.decode(Log.self, from: Data(json.utf8))
+        let work = MuscleWork(log, days: 7, until: noon)
+        #expect(work.sets == [.quads: 2, .abs: 1])
+        #expect(work.sources[.abs]?.first?.isPrimary == false)
+        #expect(MuscleWork(log, days: 4, until: noon).sets.isEmpty) // the 21st is 4 days before the 25th
+        #expect(!MuscleWork(log, days: 5, until: noon).sets.isEmpty)
+    }
+
+    @Test func namesLiftsWithoutMuscles() throws {
+        #expect(MuscleWork(try log(), days: 7, until: noon).unmapped == ["Back squat"])
+    }
+
+    @Test func monthsHaveTheirOwnTarget() throws {
+        #expect(MuscleWork(try log(), days: 7, until: noon).target == 15)
+        #expect(Muscle.frontDelts.name == "Front delts" && Muscle.allCases.count == 18)
+    }
+}
+
+@Suite struct BodyweightTests {
+    func trend(_ values: [(String, Double)]) -> WeightTrend { WeightTrend(values.map { WeighIn(measuredOn: $0.0, weightKg: $0.1) }) }
+
+    @Test func averagesTheLastSevenDays() {
+        let trend = trend([("2026-12-08", 90), ("2026-12-01", 80), ("2026-12-07", 84)])
+        #expect(trend.points.map(\.average) == [80, 82, 87]) // the 1st is 7 days before the 8th: out
+        #expect(trend.fourWeekChange == nil)
+    }
+
+    @Test func comparesWithFourWeeksEarlier() {
+        #expect(trend([("2026-11-01", 90), ("2026-11-10", 88), ("2026-12-08", 86)]).fourWeekChange == -2)
+    }
+}
+
+@Suite struct PlanTests {
+    let id = UUID(uuidString: today)!
+
+    @Test func anItemLeavesTheListWhenItIsLogged() throws {
+        let twice = Plan(sessionId: id, items: [.lift(exercise: 1, lines: []), .lift(exercise: 1, lines: []), .wod(7), .lift(exercise: 99, lines: [])])
+        #expect(twice.steps(in: try log()).map(\.id) == [0, 1, 2]) // exercise 99 is gone
+        let done = try log([mondaySquat, entry(2, in: today, on: "2026-12-25", squat, [set(100, 5)])])
+        #expect(twice.steps(in: done).map(\.id) == [1, 2])
+        var plan = twice
+        plan.skip(plan.steps(in: done)[0])
+        #expect(plan.steps(in: done).map(\.item) == [.wod(7)])
+    }
+
+    @Test func repeatsNamedSessionsOldestFirst() throws {
+        let json = logJSON().replacingOccurrences(of: #""performed_on":"2026-12-21","title":"""#, with: #""performed_on":"2026-12-21","title":"Leg day""#)
+        let log = try API.decoder.decode(Log.self, from: Data(json.utf8))
+        #expect(log.repeatable(at: noon).map(\.title) == ["Leg day"])
+        #expect(log.repeatable(at: noon.addingTimeInterval(50 * 86400)).isEmpty)
+        #expect(log.planToRepeat(UUID(uuidString: monday)!) == [.lift(exercise: 1, lines: [])])
+    }
+}
+
+@Suite struct DayTests {
+    @Test func theWeekStartsOnMonday() {
+        #expect(thisWeek(noon).first == "2026-12-21" && thisWeek(noon).last == "2026-12-27")
+        #expect(thisWeek(noon.addingTimeInterval(2 * 86400)).first == "2026-12-21") // Sunday belongs to it
+    }
+
+    @Test func historyFiltersByNameOrByLift() throws {
+        #expect(try log().history().map(\.session.performedOn) == ["2026-12-25", "2026-12-21"])
+        #expect(try log().history("squat").map(\.entries.count) == [1])
+        #expect(try log().history("bench").isEmpty)
+    }
+
+    @Test func anOldDraftWithoutMusclesStillOpens() throws {
+        let old = #"{"id":1,"name":"Snatch","category":"Snatch","equipment":"barbell","unilateral":false,"aliases":[]}"#
+        #expect(try JSONDecoder().decode(Exercise.self, from: Data(old.utf8)).primaryMuscles.isEmpty)
+    }
+}

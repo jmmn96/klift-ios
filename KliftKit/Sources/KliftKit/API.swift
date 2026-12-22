@@ -29,17 +29,42 @@ public actor API {
         return try decode(data)
     }
 
-    public func startSession(title: String) async throws -> TrainingSession {
-        struct Body: Encodable { let performedOn, title: String; let startedAt: Date }
-        return try decode(try await write("POST", "sessions", Body(performedOn: calendarDay(now()), title: title.trimmed, startedAt: now())))
+    /// Today's session starts now. One for an earlier day has no times.
+    public func startSession(title: String, on day: String? = nil) async throws -> TrainingSession {
+        let today = calendarDay(now()), day = day ?? today
+        return try decode(try await write("POST", "sessions", SessionBody(
+            performedOn: day, title: title.trimmed, notes: "", startedAt: day == today ? now() : nil, endedAt: nil)))
     }
 
-    /// PUT replaces every field, so the ones that stay the same are sent too.
     public func finish(_ session: TrainingSession) async throws -> TrainingSession {
-        struct Body: Encodable { let performedOn, title, notes: String; let startedAt: Date?; let endedAt: Date }
         let end = max(now(), session.startedAt ?? .distantPast) // the web may run on a clock a little ahead
-        return try decode(try await write("PUT", "sessions/\(session.id.uuidString.lowercased())", Body(
-            performedOn: session.performedOn, title: session.title, notes: session.notes, startedAt: session.startedAt, endedAt: end)))
+        return try await update(session.id, SessionBody(performedOn: session.performedOn, title: session.title, notes: session.notes,
+                                                        startedAt: session.startedAt, endedAt: end))
+    }
+
+    /// PUT replaces every field, so the ones that stay the same are sent too. A new date moves the lifts and WODs.
+    public func update(_ id: UUID, _ body: SessionBody) async throws -> TrainingSession {
+        try decode(try await write("PUT", "sessions/\(id.uuidString.lowercased())", body))
+    }
+
+    /// Deletes its lifts and WOD results too.
+    public func deleteSession(_ id: UUID) async throws { try await delete("sessions/\(id.uuidString.lowercased())") }
+
+    public func records(_ exercise: Int) async throws -> ExerciseRecords {
+        try decode(try await read(try await request("exercises/\(exercise)/records")))
+    }
+
+    public func weighIn(_ kg: Double, on day: String) async throws -> WeighIn {
+        struct Body: Encodable { let weightKg: Double }
+        return try decode(try await write("PUT", "bodyweight/\(day)", Body(weightKg: kg)))
+    }
+
+    public func deleteWeighIn(_ day: String) async throws { try await delete("bodyweight/\(day)") }
+
+    /// Changes only the body type: the rest times stay as they are.
+    public func setBodyType(_ type: String) async throws -> Settings {
+        struct Body: Encodable { let bodyType: String }
+        return try decode(try await write("PUT", "settings", Body(bodyType: type)))
     }
 
     /// Saves a lift, and never twice. A new lift can arrive while its answer gets lost on the way back, so
@@ -67,13 +92,23 @@ public actor API {
         }
     }
 
-    public func deleteEntry(_ id: UUID) async throws {
-        do {
-            _ = try await write("DELETE", "entries/\(id.uuidString.lowercased())", Optional<String>.none)
-        } catch KliftError.server(404) {} // already gone
-    }
+    public func deleteEntry(_ id: UUID) async throws { try await delete("entries/\(id.uuidString.lowercased())") }
 
     // MARK: -
+
+    public struct SessionBody: Encodable, Sendable {
+        let performedOn, title, notes: String
+        let startedAt, endedAt: Date?
+
+        public init(performedOn: String, title: String, notes: String, startedAt: Date?, endedAt: Date?) {
+            (self.performedOn, self.title, self.notes) = (performedOn, title.trimmed, notes.trimmed)
+            (self.startedAt, self.endedAt) = (startedAt, endedAt)
+        }
+    }
+
+    private func delete(_ path: String) async throws {
+        do { _ = try await write("DELETE", path, Optional<String>.none) } catch KliftError.server(404) {} // already gone
+    }
 
     struct EntryBody: Encodable { let sessionId: UUID; let exerciseId: Int; let notes: String; let sets: [LiftSet] }
 
