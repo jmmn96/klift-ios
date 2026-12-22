@@ -106,7 +106,7 @@ private struct MusclesSections: View {
                         Text("Back").tag(false)
                     }
                     .pickerStyle(.segmented)
-                    BodyMap(isMale: log.settings.bodyType == "male", isFront: isFront, work: work, selected: $selected)
+                    BodyMap(isMale: log.settings.bodyType == "male", isFront: isFront, work: work, selected: selected) { selected = selected == $0 ? nil : $0 }
                         .frame(height: 420)
                         .frame(maxWidth: .infinity)
                     HStack {

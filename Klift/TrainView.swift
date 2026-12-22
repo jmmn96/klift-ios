@@ -1,7 +1,7 @@
 import KliftKit
 import SwiftUI
 
-/// The first screen: this week, the session to start or continue, and what was done last.
+/// The first screen starts from the body (klift ADR 0031): which muscles are due, and a session for them.
 struct TrainView: View {
     @Environment(AppModel.self) private var model
     @State private var isNaming = false
@@ -11,24 +11,13 @@ struct TrainView: View {
     var body: some View {
         List {
             if let log = model.log {
+                let due = DueMuscles(log, now: .now)
                 if let problem = model.problem { Text(problem).foregroundStyle(.red) }
-                Section { WeekStrip(trained: Set(log.sessions.map(\.performedOn))) }
-                Section { start }
+                Section { body(due, log) }.listRowSeparator(.hidden)
+                Section { start(due, log) }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
-                let again = log.repeatable(at: .now)
-                if !again.isEmpty {
-                    Section("Do again") {
-                        ForEach(again) { session in
-                            HStack {
-                                InfoRow(title: session.name, detail: log.entries(in: session.id).map(\.exercise.name).uniqued().joined(separator: ", "))
-                                Button("Repeat") { Task { await model.repeatSession(session) } }
-                                    .buttonStyle(.bordered)
-                                    .accessibilityLabel("Repeat \(session.name)")
-                            }
-                        }
-                    }
-                }
+                Section { WeekStrip(trained: Set(log.sessions.map(\.performedOn))) }
                 if let record = log.latestRecord {
                     Section("Latest record") {
                         NavigationLink(value: Route.records(record.entry.exercise.id)) {
@@ -49,6 +38,7 @@ struct TrainView: View {
             }
         }
         .navigationTitle(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+        .navigationBarTitleDisplayMode(.inline)
         .alert("Start session", isPresented: $isNaming) {
             TextField("Name (optional)", text: $name)
             Button("Cancel", role: .cancel) {}
@@ -57,25 +47,76 @@ struct TrainView: View {
         .sheet(isPresented: $isAddingPast) { SessionForm(session: nil) }
     }
 
-    private var start: some View {
-        VStack(spacing: 8) {
-            if let open = model.openSession {
-                Button { model.show(open.id) } label: {
-                    Text("Continue \(open.title.isEmpty ? "session" : open.title)").fontWeight(.semibold).lineLimit(1).frame(maxWidth: .infinity)
-                }
-                .mainAction()
-            } else {
-                Button { ask() } label: { Text("Start session").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainAction()
-            }
+    @ViewBuilder private func body(_ due: DueMuscles, _ log: Log) -> some View {
+        Text(due.muscles.isEmpty ? (log.entries.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week")
+            : "Time for \(list(due.muscles).lowercased())")
+            .font(.title.weight(.semibold))
+        if log.settings.bodyType == nil {
+            Text("Which body should the map show? It is saved to your account.").foregroundStyle(.secondary)
             HStack {
-                if model.openSession != nil { Button("Start another session") { ask() } }
-                Button("Add a past session") { isAddingPast = true }
+                Button("Male") { Task { await model.setBodyType("male") } }
+                Button("Female") { Task { await model.setBodyType("female") } }
             }
             .buttonStyle(.bordered)
-            .font(.subheadline)
+        } else {
+            HStack(spacing: 24) {
+                ForEach([true, false], id: \.self) { isFront in
+                    BodyMap(isMale: log.settings.bodyType == "male", isFront: isFront, work: due.week) { model.trainPath.append(.muscle($0)) }
+                }
+            }
+            .frame(height: 280)
+            .frame(maxWidth: .infinity)
+        }
+        if !due.muscles.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(due.muscles) { muscle in
+                    Button { model.trainPath.append(.muscle(muscle)) } label: {
+                        VStack(spacing: 2) {
+                            Text(muscle.name).font(.subheadline.weight(.semibold))
+                            Text("\(plain(((due.week.sets[muscle] ?? 0) * 10).rounded() / 10)) of \(Int(due.week.target)) sets").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 14))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func start(_ due: DueMuscles, _ log: Log) -> some View {
+        VStack(spacing: 10) {
+            if let open = model.openSession {
+                main("Continue \(open.title.isEmpty ? "session" : open.title)") { model.show(open.id) }
+            } else if let suggestion = due.suggestion {
+                main("Start \(suggestion.name)") { Task { await model.start(suggestion) } }
+                Text("Works your \(list(suggestion.works).lowercased())").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                main("Start session", ask)
+            }
+            Menu {
+                if model.openSession != nil || due.suggestion != nil { Button("Empty session", systemImage: "plus", action: ask) }
+                if !log.routines.isEmpty {
+                    Section("Routines") { ForEach(log.routines) { routine in Button(routine.name) { Task { await model.start(routine) } } } }
+                }
+                let again = log.repeatable(at: .now, limit: 6)
+                if !again.isEmpty {
+                    Section("Repeat") { ForEach(again) { session in Button("\(session.name), \(dayText(session.performedOn))") { Task { await model.repeatSession(session) } } } }
+                }
+                Button("Add a past session", systemImage: "calendar") { isAddingPast = true }
+            } label: {
+                Text(model.openSession == nil ? "Start something else" : "Start another session").frame(minHeight: 32).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity)
         .disabled(model.isBusy)
+    }
+
+    private func main(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 40) }
+            .mainAction()
     }
 
     private func ask() {

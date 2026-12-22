@@ -92,12 +92,15 @@ private struct StepRow: View {
                     : lines.map(\.text).joined(separator: ", "))
                 Button("Log") {
                     model.draft = LiftDraft(sessionId: session.id)
-                    model.pick(exercise)
+                    model.pick(exercise, planned: lines)
                 }
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Log \(exercise.name)")
             }
             .swipeActions { Button("Skip") { model.skip(step) } }
+        } else if case .wod(let id) = step.item, let wod = log.wod(id) {
+            InfoRow(title: wod.name, detail: "WOD. Log it on the web for now.")
+                .swipeActions { Button("Skip") { model.skip(step) } }
         }
     }
 }

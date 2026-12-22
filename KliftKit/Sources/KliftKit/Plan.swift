@@ -12,6 +12,30 @@ public struct PlannedSets: Codable, Equatable, Sendable {
     }
 }
 
+extension [PlannedSets] {
+    /// The same rules as `planSets` in `web/routine.js`. A line without a weight takes it from last time: the first
+    /// working set from the first working set, and so on; past the end, from the last one. Warm-ups the same way.
+    /// One-sided lifts get a left and a right set, unless last time was logged without sides.
+    func sets(for exercise: Exercise, lastTime: [LiftSet]) -> [DraftSet] {
+        let hasSides = exercise.unilateral && (lastTime.isEmpty || lastTime.contains { $0.side != nil })
+        var seen = [true: 0, false: 0], result: [DraftSet] = []
+        for line in self {
+            let from = lastTime.filter { $0.isWarmup == line.isWarmup && (!hasSides || $0.side != .right) }
+            for _ in 0..<line.sets {
+                let n = seen[line.isWarmup]!
+                seen[line.isWarmup] = n + 1
+                let weight = line.weightKg ?? (from.isEmpty ? 0 : from[Swift.min(n, from.count - 1)].weightKg)
+                for side in hasSides ? [Side.left, .right] : [nil] {
+                    var set = DraftSet(LiftSet(weightKg: weight, reps: line.reps, rpe: nil, side: side, isWarmup: line.isWarmup))
+                    set.isSuggested = true
+                    result.append(set)
+                }
+            }
+        }
+        return result
+    }
+}
+
 public enum PlanItem: Codable, Equatable, Sendable {
     case lift(exercise: Int, lines: [PlannedSets]) // no lines: the sets from last time
     case wod(Int)
@@ -58,12 +82,12 @@ extension Log {
     }
 
     /// Named sessions of the last six weeks, the one done longest ago first: the likely next ones.
-    public func repeatable(at now: Date) -> [TrainingSession] {
+    public func repeatable(at now: Date, limit: Int = 2) -> [TrainingSession] {
         let from = calendarDay(now, addingDays: -42)
         var seen = Set(routines.map { Self.normal($0.name) })
         return latestSessions.filter { session in
             let name = Self.normal(session.title)
             return session.performedOn >= from && !name.isEmpty && !planToRepeat(session.id).isEmpty && seen.insert(name).inserted
-        }.suffix(2).reversed()
+        }.suffix(limit).reversed()
     }
 }

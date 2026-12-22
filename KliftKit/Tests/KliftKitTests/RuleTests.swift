@@ -120,6 +120,39 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
     }
 }
 
+@Suite struct PlannedSetTests {
+    func line(_ sets: Int, _ reps: Int, _ kg: Double? = nil, warmup: Bool = false) -> PlannedSets { PlannedSets(sets: sets, reps: reps, weightKg: kg, isWarmup: warmup) }
+
+    @Test func aLineWithoutAWeightFollowsLastTime() throws {
+        var draft = LiftDraft(sessionId: UUID())
+        let log = try log() // last time: 60 warm-up, 100, 100, 110
+        draft.pick(log.exercises[1], lastTime: log.entries[0], planned: [line(2, 3, warmup: true), line(4, 5), line(1, 1, 120)])
+        #expect(draft.sets.map(\.weight) == ["60", "60", "100", "100", "110", "110", "120"])
+        #expect(draft.sets.map(\.reps) == ["3", "3", "5", "5", "5", "5", "1"])
+        #expect(draft.countToSave == 0)
+    }
+
+    @Test func aPlannedSetWithoutAnyWeightCannotBeSaved() throws {
+        var draft = LiftDraft(sessionId: UUID())
+        draft.pick(try log().exercises[1], lastTime: nil, planned: [line(1, 5)])
+        draft.toggleDone(draft.sets[0].id)
+        #expect(throws: DraftProblem(message: "Add the weight for set 1")) { try draft.setsToSave() }
+    }
+
+    @Test func oneSidedLiftsGetBothSides() throws {
+        let json = exercise(9, "Split squat", "dumbbell").replacingOccurrences(of: #""unilateral":false"#, with: #""unilateral":true"#)
+        let split = try API.decoder.decode(Exercise.self, from: Data(json.utf8))
+        #expect([line(2, 8)].sets(for: split, lastTime: []).map(\.side) == [.left, .right, .left, .right])
+        #expect([line(2, 8)].sets(for: split, lastTime: [lift(20, 8)]).map(\.side) == [nil, nil])
+    }
+
+    @Test func saysWhatToChangeOnTheBar() {
+        #expect(weightChange(from: 100, to: 102.5, isBarbell: true) == "1.25 kg more on each side")
+        #expect(weightChange(from: 24, to: 20, isBarbell: false) == "4 kg less")
+        #expect(weightChange(from: 100, to: 100, isBarbell: true) == "Same weight")
+    }
+}
+
 @Suite struct DayTests {
     @Test func theWeekStartsOnMonday() {
         #expect(thisWeek(noon).first == "2026-12-21" && thisWeek(noon).last == "2026-12-27")
