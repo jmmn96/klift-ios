@@ -91,6 +91,46 @@ final class KliftTests: XCTestCase {
         shot("z csv")
     }
 
+    /// Apple's own check for text that is hard to read, on the first view of every tab and on a session (klift ADR 0037). Run it in both
+    /// looks. "Failed" means too faint at any size, and fails this test. "Not high enough unless font size is larger" is often the system's own grey
+    /// for secondary text (about 3.4:1 on white): those are kept in the attachment.
+    @MainActor
+    func testContrast() throws {
+        try launch()
+        sleep(4) // the pictures of the lifts are made once, on the first launch
+        var failed: [String] = [], faint: [String] = [], hidden: [String] = [], unknown: [String] = []
+        func check(_ screen: String) throws {
+            // iOS fades rows out as they slide under the see-through tab bar, from about 60 points above it
+            let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : .infinity
+            try app.performAccessibilityAudit(for: .contrast) { issue in
+                let frame = issue.element?.frame ?? .zero
+                let line = "\(screen): “\(issue.element?.label.prefix(60) ?? "no element")” \(issue.compactDescription), y \(Int(frame.minY))–\(Int(frame.maxY)), bar at \(end)"
+                if issue.element == nil { unknown.append(line) } // the check sometimes can't say what it saw: nothing to look at
+                else if frame.maxY > end { hidden.append(line) } else if issue.detailedDescription.contains("unless font size is larger") { faint.append(line) } else { failed.append(line) }
+                return true // collected, so that one run shows every problem on every screen
+            }
+        }
+        try check("Train")
+        for tab in ["Exercises", "History", "Records", "Body"] {
+            openTab(tab)
+            sleep(1)
+            try check(tab)
+        }
+        app.navigationBars.buttons["Settings"].tap()
+        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        try check("Settings")
+        app.buttons["Done"].firstMatch.tap()
+        openTab("Train")
+        startEmptySession("Contrast")
+        XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
+        try check("Session")
+        let report = XCTAttachment(string: (["Too faint:"] + failed + ["", "Only for larger text:"] + faint + ["", "Under the tab bar:"] + hidden + ["", "Without an element:"] + unknown).joined(separator: "\n"))
+        (report.name, report.lifetime) = ("contrast", .keepAlways)
+        add(report)
+        print("CONTRAST \(failed.count) failed, \(faint.count) only for larger text, \(hidden.count) under the tab bar, \(unknown.count) without an element")
+        XCTAssert(failed.isEmpty, failed.joined(separator: "\n"))
+    }
+
     /// From the first questions to an accepted plan and a logged run (klift ADR 0033).
     @MainActor
     func testRunsAndPlan() throws {

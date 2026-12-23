@@ -50,11 +50,11 @@ private struct DayMark: View {
     var size = 36.0
 
     var body: some View {
-        let isToday = day.day == calendarDay(.now), isAhead = day.day > calendarDay(.now)
+        let isToday = day.day == calendarDay(.now)
         VStack(spacing: 3) {
             Text((calendarDate(day.day) ?? .now).formatted(.dateTime.day()))
                 .font(.callout.weight(day.isTrained || isToday ? .semibold : .regular)).monospacedDigit()
-                .foregroundStyle(day.level >= 2 ? AnyShapeStyle(.white) : day.isTrained || isToday ? AnyShapeStyle(.primary) : isAhead ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
+                .foregroundStyle(day.level >= 2 ? AnyShapeStyle(.white) : day.isTrained || isToday ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .frame(width: size, height: size)
                 .background { if day.isTrained { Circle().fill(Color.level(day.level)) } }
                 .overlay { if !day.isTrained, !day.planned.isEmpty, day.day >= calendarDay(.now) { Circle().strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])).padding(isToday ? 4 : 0) } }

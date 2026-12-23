@@ -18,12 +18,12 @@ struct CheckInView: View {
         let advice = log.advice(for: workout, me, now: .now)
         NavigationStack {
             Form {
-                if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+                if let problem = model.problem { Problem(problem) }
                 if FeelingReader.isAvailable {
                     Section {
                         TextField("Calves very sore, slept badly…", text: $words, axis: .vertical).lineLimit(2...5).focused($isTyping)
                         Button { Task { await read() } } label: {
-                            HStack { Text("Fill in from my words"); if isReading { Spacer(); ProgressView() } }
+                            HStack { Label("Fill in from my words", systemImage: "text.badge.checkmark"); if isReading { Spacer(); ProgressView() } }
                         }
                         .disabled(isReading || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         if let note { Text(note).foregroundStyle(.secondary) }
@@ -52,8 +52,8 @@ struct CheckInView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     Button { Task { await accept(advice.change) } } label: { Text(advice.change == .keep ? "Keep it" : "Change it").fontWeight(.semibold).frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
-                    ForEach(advice.others, id: \.self) { other in Button(name(other)) { Task { await accept(other) } } }
+                        .mainAction()
+                    ForEach(advice.others, id: \.self) { other in Button(name(other), systemImage: symbol(other)) { Task { await accept(other) } } }
                 } header: {
                     Text("Today: \(workout.body.name)")
                 } footer: {
@@ -98,6 +98,16 @@ struct CheckInView: View {
         case .shorter(let metres): "Shorter: \(kilometres(metres))"
         case .move(let day): "Move it to \(calendarDate(day)?.formatted(.dateTime.weekday(.wide)) ?? day)"
         case .rest: "Rest today"
+        }
+    }
+
+    private func symbol(_ change: RunChange) -> String {
+        switch change {
+        case .keep: "figure.run"
+        case .easier: "tortoise"
+        case .shorter: "minus.circle"
+        case .move: "calendar"
+        case .rest: "bed.double"
         }
     }
 

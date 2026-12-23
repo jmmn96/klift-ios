@@ -47,10 +47,9 @@ extension Font {
 
 /// "115 kg × 5" as on the scoreboard: the numbers large, the units small. It is one text, so VoiceOver reads it as one.
 func board(_ value: String, _ style: Font.TextStyle = .title3) -> Text {
-    value.split(separator: " ").enumerated().reduce(Text(verbatim: "")) { text, word in
-        let isNumber = word.element.contains(where: \.isNumber), space = word.offset == 0 ? "" : " "
-        let part = Text(verbatim: space + word.element).font(isNumber ? .board(style) : .subheadline)
-        return Text("\(text)\(isNumber ? part : part.foregroundStyle(.secondary))")
+    boardParts(value).reduce(Text(verbatim: "")) { text, piece in
+        let part = Text(verbatim: piece.text).font(piece.isNumber ? .board(style) : .subheadline)
+        return Text("\(text)\(piece.isNumber ? part : part.foregroundStyle(.secondary))")
     }
     .monospacedDigit()
 }
