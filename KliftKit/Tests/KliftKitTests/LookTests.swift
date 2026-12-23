@@ -50,6 +50,7 @@ import Testing
             ("a filled button: use mainAction() or filledAction()", "borderedProminent|glassProminent", ["Style.swift"]),
             ("red text: use Problem(text) for errors", #"foregroundStyle\((Color)?\.red\)"#, ["Style.swift"]),
             ("Klift's red as text or symbol: it is too dark on a dark card", #"foregroundStyle\((Color)?\.kliftRed\)"#, []),
+            ("a colour that crashes off the main thread: use Color(light:dark:), or @Sendable", #"(?<!-> )UIColor \{(?! @Sendable)"#, []),
             ("orange or green for a state: filled is done", #"Color\.(orange|green)|foregroundStyle\(\.(orange|green)\)"#, []),
         ]
         let folder = root.appending(path: "Klift"), files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".swift") }
