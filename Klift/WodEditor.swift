@@ -41,7 +41,7 @@ struct WodEditor: View {
     private func form(_ draft: WodDraft, _ log: Log) -> some View {
         let wod = draft.wodId.flatMap(log.wod)
         return Form {
-            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+            if let problem = model.problem { Problem(problem) }
             Section {
                 Button { isPicking = true } label: { LabeledContent("Workout", value: wod?.name ?? "Class WOD").foregroundStyle(Color.primary) }
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.wodDraft?.day = calendarDay($0) }, displayedComponents: .date)
@@ -122,7 +122,7 @@ struct WodPicker: View {
     var body: some View {
         let found = model.log?.searchWods(query) ?? []
         List {
-            if query.isEmpty, !namedOnly { Button("Class WOD: type it in") { onPick(nil) } }
+            if query.isEmpty, !namedOnly { Button("Class WOD: type it in", systemImage: "square.and.pencil") { onPick(nil) } }
             ForEach(Self.groups, id: \.0) { key, name in
                 let wods = found.filter { $0.category == key }
                 if !wods.isEmpty {

@@ -136,7 +136,7 @@ struct LiftEditor: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("Set \((draft.sets.firstIndex { $0.id == set.id } ?? 0) + 1)").foregroundStyle(.white.opacity(0.7))
                     Spacer()
-                    Text(weight.map(plain) ?? "–").font(.system(size: 40, weight: .semibold)).monospacedDigit()
+                    Text(weight.map(plain) ?? "–").font(.board(.largeTitle)).monospacedDigit()
                     Text("kg").foregroundStyle(.white.opacity(0.7))
                 }
                 if exercise.isBarbell {
@@ -190,7 +190,7 @@ struct LiftEditor: View {
         VStack(spacing: 8) {
             RestBar().background(Color(.tertiarySystemFill), in: .capsule)
             if let problem = model.problem {
-                Text(problem).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
+                Problem(problem).font(.callout)
             }
             Button {
                 focus = nil
@@ -201,8 +201,7 @@ struct LiftEditor: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 28)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .mainAction()
             .disabled(model.isBusy)
         }
         .padding(.horizontal, 20)
@@ -224,7 +223,7 @@ struct LiftEditor: View {
             } label: {
                 Image(systemName: set.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(set.isDone ? Color.green : Color.secondary)
+                    .foregroundStyle(set.isDone ? Color.accentColor : Color.secondary)
                     .frame(width: 36, height: 44)
             }
             .accessibilityLabel("Set \(number) done")
@@ -245,9 +244,9 @@ struct LiftEditor: View {
             }
             Button { model.draft?.toggleWarmup(set.id) } label: {
                 Text("W").fontWeight(.semibold)
-                    .foregroundStyle(set.isWarmup ? Color.white : Color.secondary)
+                    .foregroundStyle(set.isWarmup ? Color.onAccent : Color.secondary)
                     .frame(width: 30, height: 30)
-                    .background(set.isWarmup ? Color.orange : Color(.tertiarySystemFill), in: .circle)
+                    .background(set.isWarmup ? Color.accentColor : Color(.tertiarySystemFill), in: .circle)
                     .frame(height: 44)
             }
             .accessibilityLabel("Set \(number) is a warm-up")

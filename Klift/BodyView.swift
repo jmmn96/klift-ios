@@ -36,9 +36,9 @@ private struct WeightSections: View {
             DatePicker("Date", selection: $day, in: ...Date.now, displayedComponents: .date)
             HStack {
                 TextField("Weight in kg", text: $weight).keyboardType(.decimalPad).focused($isTyping)
-                Button("Save") { Task { await save() } }.buttonStyle(.borderedProminent).disabled(kilos == nil || model.isBusy)
+                Button("Save") { Task { await save() } }.filledAction().disabled(kilos == nil || model.isBusy)
             }
-            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+            if let problem = model.problem { Problem(problem) }
         }
         if let last = trend.points.last {
             let change = trend.fourWeekChange
@@ -47,7 +47,7 @@ private struct WeightSections: View {
                                 ("4-week change", change.map { "\($0 > 0 ? "+" : $0 < 0 ? "−" : "±")\(one(abs($0))) kg" } ?? "Needs 4 wk")])
                 Chart(trend.points) { point in
                     PointMark(x: .value("Day", point.date), y: .value("kg", point.weighIn.weightKg)).foregroundStyle(.secondary).symbolSize(24)
-                    LineMark(x: .value("Day", point.date), y: .value("Average", point.average)).foregroundStyle(Color.kliftRed)
+                    LineMark(x: .value("Day", point.date), y: .value("Average", point.average)).foregroundStyle(Color.accentColor)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 200)
@@ -57,7 +57,7 @@ private struct WeightSections: View {
             }
             Section("Recent weigh-ins") {
                 ForEach(trend.points.suffix(14).reversed()) { point in
-                    LabeledContent(dayText(point.weighIn.measuredOn), value: "\(one(point.weighIn.weightKg)) kg")
+                    LabeledContent(dayText(point.weighIn.measuredOn)) { board("\(one(point.weighIn.weightKg)) kg").foregroundStyle(Color.primary) }
                         .swipeActions(allowsFullSwipe: false) { Button("Delete") { toDelete = point.weighIn }.tint(.red) }
                 }
             }

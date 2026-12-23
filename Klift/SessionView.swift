@@ -17,7 +17,7 @@ struct SessionView: View {
                 Section {
                     Text(session.when)
                     if !session.notes.isEmpty { Text(session.notes).foregroundStyle(.secondary) }
-                    if let problem = model.problem, model.draft == nil { Text(problem).foregroundStyle(.red) }
+                    if let problem = model.problem, model.draft == nil { Problem(problem) }
                 }
                 if !entries.isEmpty {
                     Section("Lifts") {
@@ -140,7 +140,7 @@ struct EntryRow: View {
             InfoRow(title: entry.exercise.name, detail: [entry.summary, entry.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             if entry.topWeight > 0 {
                 PlateStack(exercise: entry.exercise, weight: entry.topWeight)
-                Text("\(plain(entry.topWeight)) kg").fontWeight(.medium).monospacedDigit()
+                board("\(plain(entry.topWeight)) kg")
             }
         }
         .accessibilityElement(children: .combine)
@@ -178,7 +178,7 @@ struct SessionForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+                if let problem = model.problem { Problem(problem) }
                 TextField("Name (optional)", text: $name)
                 DatePicker("Date", selection: $day, displayedComponents: .date)
                 if session != nil {

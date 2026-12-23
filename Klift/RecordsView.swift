@@ -39,7 +39,7 @@ struct RecordsView: View {
                     HStack {
                         InfoRow(title: exercise.name, detail: top.map { "\($0.reps == 1 ? "Single" : "\($0.reps) reps"), \(dayText($0.performedOn))" } ?? "Bodyweight")
                         Sparkline(values: Array(log.topWeights(exercise.id).suffix(12)))
-                        Text(top.map { "\(plain($0.weightKg)) kg" } ?? "\(bests?.bestRepsBodyweight ?? 0) reps").fontWeight(.medium).monospacedDigit()
+                        board(top.map { "\(plain($0.weightKg)) kg" } ?? "\(bests?.bestRepsBodyweight ?? 0) reps")
                     }
                 }
             }
@@ -89,7 +89,7 @@ struct TotalTile: View {
     private func cell(_ name: String, _ value: String?, @ViewBuilder _ under: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.footnote).foregroundStyle(.white.opacity(0.7))
-            Text(value ?? "–").font(.system(size: 34, weight: .semibold)).monospacedDigit().foregroundStyle(.white).minimumScaleFactor(0.6).lineLimit(1)
+            Text(value ?? "–").font(.board(.largeTitle)).monospacedDigit().foregroundStyle(.white).minimumScaleFactor(0.6).lineLimit(1)
             under().frame(height: 20)
         }
         .padding(14)
@@ -129,7 +129,7 @@ struct LiftRecordsView: View {
         if let log = model.log, let exercise = log.exercise(id) {
             let bests = log.bests[id], tops = records?.sessions.filter { $0.topWeightKg > 0 } ?? []
             List {
-                Section { Text(headline(bests)).font(.title3.weight(.semibold)) }
+                Section { board(headline(bests), .largeTitle) }
                 if let records {
                     Section {
                         Figures(items: [
@@ -143,7 +143,7 @@ struct LiftRecordsView: View {
                         HStack {
                             InfoRow(title: counted(best.reps, "rep"), detail: dayText(best.performedOn) + (best.rpe.map { " · RPE \(plain($0))" } ?? ""))
                             PlateStack(exercise: exercise, weight: best.weightKg)
-                            Text("\(plain(best.weightKg)) kg").fontWeight(.medium).monospacedDigit()
+                            board("\(plain(best.weightKg)) kg")
                         }
                     }
                     if bests?.repMaxes.isEmpty != false { Text("No weighted working sets yet").foregroundStyle(.secondary) }
@@ -164,7 +164,7 @@ struct LiftRecordsView: View {
                         .padding(.vertical, 8)
                     }
                 } else if let problem {
-                    Section { Text(problem).foregroundStyle(.red) }
+                    Section { Problem(problem) }
                 }
                 percentages(exercise)
             }
@@ -194,7 +194,7 @@ struct LiftRecordsView: View {
                     let weight = (base * Double(percent) / 100 / round).rounded() * round
                     HStack {
                         Text("\(percent)%").foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
-                        Text("\(plain(weight)) kg").fontWeight(.medium)
+                        board("\(plain(weight)) kg")
                         Spacer()
                         if exercise.isBarbell { Text(load(weight)).font(.footnote).foregroundStyle(.secondary) }
                     }

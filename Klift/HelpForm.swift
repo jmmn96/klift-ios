@@ -61,7 +61,7 @@ struct HelpForm: View {
                             HStack {
                                 InfoRow(title: level.name, detail: level.detail)
                                 Image(systemName: profile.level == level ? "checkmark.circle.fill" : "circle")
-                                    .font(.title3).foregroundStyle(profile.level == level ? AnyShapeStyle(Color.kliftRed) : AnyShapeStyle(.tertiary))
+                                    .font(.title3).foregroundStyle(profile.level == level ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                             }
                         }
                         .tint(.primary)
@@ -199,9 +199,9 @@ private struct DayPicker: View {
                     let isOn = days.contains(day), date = calendarDate(thisWeek(.now)[day - 1]) ?? .now
                     Button { days = isOn ? days.filter { $0 != day } : (days + [day]).sorted() } label: {
                         Text(date.formatted(.dateTime.weekday(.narrow))).fontWeight(.semibold)
-                            .foregroundStyle(isOn ? .white : .primary)
+                            .foregroundStyle(isOn ? Color.onAccent : .primary)
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(isOn ? AnyShapeStyle(Color.kliftRed) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .rect(cornerRadius: 10))
+                            .background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .rect(cornerRadius: 10))
                     }
                     .accessibilityLabel("\(name) on \(date.formatted(.dateTime.weekday(.wide)))")
                     .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -225,7 +225,7 @@ struct HelpCard: View {
                     Text("Do you run too?").font(.headline)
                     Text("Klift can log your runs, or plan them around your gym and CrossFit days.").foregroundStyle(.secondary)
                     HStack {
-                        Button("Set up", action: onOpen).buttonStyle(.borderedProminent)
+                        Button("Set up", action: onOpen).filledAction()
                         Button("Not now") { isClosed = true }.buttonStyle(.bordered)
                     }
                 }

@@ -12,7 +12,7 @@ struct SignInView: View {
             Text("Your training log.").font(.title3).foregroundStyle(.secondary)
             Spacer()
             if let problem = model.problem {
-                Text(problem).font(.callout).foregroundStyle(.red)
+                Problem(problem).font(.callout)
             }
             Button {
                 Task { await model.signIn(with: browser) }
@@ -22,8 +22,7 @@ struct SignInView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .mainAction()
             .disabled(model.isBusy)
         }
         .padding(24)

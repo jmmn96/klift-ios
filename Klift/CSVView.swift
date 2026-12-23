@@ -24,15 +24,15 @@ struct CSVView: View {
 
     var body: some View {
         Form {
-            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+            if let problem = model.problem { Problem(problem) }
             if let note { Text(note) }
             Section {
-                Button("Export lifts") { Task { export = await model.exportLifts().map(CSVFile.init) } }
+                Button("Export lifts", systemImage: "square.and.arrow.up") { Task { export = await model.exportLifts().map(CSVFile.init) } }
             } footer: {
                 Text("One row per set. The file can be imported again as it is.")
             }
             Section {
-                Button(report == nil ? "Choose a CSV file" : "Choose another file") { isChoosing = true }
+                Button(report == nil ? "Choose a CSV file" : "Choose another file", systemImage: "folder") { isChoosing = true }
                 if let report { result(report) }
             } header: {
                 Text("Import")
@@ -72,7 +72,7 @@ struct CSVView: View {
         }
         if report.duplicates > 0 { Text("\(counted(report.duplicates, "lift")) already in your log will be skipped").foregroundStyle(.secondary) }
         if !report.errors.isEmpty {
-            Text("Fix these rows in the file, then choose it again. Nothing is imported until every row is right.").foregroundStyle(.red)
+            Problem("Fix these rows in the file, then choose it again. Nothing is imported until every row is right.")
             ForEach(report.errors, id: \.text) { Text($0.text).font(.subheadline) }
             if report.moreErrors > 0 { Text("And \(report.moreErrors) more").foregroundStyle(.secondary) }
         }
@@ -80,7 +80,7 @@ struct CSVView: View {
             Text("Klift doesn't know: \(report.missingExercises.joined(separator: ", ")). Rename them in the file to Klift's names, or create them.")
             Toggle("Create them as my own exercises", isOn: $createsMissing)
         }
-        Button("Import") { Task { await save() } }.fontWeight(.semibold).disabled(!report.canImport(creatingMissing: createsMissing))
+        Button("Import", systemImage: "square.and.arrow.down") { Task { await save() } }.fontWeight(.semibold).disabled(!report.canImport(creatingMissing: createsMissing))
     }
 
     private func check(_ url: URL) async {

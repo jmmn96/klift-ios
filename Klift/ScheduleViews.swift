@@ -60,7 +60,7 @@ struct PlanEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let problem = problem ?? model.problem { Text(problem).foregroundStyle(.red) }
+                if let problem = problem ?? model.problem { Problem(problem) }
                 Section {
                     if !kindIsFixed { Picker("What", selection: $plan.kind) { ForEach(PlannedKind.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
                     DatePicker("Date", selection: Binding { calendarDate(plan.plannedOn) ?? .now } set: { plan.plannedOn = calendarDay($0) }, displayedComponents: .date)
@@ -124,7 +124,7 @@ struct RunPlanView: View {
 
     var body: some View {
         List {
-            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+            if let problem = model.problem { Problem(problem) }
             if let items, let log = model.log {
                 if let gap = log.raceGap(in: items.map(\.body), now: .now) {
                     Section {
@@ -162,13 +162,13 @@ struct RunPlanView: View {
                         LabeledContent("Week of \(shortDay(week.monday))", value: kilometres(week.items.reduce(0) { $0 + ($1.body.distanceM ?? 0) }))
                     }
                 }
-                Section { Button("Change my answers") { isChangingGoal = true } } footer: {
+                Section { Button("Change my answers", systemImage: "pencil") { isChangingGoal = true } } footer: {
                     Text(log.hasRunPlan(now: .now) ? "This takes the place of the runs Klift planned from today on. What you planned yourself stays." : "Tap a run to change it, or swipe to remove it. Nothing is saved until you accept.")
                 }
             } else if model.problem == nil {
                 HStack(spacing: 12) { ProgressView(); Text("Fitting runs around your week…").foregroundStyle(.secondary) }
             } else {
-                Button("Try again") { Task { await load() } }
+                Button("Try again", systemImage: "arrow.clockwise") { Task { await load() } }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -197,7 +197,7 @@ struct RunPlanView: View {
                     Label("Your goal looks fast for now", systemImage: "exclamationmark.triangle.fill").font(.headline)
                     Text("Your goal is \(raceTime(time))\(log.profile?.goal.pace(forTime: time).map { ", \(clock($0)) per km" } ?? ""). Your runs of the last six weeks point to about \(raceTime(suggested)). With the faster goal, every run in this plan is faster too. You can still use it.")
                     HStack {
-                        Button("Use \(raceTime(suggested))") { Task { await use(suggested, log) } }.buttonStyle(.borderedProminent)
+                        Button("Use \(raceTime(suggested))") { Task { await use(suggested, log) } }.filledAction()
                         Button("Change goal") { isChangingGoal = true }.buttonStyle(.bordered)
                     }
                     .disabled(model.isBusy)

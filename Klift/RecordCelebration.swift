@@ -66,7 +66,7 @@ private struct RecordCard: View {
                 Text(record.big).font(.system(size: 88, weight: .semibold).width(.condensed)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
                 if !record.unit.isEmpty { Text(record.unit).font(.title2.weight(.medium)).foregroundStyle(.white.opacity(0.7)) }
             }
-            if !record.gain.isEmpty { Text(record.gain).font(.title2.weight(.semibold)).foregroundStyle(Color.plate(15)) }
+            if !record.gain.isEmpty { Text(record.gain).font(.title2.weight(.semibold)) }
             Text("Old best: \(record.old)\(record.oldDay.map { ", \(fullDay($0))" } ?? "")").font(.subheadline).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
             Text(fullDay(record.day)).font(.subheadline).foregroundStyle(.white.opacity(0.7))
         }

@@ -66,7 +66,7 @@ struct ExerciseView: View {
                     if exercise.primaryMuscles.isEmpty, exercise.secondaryMuscles.isEmpty { Text("No muscles set") }
                     if !exercise.primaryMuscles.isEmpty { LabeledContent("Primary", value: Muscle.names(exercise.primaryMuscles)) }
                     if !exercise.secondaryMuscles.isEmpty { LabeledContent("Secondary", value: Muscle.names(exercise.secondaryMuscles)) }
-                    if exercise.custom { Button("Change muscles") { isEditing = true } }
+                    if exercise.custom { Button("Change muscles", systemImage: "pencil") { isEditing = true } }
                 }
                 LiftDetails(exercise: exercise, last: log.lastTime(id), bests: log.bests[id])
                 if log.bests[id] != nil { NavigationLink("Records", value: Route.records(id)) }
@@ -93,11 +93,11 @@ struct LiftDetails: View {
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
                     HStack {
                         Text("\(index + 1)").foregroundStyle(.secondary).frame(width: 24, alignment: .leading)
-                        Text(set.weightKg > 0 ? "\(plain(set.weightKg)) kg × \(set.reps)" : "\(set.reps) reps")
+                        board(set.weightKg > 0 ? "\(plain(set.weightKg)) kg × \(set.reps)" : "\(set.reps) reps")
                         if let side = set.side { Text(side.rawValue) }
                         if let rpe = set.rpe { Text("@\(plain(rpe))").foregroundStyle(.secondary) }
                         Spacer()
-                        if set.isWarmup { Text("Warm-up").font(.footnote).foregroundStyle(.orange) }
+                        if set.isWarmup { Text("Warm-up").font(.footnote).foregroundStyle(.secondary) }
                     }
                     .monospacedDigit()
                 }

@@ -33,7 +33,7 @@ struct RunEditor: View {
 
     private func form(_ draft: RunDraft) -> some View {
         Form {
-            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+            if let problem = model.problem { Problem(problem) }
             Section {
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.runDraft?.day = calendarDay($0) }, in: ...Date.now, displayedComponents: .date)
                 Picker("Kind", selection: Binding { draft.kind } set: { model.runDraft?.kind = $0 }) { ForEach(RunKind.allCases) { Text($0 == .other ? "Other" : $0.name).tag($0) } }

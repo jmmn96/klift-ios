@@ -13,7 +13,7 @@ struct NewExerciseView: View {
 
     var body: some View {
         Form {
-            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+            if let problem = model.problem { Problem(problem) }
             Section {
                 TextField("Name", text: $new.name)
                 Picker("Equipment", selection: $new.equipment) {
@@ -45,7 +45,7 @@ private struct MuscleRows: View {
             ForEach(Muscle.allCases) { muscle in
                 let role = new.isPrimary(muscle) ? "Primary" : new.isSecondary(muscle) ? "Secondary" : ""
                 Button { new.next(muscle) } label: {
-                    LabeledContent(muscle.name) { Text(role).fontWeight(new.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(new.isPrimary(muscle) ? Color.kliftRed : .secondary) }
+                    LabeledContent(muscle.name) { Text(role).fontWeight(new.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(new.isPrimary(muscle) ? Color.primary : .secondary) }
                 }
                 .tint(.primary)
             }
@@ -72,7 +72,7 @@ struct MusclesView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+                if let problem = model.problem { Problem(problem) }
                 MuscleRows(new: $choice)
             }
             .disabled(model.isBusy)
