@@ -171,6 +171,13 @@ public actor API {
         return try decode(try await read(request))
     }
 
+    /// Nil when the server doesn't know paces yet.
+    public func goalCheck(from day: String) async throws -> GoalCheck? {
+        var request = try await request("plan/goal")
+        request.url?.append(queryItems: [.init(name: "start", value: day)])
+        do { return try decode(try await read(request)) } catch KliftError.server(404) { return nil }
+    }
+
     /// Saves an accepted proposal, all or nothing. It replaces what Klift planned from `day` on, so sending it again is safe.
     public func accept(_ plan: [PlannedBody], from day: String) async throws -> [PlannedWorkout] {
         struct Body: Encodable { let workouts: [PlannedBody]; let replaceFrom: String }

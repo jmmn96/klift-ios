@@ -14,11 +14,19 @@ public struct RunStep: Codable, Equatable, Sendable {
     public let block, repeats: Int
     public let kind: String
     public let distanceM, durationS: Int?
+    /// Seconds per kilometre (klift ADR 0035).
+    public let paceFastS, paceSlowS: Int?
 
     var length: String {
-        if let distanceM { return distanceM < 1000 ? "\(distanceM) m" : kilometres(distanceM) }
-        return durationS.map(clock) ?? ""
+        let long = distanceM.map { $0 < 1000 ? "\($0) m" : kilometres($0) } ?? durationS.map(clock) ?? ""
+        return long + (paceText(paceFastS, paceSlowS).map { " at \($0)" } ?? "")
     }
+}
+
+/// "5:48–6:21 /km", or nil without a pace.
+func paceText(_ fast: Int?, _ slow: Int?) -> String? {
+    guard let fast, let slow else { return nil }
+    return fast == slow ? "\(clock(fast)) /km" : "\(clock(fast))–\(clock(slow)) /km"
 }
 
 /// Something on the schedule, as the server gets it.
@@ -30,6 +38,7 @@ public struct PlannedBody: Codable, Equatable, Sendable {
     public var routineId: UUID?
     public var runKind: RunKind?
     public var distanceM, durationS: Int?
+    public var paceFastS, paceSlowS: Int?
     public var source = "self"
     public var status = "planned"
     public var steps: [RunStep] = []
@@ -43,7 +52,10 @@ public struct PlannedBody: Codable, Equatable, Sendable {
         return [(runKind ?? .other).name, distanceM.map(kilometres)].compactMap(\.self).joined(separator: " ")
     }
 
-    /// "Warm-up 1.5 km · 6 × (400 m, 200 m easy) · Cool-down 1 km"
+    /// The pace of the whole run. A run with steps has it in the steps.
+    public var pace: String? { paceText(paceFastS, paceSlowS) }
+
+    /// "Warm-up 1.5 km · 6 × (400 m at 4:34–4:45 /km, 200 m easy) · Cool-down 1 km"
     public var stepText: String {
         var blocks: [[RunStep]] = []
         for step in steps { if blocks.last?.first?.block == step.block { blocks[blocks.count - 1].append(step) } else { blocks.append([step]) } }
@@ -61,9 +73,10 @@ public struct PlannedBody: Codable, Equatable, Sendable {
         }.joined(separator: " · ")
     }
 
-    /// Another distance or kind makes it another run: Klift's title and steps no longer fit.
+    /// Another distance or kind makes it another run: Klift's title, steps and, for another kind, its pace no longer fit.
     public mutating func change(distance metres: Int?, _ kind: RunKind) {
         guard metres != distanceM || kind != runKind else { return }
+        if kind != runKind { (paceFastS, paceSlowS) = (nil, nil) }
         (distanceM, runKind, title, steps) = (metres, kind, source == "self" ? title : "", [])
     }
 
@@ -71,7 +84,10 @@ public struct PlannedBody: Codable, Equatable, Sendable {
     func checked() throws -> PlannedBody {
         var body = self
         (body.title, body.notes) = (title.trimmed, notes.trimmed)
-        if kind != .run { (body.runKind, body.distanceM, body.durationS, body.steps) = (nil, nil, nil, []) }
+        if kind != .run {
+            (body.runKind, body.distanceM, body.durationS, body.steps) = (nil, nil, nil, [])
+            (body.paceFastS, body.paceSlowS) = (nil, nil)
+        }
         if kind != .gym { body.routineId = nil }
         if let distanceM = body.distanceM, !(1...500_000).contains(distanceM) { throw DraftProblem(message: "Check the distance") }
         return body
@@ -117,7 +133,20 @@ public enum RunGoal: String, Codable, CaseIterable, Identifiable, Sendable {
         case .marathon: "Marathon"
         }
     }
-    public var isRace: Bool { self != .none && self != .fitness }
+    public var isRace: Bool { metres != nil }
+    public var metres: Double? {
+        switch self {
+        case .none, .fitness: nil
+        case .five: 5_000
+        case .ten: 10_000
+        case .half: 21_097.5
+        case .marathon: 42_195
+        }
+    }
+
+    /// The race at an even pace, and the pace of a race time. Both in seconds; the pace is per kilometre.
+    public func time(atPace pace: Int) -> Int? { metres.map { Int((Double(pace) * $0 / 1000).rounded()) } }
+    public func pace(forTime seconds: Int) -> Int? { metres.map { Int((Double(seconds) * 1000 / $0).rounded()) } }
     public init(from decoder: any Decoder) throws {
         self = RunGoal(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .none
     }
@@ -136,6 +165,26 @@ public struct TrainingProfile: Codable, Equatable, Sendable {
     public var watch = "none"
 
     public init(level: HelpLevel) { self.level = level }
+}
+
+/// The paces of the next plan, what they come from, and if the goal time is within reach. The estimate is for planning only: it is
+/// never a record (klift ADR 0005, 0035).
+public struct GoalCheck: Decodable, Equatable, Sendable {
+    public struct Range: Decodable, Equatable, Sendable {
+        public let fastS, slowS: Int
+        public var text: String { paceText(fastS, slowS) ?? "" }
+    }
+    public struct Paces: Decodable, Equatable, Sendable { public let easy, tempo, intervals, race: Range? }
+    public let basedOn: String?
+    public let goalTimeS, estimateS: Int?
+    public let tooFast: Bool
+    public let paces: Paces
+    /// What week 1 starts from: your runs of the last four weeks, or your answers. Nil from an older server.
+    public let weeklyM, longestM: Int?
+    public let fromLog: Bool?
+
+    /// The estimate in whole minutes, rounded up: a time to suggest.
+    public var suggestedS: Int? { estimateS.map { ($0 + 59) / 60 * 60 } }
 }
 
 /// The race is far beyond the training: the longest run is under 60% of it.

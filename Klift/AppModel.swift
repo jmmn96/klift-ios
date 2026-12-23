@@ -518,10 +518,10 @@ final class AppModel: LiftActions {
         await run { self.log?.profile = try await self.api.save(profile) }
     }
 
-    func proposal(from day: String) async -> [PlannedBody]? {
-        var plan: [PlannedBody]?
-        await run { plan = try await self.api.proposal(from: day) }
-        return plan
+    func proposal(from day: String) async -> (plan: [PlannedBody], goal: GoalCheck?)? {
+        var answer: ([PlannedBody], GoalCheck?)?
+        await run { answer = (try await self.api.proposal(from: day), try await self.api.goalCheck(from: day)) }
+        return answer
     }
 
     func accept(_ plan: [PlannedBody], from day: String) async -> Bool {

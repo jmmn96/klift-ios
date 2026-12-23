@@ -160,6 +160,58 @@ final class KliftTests: XCTestCase {
         shot("G train with schedule")
     }
 
+    /// A goal that is too fast for the runs in the log: the app says so and suggests a time (klift ADR 0035).
+    @MainActor
+    func testPaces() async throws {
+        guard let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].flatMap(URL.init(string:)) else { throw XCTSkip("no local server") }
+        func send(_ method: String, _ path: String, _ body: [String: Any]) async throws {
+            var request = URLRequest(url: server.appending(path: "api/v1/" + path))
+            request.httpMethod = method
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let (_, answer) = try await URLSession.shared.data(for: request)
+            XCTAssertLessThan((answer as? HTTPURLResponse)?.statusCode ?? 500, 300)
+        }
+        func day(_ days: Int) -> String { Calendar.current.date(byAdding: .day, value: days, to: .now)!.formatted(.iso8601.year().month().day()) }
+        for ago in [2, 5, 9, 12, 16, 23] { try await send("POST", "runs", ["performed_on": day(-ago), "distance_m": 10_000, "duration_s": 3_670]) } // easy, 6:07 /km
+        try await send("PUT", "profile", ["level": "runs", "crossfit_days": [1, 3, 5], "runs_per_week": 3, "goal": "half", "goal_on": day(80), "goal_time_s": 5_400])
+        try launch()
+        scrollTo(button(startingWith: "See the runs"))
+        button(startingWith: "See the runs").tap()
+        XCTAssert(app.staticTexts["Your goal looks fast for now"].waitForExistence(timeout: 15))
+        shot("S goal too fast")
+        button(startingWith: "Use 1:5").tap()
+        XCTAssert(app.staticTexts["Your goal looks fast for now"].waitForNonExistence(timeout: 15))
+        XCTAssert(app.staticTexts["From your goal time."].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '/km'")).firstMatch.exists)
+        shot("T paces")
+        app.swipeUp(velocity: .slow)
+        shot("U plan with paces")
+        scrollTo(app.buttons["Change my answers"])
+        app.buttons["Change my answers"].tap()
+        XCTAssert(app.navigationBars["Your training"].waitForExistence(timeout: 5))
+        scrollTo(app.textFields.matching(NSPredicate(format: "label CONTAINS 'Goal minutes'")).firstMatch)
+        shot("V goal time")
+        // The same goal as a pace, and then another one
+        scrollTo(app.buttons["Goal pace"])
+        app.buttons["Goal pace"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'That is a time of 1:5'")).firstMatch.waitForExistence(timeout: 5))
+        fill("Pace seconds", "20", isFilled: true)
+        XCTAssert(app.staticTexts["That is a time of 1:52:31."].waitForExistence(timeout: 5))
+        shot("X goal pace")
+        app.navigationBars["Your training"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Your training"].waitForNonExistence(timeout: 10))
+        let from = app.staticTexts["Starts from"] // above a long list of runs, and not a button: seeing it is enough
+        for _ in 0..<8 where !(from.exists && from.frame.minY > 100) { app.swipeDown() }
+        XCTAssert(from.exists)
+        shot("Y how it is made")
+        button(startingWith: "Accept ").tap()
+        XCTAssert(app.buttons["Later week"].waitForExistence(timeout: 15))
+        app.buttons["Later week"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '/km'")).firstMatch.waitForExistence(timeout: 5) || button(containing: "/km").exists)
+        shot("W week with paces")
+    }
+
     /// A run by hand: it counts as a trained day, can be found, changed and deleted.
     @MainActor
     func testLogARun() throws {
@@ -209,7 +261,15 @@ final class KliftTests: XCTestCase {
     private func fill(_ field: String, _ text: String, isFilled: Bool = false) {
         let element = app.textFields.matching(NSPredicate(format: "label CONTAINS %@", field)).firstMatch
         scrollTo(element)
-        if isFilled { element.tap(withNumberOfTaps: 3, numberOfTouches: 1) } else { element.tap() } // three taps select what is there
+        // Make room before the keyboard opens: scrolling with it open leaves XCTest with the old place of the field
+        if !app.keyboards.firstMatch.exists, element.frame.maxY > app.frame.maxY * 0.55 {
+            app.swipeUp(velocity: .slow)
+            scrollTo(element)
+        }
+        for _ in 0..<3 { // a tap on a list that still moves only stops it
+            if isFilled { element.tap(withNumberOfTaps: 3, numberOfTouches: 1) } else { element.tap() } // three taps select what is there
+            if element.wait(for: \.hasFocusForTyping, toEqual: true, timeout: 2) { break }
+        }
         element.typeText(text)
     }
 
@@ -582,4 +642,8 @@ final class KliftTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+}
+
+private extension XCUIElement {
+    var hasFocusForTyping: Bool { (value(forKey: "hasKeyboardFocus") as? Bool) ?? false }
 }

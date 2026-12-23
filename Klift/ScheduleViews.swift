@@ -15,7 +15,7 @@ struct PlannedRow: View {
         HStack {
             Image(systemName: plan.kind.symbol).foregroundStyle(.secondary).frame(width: 28).accessibilityHidden(true)
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
-                    detail: ["Planned", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+                    detail: ["Planned", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
                 if plan.kind == .run {
                     Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) }
@@ -71,9 +71,11 @@ struct PlanEditor: View {
                             ForEach(RunKind.allCases) { Text($0 == .other ? "Other" : $0.name).tag($0) }
                         }
                         LabeledContent("Distance in km") { TextField("8", text: $distance).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
+                        if let pace = plan.pace { LabeledContent("Pace", value: pace) }
                         if !plan.steps.isEmpty { Text(plan.stepText).foregroundStyle(.secondary) }
                     } footer: {
                         if !plan.steps.isEmpty { Text("With another kind or distance, these steps go away.") }
+                        else if plan.pace != nil { Text("With another kind, the pace goes away.") }
                     }
                 } else if plan.kind == .gym, let routines = model.log?.routines, !routines.isEmpty {
                     Picker("Routine", selection: $plan.routineId) {
@@ -115,6 +117,7 @@ struct RunPlanView: View {
 
     @Environment(AppModel.self) private var model
     @State private var items: [Item]?
+    @State private var goal: GoalCheck?
     @State private var start = calendarDay(.now)
     @State private var editing: Item?
     @State private var isChangingGoal = false
@@ -133,12 +136,24 @@ struct RunPlanView: View {
                         .padding(.vertical, 4)
                     }
                 }
+                if let goal { paces(goal, log) }
+                if let goal, let weekly = goal.weeklyM {
+                    Section("How this plan is made") {
+                        LabeledContent("Starts from", value: "\(kilometres(weekly)) a week")
+                        if let longest = goal.longestM { LabeledContent("Longest run", value: kilometres(longest)) }
+                        Text(goal.fromLog == true ? "The distance is the average of your two biggest weeks of the last four. Your longest run is from those weeks too."
+                            : "These are your own answers. Once your log goes back three weeks, Klift uses your real runs.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Text("Klift uses fixed rules, not AI: a week grows by 10% at most, a long run from 10 km on by 7%, every fourth week is lighter, and hard runs stay away from CrossFit when they can.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
                 if items.isEmpty { ContentUnavailableView("No runs to plan", systemImage: "figure.run", description: Text("There is no room for a run before your race. Change your goal or the number of runs.")) }
                 ForEach(weeks(items), id: \.monday) { week in
                     Section {
                         ForEach(week.items) { item in
                             Button { editing = item } label: {
-                                InfoRow(title: item.body.name, detail: [dayText(item.body.plannedOn), item.body.stepText].filter { !$0.isEmpty }.joined(separator: " · "))
+                                InfoRow(title: item.body.name, detail: [dayText(item.body.plannedOn), item.body.pace ?? "", item.body.stepText].filter { !$0.isEmpty }.joined(separator: " · "))
                             }
                             .tint(.primary)
                             .swipeActions { Button("Remove") { self.items?.removeAll { $0.id == item.id } }.tint(.red) }
@@ -175,6 +190,45 @@ struct RunPlanView: View {
         .sheet(isPresented: $isChangingGoal) { HelpForm(model.log?.profile) { _ in Task { await load() } } }
     }
 
+    @ViewBuilder private func paces(_ goal: GoalCheck, _ log: Log) -> some View {
+        if goal.tooFast, let time = goal.goalTimeS, let suggested = goal.suggestedS {
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Your goal looks fast for now", systemImage: "exclamationmark.triangle.fill").font(.headline)
+                    Text("Your goal is \(raceTime(time))\(log.profile?.goal.pace(forTime: time).map { ", \(clock($0)) per km" } ?? ""). Your runs of the last six weeks point to about \(raceTime(suggested)). With the faster goal, every run in this plan is faster too. You can still use it.")
+                    HStack {
+                        Button("Use \(raceTime(suggested))") { Task { await use(suggested, log) } }.buttonStyle(.borderedProminent)
+                        Button("Change goal") { isChangingGoal = true }.buttonStyle(.bordered)
+                    }
+                    .disabled(model.isBusy)
+                }
+                .padding(.vertical, 4)
+            }
+        }
+        if goal.basedOn != nil {
+            Section {
+                ForEach([("Easy", goal.paces.easy), ("Tempo", goal.paces.tempo), ("Intervals", goal.paces.intervals), ("Race", goal.paces.race)], id: \.0) { name, range in
+                    if let range { LabeledContent(name) { Text(range.text).monospacedDigit() } }
+                }
+            } header: {
+                Text("Your paces")
+            } footer: {
+                if goal.basedOn == "goal" { Text("From your goal time.") }
+                else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, open it in History and set its kind to Race." + (goal.estimateS != nil ? " A goal time makes these paces fit your goal." : "")) }
+            }
+        } else {
+            Section { Text("No paces yet. Klift needs a goal time, or three easy runs of 3 km or more in the last six weeks.").foregroundStyle(.secondary) }
+        }
+    }
+
+    private func raceTime(_ seconds: Int) -> String { seconds >= 3600 ? String(format: "%d:%02d", seconds / 3600, seconds / 60 % 60) + " h" : "\(seconds / 60) min" }
+
+    private func use(_ time: Int, _ log: Log) async {
+        guard var profile = log.profile else { return }
+        profile.goalTimeS = time
+        if await model.save(profile) { await load() }
+    }
+
     private func weeks(_ items: [Item]) -> [(monday: String, items: [Item])] {
         Dictionary(grouping: items) { monday(of: $0.body.plannedOn) }.map { ($0.key, $0.value) }.sorted { $0.monday < $1.monday }
     }
@@ -182,7 +236,8 @@ struct RunPlanView: View {
     private func load() async {
         items = nil
         start = calendarDay(.now)
-        items = await model.proposal(from: start)?.map { Item(body: $0) }
+        guard let answer = await model.proposal(from: start) else { return }
+        (goal, items) = (answer.goal, answer.plan.map { Item(body: $0) })
     }
 
     private func accept(_ items: [Item]) async {

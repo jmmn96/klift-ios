@@ -26,6 +26,12 @@ struct HelpForm: View {
     @State private var weekly: String
     @State private var longest: String
     @State private var raceDay: Date?
+    @State private var goalHours: String
+    @State private var goalMinutes: String
+    @State private var paceMinutes: String
+    @State private var paceSeconds: String
+    /// The goal is typed as a pace. The server only knows the time.
+    @State private var isPace: Bool
     @State private var problem: String?
     private let onSaved: (TrainingProfile) -> Void
 
@@ -37,6 +43,12 @@ struct HelpForm: View {
         _weekly = State(initialValue: profile.weeklyRunM.map { plain(Double($0) / 1000) } ?? "")
         _longest = State(initialValue: profile.longestRunM.map { plain(Double($0) / 1000) } ?? "")
         _raceDay = State(initialValue: profile.goalOn.flatMap(calendarDate))
+        _goalHours = State(initialValue: profile.goalTimeS.map { String($0 / 3600) } ?? "")
+        _goalMinutes = State(initialValue: profile.goalTimeS.map { String(format: "%02d", $0 / 60 % 60) } ?? "")
+        let pace = profile.goalTimeS.flatMap(profile.goal.pace)
+        _paceMinutes = State(initialValue: pace.map { String($0 / 60) } ?? "")
+        _paceSeconds = State(initialValue: pace.map { String(format: "%02d", $0 % 60) } ?? "")
+        _isPace = State(initialValue: profile.goalTimeS.map { $0 % 60 != 0 } ?? false) // a time is typed in whole minutes
         self.onSaved = onSaved
     }
 
@@ -90,17 +102,65 @@ struct HelpForm: View {
         } footer: {
             Text("The plan starts at what you run now. You get fewer runs if the distance is too short for them. After three weeks of logging, Klift uses your real runs instead.")
         }
-        Section("Goal") {
+        Section {
             Picker("Goal", selection: $profile.goal) { ForEach(RunGoal.allCases) { Text($0.name).tag($0) } }
             if profile.goal.isRace {
                 Toggle("There is a race date", isOn: Binding { raceDay != nil } set: { raceDay = $0 ? Calendar.current.date(byAdding: .weekOfYear, value: 12, to: .now) : nil })
                 if let day = raceDay { DatePicker("Race", selection: Binding { day } set: { raceDay = $0 }, displayedComponents: .date) }
+                Picker("Set a goal", selection: $isPace) {
+                    Text("Goal time").tag(false)
+                    Text("Goal pace").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: isPace) { convert() }
+                if isPace {
+                    pair("Pace per km", ("min", "Pace minutes", $paceMinutes), ("sec", "Pace seconds", $paceSeconds))
+                } else {
+                    pair("Time", ("h", "Goal hours", $goalHours), ("min", "Goal minutes", $goalMinutes))
+                }
+                if case .some(.some(let time)) = goalTime, let pace = profile.goal.pace(forTime: time) {
+                    Text(isPace ? "That is a time of \(clock(time))." : "That is \(clock(pace)) per km.").foregroundStyle(.secondary)
+                }
             }
+        } header: {
+            Text("Goal")
+        } footer: {
+            if profile.goal.isRace { Text("A goal is optional. It sets your paces. Without it, Klift uses your runs of the last six weeks.") }
         }
     }
 
     private func number(_ label: String, _ hint: String, _ text: Binding<String>) -> some View {
         LabeledContent(label) { TextField(hint, text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
+    }
+
+    private func pair(_ name: String, _ first: (hint: String, label: String, text: Binding<String>), _ second: (hint: String, label: String, text: Binding<String>)) -> some View {
+        LabeledContent(name) {
+            HStack(spacing: 4) {
+                TextField(first.hint, text: first.text).frame(width: 44).accessibilityLabel(first.label)
+                Text(":").foregroundStyle(.secondary)
+                TextField(second.hint, text: second.text).frame(width: 44).accessibilityLabel(second.label)
+            }
+            .keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit()
+        }
+    }
+
+    /// The goal in seconds. `.some(nil)` is no goal, nil is one that can't be right.
+    private var goalTime: Int?? { goal(asPace: isPace) }
+
+    private func goal(asPace isPace: Bool) -> Int?? {
+        guard profile.goal.isRace else { return .some(nil) }
+        let (big, small) = isPace ? (paceMinutes, paceSeconds) : (goalHours, goalMinutes)
+        if (big + small).trimmingCharacters(in: .whitespaces).isEmpty { return .some(nil) }
+        guard let a = big.isEmpty ? 0 : Int(big), let b = small.isEmpty ? 0 : Int(small), a >= 0, (0...59).contains(b) || (!isPace && a == 0) else { return nil }
+        let time = isPace ? profile.goal.time(atPace: a * 60 + b) ?? 0 : (a * 60 + b) * 60
+        return (600...43_200).contains(time) && (120...1200).contains(profile.goal.pace(forTime: time) ?? 0) ? .some(time) : nil
+    }
+
+    /// Switching keeps the goal: the other fields get the same one.
+    private func convert() {
+        guard case .some(.some(let time)) = goal(asPace: !isPace), let pace = profile.goal.pace(forTime: time) else { return }
+        if isPace { (paceMinutes, paceSeconds) = (String(pace / 60), String(format: "%02d", pace % 60)) }
+        else { (goalHours, goalMinutes) = (String((time + 30) / 3600), String(format: "%02d", (time + 30) / 60 % 60)) }
     }
 
     private func save() async {
@@ -114,6 +174,8 @@ struct HelpForm: View {
             guard let a = metres(weekly, 300), let b = metres(longest, 100) else { problem = "Check the distances. A week goes up to 300 km and one run up to 100 km."; return }
             (answers.weeklyRunM, answers.longestRunM) = (a, b)
             answers.goalOn = answers.goal.isRace ? raceDay.map(calendarDay) : nil
+            guard let time = goalTime else { problem = isPace ? "Check the goal pace: minutes and seconds per km, such as 5 and 12." : "Check the goal time: hours and minutes, such as 1 and 50."; return }
+            answers.goalTimeS = time
         }
         if await model.save(answers) {
             dismiss()
