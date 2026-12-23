@@ -9,7 +9,7 @@ struct SignInView: View {
         VStack(alignment: .leading, spacing: 12) {
             Spacer()
             Text("Klift").font(.system(size: 52, weight: .bold))
-            Text("Your training log.").font(.title3).foregroundStyle(.secondary)
+            Text("Your training log.").font(.title3).foregroundStyle(Color.quiet)
             Spacer()
             if let problem = model.problem {
                 Problem(problem).font(.callout)

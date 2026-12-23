@@ -36,6 +36,13 @@ import Testing
         for look in ["dark", "dark high"] { #expect(contrast(try #require(accent[look]), Int(found.2, radix: 16)!) >= 4.5) }
     }
 
+    @Test func quietTextIsReadable() throws {
+        let found = try #require(try source("Klift/Style.swift").firstMatch(of: /quiet = Color\(light: 0x(\w{6}), dark: 0x(\w{6}), lightHigh: 0x(\w{6}), darkHigh: 0x(\w{6})\)/))
+        for (hex, grounds) in [(found.1, [0xffffff, 0xf2f2f7]), (found.3, [0xffffff, 0xf2f2f7]), (found.2, [0x000000, 0x1c1c1e, 0x2c2c2e]), (found.4, [0x000000, 0x1c1c1e, 0x2c2c2e])] {
+            for ground in grounds { #expect(contrast(Int(hex, radix: 16)!, ground) >= 4.5, "\(hex) on \(String(ground, radix: 16))") }
+        }
+    }
+
     @Test func mainButtonIsReadable() throws {
         let found = try #require(try source("Shared/RestTime.swift").firstMatch(of: /kliftRed = Color\(red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)\)/))
         let red = [found.1, found.2, found.3].reduce(0) { $0 << 8 | Int((Double($1)! * 255).rounded()) }
@@ -51,6 +58,7 @@ import Testing
             ("red text: use Problem(text) for errors", #"foregroundStyle\((Color)?\.red\)"#, ["Style.swift"]),
             ("Klift's red as text or symbol: it is too dark on a dark card", #"foregroundStyle\((Color)?\.kliftRed\)"#, []),
             ("a colour that crashes off the main thread: use Color(light:dark:), or @Sendable", #"(?<!-> )UIColor \{(?! @Sendable)"#, []),
+            ("the system's grey, too light on white: use Color.quiet", #"foregroundStyle\((Color)?\.secondary\)|Color\.secondary|AnyShapeStyle\(\.secondary\)|\? (Color)?\.primary : \.secondary"#, []),
             ("orange or green for a state: filled is done", #"Color\.(orange|green)|foregroundStyle\(\.(orange|green)\)"#, []),
         ]
         let folder = root.appending(path: "Klift"), files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".swift") }

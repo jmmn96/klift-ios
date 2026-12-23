@@ -29,7 +29,9 @@ struct CSVView: View {
             Section {
                 Button("Export lifts", systemImage: "square.and.arrow.up") { Task { export = await model.exportLifts().map(CSVFile.init) } }
             } footer: {
-                Text("One row per set. The file can be imported again as it is.")
+                Note {
+                    Text("One row per set. The file can be imported again as it is.")
+                }
             }
             Section {
                 Button(report == nil ? "Choose a CSV file" : "Choose another file", systemImage: "folder") { isChoosing = true }
@@ -37,7 +39,9 @@ struct CSVView: View {
             } header: {
                 Text("Import")
             } footer: {
-                Text("One row per set, with a header row: date (YYYY-MM-DD), exercise, weight_kg, reps, and optionally set, rpe, side (L or R), warmup (y) and notes. Weights in kg: dumbbells per hand, kettlebells per bell, 0 for bodyweight.")
+                Note {
+                    Text("One row per set, with a header row: date (YYYY-MM-DD), exercise, weight_kg, reps, and optionally set, rpe, side (L or R), warmup (y) and notes. Weights in kg: dumbbells per hand, kettlebells per bell, 0 for bodyweight.")
+                }
             }
             if let last = try? JSONDecoder().decode(LastImport.self, from: lastImport) {
                 Section("Last import") {
@@ -70,11 +74,11 @@ struct CSVView: View {
         } else {
             Text("Nothing new to import").fontWeight(.medium)
         }
-        if report.duplicates > 0 { Text("\(counted(report.duplicates, "lift")) already in your log will be skipped").foregroundStyle(.secondary) }
+        if report.duplicates > 0 { Text("\(counted(report.duplicates, "lift")) already in your log will be skipped").foregroundStyle(Color.quiet) }
         if !report.errors.isEmpty {
             Problem("Fix these rows in the file, then choose it again. Nothing is imported until every row is right.")
             ForEach(report.errors, id: \.text) { Text($0.text).font(.subheadline) }
-            if report.moreErrors > 0 { Text("And \(report.moreErrors) more").foregroundStyle(.secondary) }
+            if report.moreErrors > 0 { Text("And \(report.moreErrors) more").foregroundStyle(Color.quiet) }
         }
         if !report.missingExercises.isEmpty {
             Text("Klift doesn't know: \(report.missingExercises.joined(separator: ", ")). Rename them in the file to Klift's names, or create them.")

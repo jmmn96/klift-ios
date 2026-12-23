@@ -17,7 +17,7 @@ struct MuscleView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(plain((sets * 10).rounded() / 10)).font(.system(size: 64, weight: .semibold).width(.condensed)).monospacedDigit()
-                            Text("of \(Int(work.target)) sets in the last 7 days").foregroundStyle(.secondary)
+                            Text("of \(Int(work.target)) sets in the last 7 days").foregroundStyle(Color.quiet)
                         }
                         .accessibilityElement(children: .combine)
                         Spacer()
@@ -36,7 +36,7 @@ struct MuscleView: View {
                 }
                 Section("What worked it") {
                     ForEach(work.sources[muscle] ?? []) { InfoRow(title: $0.name, detail: $0.isPrimary ? "" : "Counted half", value: plain($0.sets)) }
-                    if work.sources[muscle] == nil { Text("Nothing in the last 7 days").foregroundStyle(.secondary) }
+                    if work.sources[muscle] == nil { Text("Nothing in the last 7 days").foregroundStyle(Color.quiet) }
                 }
                 Section("Exercises for it") {
                     ForEach(log.exercises(for: muscle).prefix(12)) { exercise in

@@ -1,14 +1,16 @@
 import KliftKit
 import SwiftUI
 
-/// The first screen starts from the body (klift ADR 0031): which muscles are due, and a session for them.
+/// Today: this week, what to do now, then the muscles that are due, the schedule and the routines (klift ADR 0037).
 struct TrainView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var isNaming = false
     @State private var isAddingPast = false
     @State private var name = ""
     @State private var isAskingHelp = false
     @State private var isPlanning = false
+    @State private var isShort = false
 
     var body: some View {
         List {
@@ -17,7 +19,7 @@ struct TrainView: View {
                 if model.isCopy {
                     Section {
                         if model.isRefreshing {
-                            HStack(spacing: 12) { ProgressView(); Text("Getting your latest log…").foregroundStyle(.secondary) }
+                            HStack(spacing: 12) { ProgressView(); Text("Getting your latest log…").foregroundStyle(Color.quiet) }
                         } else {
                             Text("This is your last saved log. You can log sets; saving needs a connection.")
                             if let problem = model.problem { Problem(problem) }
@@ -27,30 +29,15 @@ struct TrainView: View {
                 }
                 if let problem = model.problem, !model.isCopy { Problem(problem) }
                 if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
-                Section { NavigationLink(value: Route.week) { WeekCard(log: log) } }
-                if log.showsRuns { schedule(log) }
-                Section { body(due, log) }.listRowSeparator(.hidden)
-                Section { start(due, log) }
+                Section { Button { model.trainPath.append(.week) } label: { WeekStrip(log: log) }.buttonStyle(.plain) }
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                Section("Routines") {
-                    ForEach(log.routines.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { routine in
-                        HStack {
-                            Button { model.routineDraft = RoutineDraft(editing: routine) } label: { InfoRow(title: routine.name, detail: details(routine, log)) }
-                                .tint(.primary)
-                                .accessibilityHint("Opens the routine to change it")
-                            Button("Start") { Task { await model.start(routine) } }.buttonStyle(.bordered).accessibilityLabel("Start routine \(routine.name)")
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                    Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
-                }
-                .disabled(model.isBusy)
-                if log.olympic.contains(where: { $0.best != nil }) {
-                    Section { TotalTile(lifts: log.olympic) }
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.rubber)
-                }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                Section { TodayCard(log: log, due: due, isShort: isShort, onEmptySession: ask) { isAddingPast = true } }
+                    .listRowBackground(Color.rubber)
+                alsoToday(log)
+                Section("Due") { body(due, log) }.listRowSeparator(.hidden)
+                if log.showsRuns { schedule(log) }
+                routines(log)
                 if let record = log.latestRecord {
                     Section("Latest record") {
                         NavigationLink(value: Route.records(record.entry.exercise.id)) {
@@ -62,16 +49,13 @@ struct TrainView: View {
                         }
                     }
                 }
-                Section("Recent sessions") {
-                    ForEach(log.latestSessions.prefix(6)) { session in
-                        NavigationLink(value: Route.session(session.id)) { SessionRow(session: session, log: log) }
-                    }
-                    if log.sessions.isEmpty { Text("No sessions yet. Start your first one.").foregroundStyle(.secondary) }
-                }
             }
         }
-        .navigationTitle(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-        .navigationBarTitleDisplayMode(.inline)
+        .listSectionSpacing(20)
+        .contentMargins(.top, 4, for: .scrollContent)
+        .onGeometryChange(for: Bool.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom < 760 } action: { isShort = $0 } // an iPhone SE
+        .navigationTitle(Date.now.formatted(.dateTime.weekday(.wide)))
+        .modifier(Subtitle(text: Date.now.formatted(.dateTime.day().month(.wide))))
         .alert("Start session", isPresented: $isNaming) {
             TextField("Name (optional)", text: $name)
             Button("Cancel", role: .cancel) {}
@@ -82,12 +66,21 @@ struct TrainView: View {
         .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: calendarDay(.now), .run), title: "Add to schedule") { await model.save($0) } }
     }
 
-    private func schedule(_ log: Log) -> some View {
-        Section("Schedule") {
-            ForEach(log.toDo(on: calendarDay(.now))) { workout in
-                PlannedRow(workout: workout, log: log, day: "Today")
-                if workout.body.kind == .run { CheckInButton(workout: workout, log: log) }
+    /// What is planned for today besides the first card. While a session is open, the gym plan is what you are doing.
+    @ViewBuilder private func alsoToday(_ log: Log) -> some View {
+        let plans = model.openSession == nil ? Array(log.toDoToday(now: .now).dropFirst()) : log.toDoToday(now: .now).filter { $0.body.kind == .run }
+        if !plans.isEmpty {
+            Section("Also today") {
+                ForEach(plans) { plan in
+                    PlannedRow(workout: plan, log: log)
+                    if plan.body.kind == .run { CheckInButton(workout: plan, log: log) }
+                }
             }
+        }
+    }
+
+    private func schedule(_ log: Log) -> some View {
+        Section("Coming up") {
             if let next = log.nextPlanned(now: .now) { ForEach(next.workouts) { PlannedRow(workout: $0, log: log, day: dayText(next.day)) } }
             if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
             Button("Log a run", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now)) }
@@ -95,77 +88,57 @@ struct TrainView: View {
         }
     }
 
+    private func routines(_ log: Log) -> some View {
+        Section("Routines") {
+            ForEach(log.routines.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { routine in
+                HStack {
+                    Button { model.routineDraft = RoutineDraft(editing: routine) } label: { InfoRow(title: routine.name, detail: details(routine, log)) }
+                        .tint(.primary)
+                        .accessibilityHint("Opens the routine to change it")
+                    Button("Start") { Task { await model.start(routine) } }.buttonStyle(.bordered).accessibilityLabel("Start routine \(routine.name)")
+                }
+                .buttonStyle(.borderless)
+            }
+            Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
+        }
+        .disabled(model.isBusy)
+    }
+
+    /// The last 7 days on the body, next to the muscles that had little work.
     @ViewBuilder private func body(_ due: DueMuscles, _ log: Log) -> some View {
-        Text(due.muscles.isEmpty ? (log.entries.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week")
-            : "Time for \(list(due.muscles).lowercased())")
-            .font(.title.weight(.semibold))
         if log.settings.bodyType == nil {
-            Text("Which body should the map show? It is saved to your account.").foregroundStyle(.secondary)
+            Text("Which body should the map show? It is saved to your account.").foregroundStyle(Color.quiet)
             HStack {
                 Button("Male") { Task { await model.setBodyType("male") } }
                 Button("Female") { Task { await model.setBodyType("female") } }
             }
             .buttonStyle(.bordered)
-        } else {
-            HStack(spacing: 24) {
-                ForEach([true, false], id: \.self) { isFront in
-                    BodyMap(isMale: log.settings.bodyType == "male", isFront: isFront, work: due.week) { model.trainPath.append(.muscle($0)) }
-                }
-            }
-            .frame(height: 280)
-            .frame(maxWidth: .infinity)
         }
-        if !due.muscles.isEmpty {
-            HStack(spacing: 8) {
-                ForEach(due.muscles) { muscle in
-                    Button { model.trainPath.append(.muscle(muscle)) } label: {
-                        VStack(spacing: 2) {
-                            Text(muscle.name).font(.subheadline.weight(.semibold))
-                            Text("\(plain(((due.week.sets[muscle] ?? 0) * 10).rounded() / 10)) of \(Int(due.week.target)) sets").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 14))
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 20))
+        layout {
+            if let type = log.settings.bodyType {
+                HStack(spacing: 10) {
+                    ForEach([true, false], id: \.self) { isFront in
+                        BodyMap(isMale: type == "male", isFront: isFront, work: due.week) { model.trainPath.append(.muscle($0)) }
                     }
                 }
+                .frame(height: 190)
             }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func start(_ due: DueMuscles, _ log: Log) -> some View {
-        VStack(spacing: 10) {
-            if let open = model.openSession {
-                main("Continue \(open.title.isEmpty ? "session" : open.title)") { model.show(open.id) }
-            } else if let suggestion = due.suggestion {
-                main("Start \(suggestion.name)") { Task { await model.start(suggestion) } }
-                Text("Works your \(list(suggestion.works).lowercased())").font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                main("Start session", ask)
-            }
-            Menu {
-                if model.openSession != nil || due.suggestion != nil { Button("Empty session", systemImage: "plus", action: ask) }
-                if !log.routines.isEmpty {
-                    Section("Routines") { ForEach(log.routines) { routine in Button(routine.name) { Task { await model.start(routine) } } } }
+            VStack(alignment: .leading, spacing: 4) {
+                if due.muscles.isEmpty { Text(log.entries.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week").font(.headline) }
+                ForEach(due.muscles) { muscle in
+                    Button { model.trainPath.append(.muscle(muscle)) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(muscle.name).font(.headline)
+                            Text("\(plain(((due.week.sets[muscle] ?? 0) * 10).rounded() / 10)) of \(Int(due.week.target)) sets").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
                 }
-                let again = log.repeatable(at: .now, limit: 6)
-                if !again.isEmpty {
-                    Section("Repeat") { ForEach(again) { session in Button("\(session.name), \(dayText(session.performedOn))") { Task { await model.repeatSession(session) } } } }
-                }
-                Button("Log only a WOD", systemImage: "stopwatch") { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
-                Button("Add a past session", systemImage: "calendar") { isAddingPast = true }
-            } label: {
-                Text(model.openSession == nil ? "Start something else" : "Start another session").frame(minHeight: 32).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
         }
-        .frame(maxWidth: .infinity)
-        .disabled(model.isBusy)
-    }
-
-    private func main(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 40) }
-            .mainAction()
     }
 
     private func details(_ routine: Routine, _ log: Log) -> String {
@@ -179,17 +152,10 @@ struct TrainView: View {
     }
 }
 
-struct SessionRow: View {
-    let session: TrainingSession
-    let log: Log
-
-    var body: some View {
-        let lifts = log.entries(in: session.id).count, wods = log.results(in: session.id).count
-        InfoRow(title: session.name, detail: [
-            dayText(session.performedOn), lifts > 0 ? counted(lifts, "lift") : nil, wods > 0 ? counted(wods, "WOD") : nil,
-            session.minutes.map(duration),
-        ].compactMap(\.self).joined(separator: " · "))
-    }
+/// A line under the large title, from iOS 26.
+private struct Subtitle: ViewModifier {
+    let text: String
+    func body(content: Content) -> some View { if #available(iOS 26, *) { content.navigationSubtitle(text) } else { content } }
 }
 
 extension Array where Element: Hashable {

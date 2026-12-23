@@ -26,8 +26,13 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`.
-- The first card of Train and `WeekView` show `TrainingWeek`: Monday to Sunday, six muscle groups, a set counts once per group.
-  In the calendar only trained days get a mark, and never by colour alone. A run makes a trained day; a planned one is a dashed ring.
+- Train opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
+  today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
+- An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
+  timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
+- Text that matters less has `Color.quiet`, never `.secondary`: the system's grey is too light on white. A note under a list goes in `Note { }`, or it is as loud as a row.
+- `WeekView` shows `TrainingWeek`: Monday to Sunday, six muscle groups, a set counts once per group.
+  In the calendar only trained days get a mark, and never by colour alone. A run makes a trained day.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Train asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.
@@ -40,7 +45,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
 - `Drawings` keeps still pictures of the lifts, made once a day by the web app's drawing code. `LiftPicture` shows one, or nothing.
-- Under the week, Train names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. It suggests only what exists.
+- "Due" on Train names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. The suggestion holds only what exists.
 - Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - Without a connection the app shows `LogCopy` (klift ADR 0023, 0032). `AppModel.run` waits for the fresh log before any change.
   A copy that misses the session you are in is not shown, or the open lift would be thrown away. Raise its version when `Log` changes.

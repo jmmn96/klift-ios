@@ -13,19 +13,13 @@ struct PlannedRow: View {
     var body: some View {
         let plan = workout.body, routine = plan.routineId.flatMap { id in log.routines.first { $0.id == id } }
         HStack {
-            Image(systemName: plan.kind.symbol).foregroundStyle(.secondary).frame(width: 28).accessibilityHidden(true)
+            Image(systemName: plan.kind.symbol).foregroundStyle(Color.quiet).frame(width: 28).accessibilityHidden(true)
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
                     detail: ["Planned", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
-                if plan.kind == .run {
-                    Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) }
-                } else {
-                    if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
-                    Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } }
-                }
-                Button("Skip", systemImage: "forward.end") { Task { await model.mark(workout, "skipped") } }
-                Button("Change", systemImage: "pencil") { isEditing = true }
-                Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } }
+                if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) } }
+                else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
+                PlanOptions(workout: workout) { isEditing = true }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
@@ -33,6 +27,20 @@ struct PlannedRow: View {
             .disabled(model.isBusy)
         }
         .sheet(isPresented: $isEditing) { PlanEditor(plan, title: "Change plan") { await model.save($0, id: workout.id) } }
+    }
+}
+
+/// What you can do with a plan, besides doing it.
+struct PlanOptions: View {
+    @Environment(AppModel.self) private var model
+    let workout: PlannedWorkout
+    let onChange: () -> Void
+
+    var body: some View {
+        if workout.body.kind != .run { Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } } }
+        Button("Skip", systemImage: "forward.end") { Task { await model.mark(workout, "skipped") } }
+        Button("Change", systemImage: "pencil", action: onChange)
+        Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } }
     }
 }
 
@@ -72,10 +80,12 @@ struct PlanEditor: View {
                         }
                         LabeledContent("Distance in km") { TextField("8", text: $distance).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
                         if let pace = plan.pace { LabeledContent("Pace", value: pace) }
-                        if !plan.steps.isEmpty { Text(plan.stepText).foregroundStyle(.secondary) }
+                        if !plan.steps.isEmpty { Text(plan.stepText).foregroundStyle(Color.quiet) }
                     } footer: {
-                        if !plan.steps.isEmpty { Text("With another kind or distance, these steps go away.") }
-                        else if plan.pace != nil { Text("With another kind, the pace goes away.") }
+                        Note {
+                            if !plan.steps.isEmpty { Text("With another kind or distance, these steps go away.") }
+                            else if plan.pace != nil { Text("With another kind, the pace goes away.") }
+                        }
                     }
                 } else if plan.kind == .gym, let routines = model.log?.routines, !routines.isEmpty {
                     Picker("Routine", selection: $plan.routineId) {
@@ -143,9 +153,9 @@ struct RunPlanView: View {
                         if let longest = goal.longestM { LabeledContent("Longest run", value: kilometres(longest)) }
                         Text(goal.fromLog == true ? "The distance is the average of your two biggest weeks of the last four. Your longest run is from those weeks too."
                             : "These are your own answers. Once your log goes back three weeks, Klift uses your real runs.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(Color.quiet)
                         Text("Klift uses fixed rules, not AI: a week grows by 10% at most, a long run from 10 km on by 7%, every fourth week is lighter, and hard runs stay away from CrossFit when they can.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(Color.quiet)
                     }
                 }
                 if items.isEmpty { ContentUnavailableView("No runs to plan", systemImage: "figure.run", description: Text("There is no room for a run before your race. Change your goal or the number of runs.")) }
@@ -163,10 +173,12 @@ struct RunPlanView: View {
                     }
                 }
                 Section { Button("Change my answers", systemImage: "pencil") { isChangingGoal = true } } footer: {
-                    Text(log.hasRunPlan(now: .now) ? "This takes the place of the runs Klift planned from today on. What you planned yourself stays." : "Tap a run to change it, or swipe to remove it. Nothing is saved until you accept.")
+                    Note {
+                        Text(log.hasRunPlan(now: .now) ? "This takes the place of the runs Klift planned from today on. What you planned yourself stays." : "Tap a run to change it, or swipe to remove it. Nothing is saved until you accept.")
+                    }
                 }
             } else if model.problem == nil {
-                HStack(spacing: 12) { ProgressView(); Text("Fitting runs around your week…").foregroundStyle(.secondary) }
+                HStack(spacing: 12) { ProgressView(); Text("Fitting runs around your week…").foregroundStyle(Color.quiet) }
             } else {
                 Button("Try again", systemImage: "arrow.clockwise") { Task { await load() } }
             }
@@ -213,11 +225,13 @@ struct RunPlanView: View {
             } header: {
                 Text("Your paces")
             } footer: {
-                if goal.basedOn == "goal" { Text("From your goal time.") }
-                else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, open it in History and set its kind to Race." + (goal.estimateS != nil ? " A goal time makes these paces fit your goal." : "")) }
+                Note {
+                    if goal.basedOn == "goal" { Text("From your goal time.") }
+                    else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, open it in History and set its kind to Race." + (goal.estimateS != nil ? " A goal time makes these paces fit your goal." : "")) }
+                }
             }
         } else {
-            Section { Text("No paces yet. Klift needs a goal time, or three easy runs of 3 km or more in the last six weeks.").foregroundStyle(.secondary) }
+            Section { Text("No paces yet. Klift needs a goal time, or three easy runs of 3 km or more in the last six weeks.").foregroundStyle(Color.quiet) }
         }
     }
 
