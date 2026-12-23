@@ -28,6 +28,9 @@ When the app stores something new or uses another system API, change `Klift/Priv
 `cd KliftKit && swift test` runs on the Mac, without a simulator. CI runs these. With `KLIFT_LOCAL_SERVER=http://localhost:8000`
 in front, they also check the app's calls against that Klift dev server.
 
+CI also builds the app. GitHub often has no free Mac and then drops the run after 15 minutes; `rerun.yml` starts it again,
+up to 8 attempts. So a red `check` that never got a Mac needs nothing from you until the eighth.
+
 The UI tests tap through the app against a Klift server on your Mac with `AUTH_MODE=dev`, never the live
 one. `seed.py` replaces that server's log with test data; it only talks to localhost, and only in dev mode.
 Without a server the tests are skipped. CI does not run them:

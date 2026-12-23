@@ -1,14 +1,21 @@
 name: ci
+# Only on PRs: a branch must be up to date with main to merge, so main gets exactly the files tested here.
 on:
   pull_request:
-  push: {branches: [main]}
 permissions: {contents: read}
+
+# A new push makes the older run useless; don't let it wait for a Mac too.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 # Actions are pinned to full commit SHAs (klift ADR 0018). No signing and no secrets here.
 jobs:
   # One job, because Mac machines are scarce. The rule on main requires it by this name.
   check:
-    runs-on: macos-26
+    # GitHub drops a job that gets no Mac in 15 minutes, and rerun.yml starts it again. Intel Macs are
+    # less often taken and have the same Xcode; every second attempt tries the Apple silicon ones.
+    runs-on: ${{ contains(fromJSON('["2", "4", "6", "8"]'), github.run_attempt) && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
