@@ -56,9 +56,9 @@ final class KliftTests: XCTestCase {
         sleep(2)
         shot("2 no drawing")
 
-        openTab("History")
-        XCTAssert(button(containing: "Test day").waitForExistence(timeout: 5) || app.staticTexts["Snatch + squat"].exists)
-        shot("d history")
+        openTab("Calendar")
+        XCTAssert(app.staticTexts[Date.now.formatted(.dateTime.month(.wide))].waitForExistence(timeout: 5))
+        shot("d calendar")
 
         openTab("Records")
         XCTAssert(app.staticTexts["Total"].firstMatch.waitForExistence(timeout: 5) || button(containing: "Total").exists)
@@ -113,7 +113,7 @@ final class KliftTests: XCTestCase {
             }
         }
         try check("Train")
-        for tab in ["Exercises", "History", "Records", "Body"] {
+        for tab in ["Exercises", "Calendar", "Records", "Body"] {
             openTab(tab)
             sleep(1)
             try check(tab)
@@ -353,6 +353,65 @@ final class KliftTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(end).timeIntervalSince(saved), 0, accuracy: 1) // the last lift, not 20 hours later
     }
 
+    /// One place for what you did and what you plan (klift ADR 0037).
+    @MainActor
+    func testCalendar() async throws {
+        func day(_ ago: Int) -> Date { Calendar.current.date(byAdding: .day, value: -ago, to: .now) ?? .now }
+        func name(_ date: Date) -> String { date.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+        try await send("PUT", "profile", ["level": "journal"])
+        try await send("POST", "planned", ["planned_on": day(-1).formatted(.iso8601.year().month().day()), "kind": "run", "run_kind": "long", "distance_m": 15_000])
+        try launch()
+        openTab("Calendar")
+        XCTAssert(app.staticTexts[Date.now.formatted(.dateTime.month(.wide))].waitForExistence(timeout: 5))
+        XCTAssert(button(startingWith: "\(name(day(0))), today").exists)
+        XCTAssert(app.staticTexts["Coming up"].exists)
+        shot("1 calendar")
+        app.swipeUp(velocity: .slow)
+        shot("6 weeks")
+        scrollUpTo(app.buttons["Earlier month"])
+
+        // A day you trained: what it was, and from there the session
+        let trained = button(startingWith: name(day(3)))
+        if !trained.exists { app.buttons["Earlier month"].tap() }
+        XCTAssert(trained.waitForExistence(timeout: 5))
+        XCTAssert(trained.label.contains("done: Snatch + squat"))
+        trained.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Snatch + squat' AND label CONTAINS 'Snatch 70 kg'")).firstMatch
+        XCTAssert(row.waitForExistence(timeout: 5))
+        XCTAssert(row.isHittable) // right under the month, without scrolling
+        XCTAssertFalse(app.staticTexts["Coming up"].exists) // only that day
+        shot("2 one day")
+        scrollTo(row)
+        row.tap()
+        XCTAssert(app.staticTexts["Lifts"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(trained.waitForExistence(timeout: 5))
+        trained.tap() // again: the whole month
+
+        // Older months, and a week of one of them
+        for _ in 0..<2 where !button(containing: "done: Test day").exists {
+            scrollUpTo(app.buttons["Earlier month"])
+            app.buttons["Earlier month"].tap()
+            sleep(1)
+        }
+        XCTAssert(button(containing: "done: Test day").exists)
+        shot("3 earlier month")
+        scrollTo(button(startingWith: "Test day"))
+        scrollTo(button(startingWith: "Details of the week"))
+        button(startingWith: "Details of the week").tap()
+        XCTAssert(app.navigationBars["Your week"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'weeks ago'")).firstMatch.exists)
+        shot("4 week")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // A search looks through everything, with the sets
+        scrollUpTo(app.searchFields.firstMatch)
+        find("deadlift")
+        XCTAssert(button(containing: "Pull day").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Earlier month"].exists)
+        shot("5 search")
+    }
+
     /// From the first questions to an accepted plan and a logged run (klift ADR 0033).
     @MainActor
     func testRunsAndPlan() throws {
@@ -546,14 +605,15 @@ final class KliftTests: XCTestCase {
         shot("H run")
         app.navigationBars["Log a run"].buttons["Save"].tap()
         XCTAssert(app.navigationBars["Log a run"].waitForNonExistence(timeout: 10))
-        openTab("History")
-        XCTAssert(button(startingWith: "Easy run").waitForExistence(timeout: 5))
+        openTab("Calendar")
+        scrollTo(button(startingWith: "Easy run"))
         XCTAssert(button(containing: "5:30 /km").exists)
         shot("I history")
         openTab("Train")
         scrollUpTo(button(containing: "trained this week"))
         shot("J week card")
-        openTab("History")
+        openTab("Calendar")
+        scrollTo(button(startingWith: "Easy run"))
         button(startingWith: "Easy run").tap()
         scrollTo(app.buttons["Delete run"])
         app.buttons["Delete run"].tap()

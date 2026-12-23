@@ -1,22 +1,14 @@
 import KliftKit
 import SwiftUI
 
-extension Color {
-    /// The three steps of a trained day, from light to full red.
-    static func level(_ level: Int) -> Color {
-        switch level {
-        case 1: Color(light: 0xf6c9c6, dark: 0x5c2623)
-        case 2: Color(light: 0xd9493f, dark: 0xa52e27)
-        default: Color(light: 0xb01c15, dark: 0xd7261e)
-        }
-    }
-}
-
 /// A week, the weeks before it, and with a schedule the weeks ahead.
 struct WeekView: View {
     @Environment(AppModel.self) private var model
-    @State private var number = 0
+    @State private var number: Int
     @State private var isPlanning = false
+
+    /// 0 is this week, -1 last week.
+    init(number: Int = 0) { _number = State(initialValue: number) }
 
     var body: some View {
         if let log = model.log {
@@ -59,7 +51,7 @@ struct WeekView: View {
                     Text("Eight weeks")
                 } footer: {
                     Note {
-                        Text("A stronger red means more work: ten sets, a WOD or 10 km are one step.")
+                        Text("A larger circle means more work: ten sets, a WOD or 10 km are one step.")
                     }
                 }
             }
@@ -138,7 +130,7 @@ private struct WeekGrid: View {
                         Text(shortDay(week.monday)).font(.caption).monospacedDigit().foregroundStyle(Color.quiet).frame(width: 52, alignment: .leading)
                         ForEach(TrainingWeek(log, week: week.week, now: .now).days) { day in
                             Group {
-                                if day.isTrained { Circle().fill(Color.level(day.level)).frame(width: 24, height: 24) } else { Circle().fill(.tertiary).frame(width: 5, height: 5) }
+                                if day.isTrained { let size = 9 + 5 * Double(day.level); Circle().fill(Color.accentColor).frame(width: size, height: size) } else { Circle().fill(.tertiary).frame(width: 5, height: 5) }
                             }
                             .frame(maxWidth: .infinity).frame(height: 28)
                         }

@@ -32,12 +32,14 @@ struct WeekStrip: View {
 struct DayDot: View {
     @ScaledMetric(relativeTo: .callout) private var size = 38.0
     let day: TrainingWeek.Day
+    /// The letter of the weekday above it. A month has them once, at the top.
+    var showsWeekday = true
 
     var body: some View {
         let date = calendarDate(day.day) ?? .now, isToday = day.day == calendarDay(.now)
         let isPlanned = !day.isTrained && !day.planned.isEmpty && day.day >= calendarDay(.now)
-        VStack(spacing: 5) {
-            Text(date.formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(Color.quiet)
+        VStack(spacing: showsWeekday ? 5 : 3) {
+            if showsWeekday { Text(date.formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(Color.quiet) }
             Text(date.formatted(.dateTime.day()))
                 .font(.callout.weight(day.isTrained || isToday ? .semibold : .regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(day.isTrained ? AnyShapeStyle(Color.onAccent) : isToday || isPlanned ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet))
@@ -57,5 +59,20 @@ struct DayDot: View {
             return [day.sets > 0 || day.wods == 0 && !day.sessions.isEmpty ? "dumbbell.fill" : nil, day.wods > 0 ? "stopwatch.fill" : nil, day.runs.isEmpty ? nil : "figure.run"].compactMap(\.self)
         }
         return day.day < calendarDay(.now) ? [] : day.planned.map(\.body.kind.symbol).uniqued()
+    }
+}
+
+/// What kind of training a row is: filled when it is done, outlined when it is planned.
+struct KindIcon: View {
+    let symbol: String
+    let isDone: Bool
+
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: 15, weight: .medium))
+            .foregroundStyle(isDone ? Color.onAccent : .primary)
+            .frame(width: 36, height: 36)
+            .background { if isDone { Circle().fill(Color.accentColor) } }
+            .overlay { if !isDone { Circle().strokeBorder(Color.quiet, lineWidth: 1.5) } }
+            .accessibilityHidden(true)
     }
 }

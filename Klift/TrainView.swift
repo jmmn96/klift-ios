@@ -30,7 +30,7 @@ struct TrainView: View {
                 UnsentNote()
                 if let problem = model.problem, !model.isCopy { Problem(problem) }
                 if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
-                Section { Button { model.trainPath.append(.week) } label: { WeekStrip(log: log) }.buttonStyle(.plain) }
+                Section { Button { model.trainPath.append(.week(0)) } label: { WeekStrip(log: log) }.buttonStyle(.plain) }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
                 Section { TodayCard(log: log, due: due, isShort: isShort, onEmptySession: ask) { isAddingPast = true } }
