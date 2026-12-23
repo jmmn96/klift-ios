@@ -32,7 +32,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
 - `ReadableGrey` sets the style of the whole app: a darker grey for `.secondary`. A note under a list goes in `Note { }`, or it is as loud as a row.
 - `WeekView` shows `TrainingWeek`: Monday to Sunday, six muscle groups, a set counts once per group.
-  In the calendar only trained days get a mark, and never by colour alone.
+  In the calendar only trained days get a mark, and never by colour alone. A run makes a trained day.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Train asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.
