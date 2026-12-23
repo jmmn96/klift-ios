@@ -47,6 +47,10 @@ final class AppModel: LiftActions {
     private(set) var readsHealth = UserDefaults.standard.bool(forKey: "readsHealth") {
         didSet { UserDefaults.standard.set(readsHealth, forKey: "readsHealth") }
     }
+    /// The check-in may use your sleep from Apple Health. It is read when the check-in opens, and never kept or sent.
+    private(set) var readsSleep = UserDefaults.standard.bool(forKey: "readsSleep") {
+        didSet { UserDefaults.standard.set(readsSleep, forKey: "readsSleep") }
+    }
     private(set) var isReadingHealth = false
     private(set) var healthNote: String?
 
@@ -121,8 +125,8 @@ final class AppModel: LiftActions {
             try self.wodDrafts.save(nil)
             try self.routineDrafts.save(nil)
             try self.runDrafts.save(nil)
-            for key in ["readsHealth", "deletedHealthRuns", "helpCardClosed"] { UserDefaults.standard.removeObject(forKey: key) }
-            (self.readsHealth, self.healthNote) = (false, nil)
+            for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed"] { UserDefaults.standard.removeObject(forKey: key) }
+            (self.readsHealth, self.readsSleep, self.healthNote) = (false, false, nil)
             try await self.account.signOut()
             self.plan = nil
             UserDefaults.standard.removeObject(forKey: "localServer") // debug builds only
@@ -556,6 +560,17 @@ final class AppModel: LiftActions {
             try await Health.ask()
             readsHealth = true
             await readHealth()
+        } catch {
+            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+        }
+    }
+
+    func setReadsSleep(_ on: Bool) async {
+        healthNote = nil
+        guard on else { return readsSleep = false }
+        do {
+            try await Health.askForSleep()
+            readsSleep = true
         } catch {
             healthNote = "Apple Health can't be used: \(error.localizedDescription)"
         }

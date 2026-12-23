@@ -212,6 +212,55 @@ final class KliftTests: XCTestCase {
         shot("W week with paces")
     }
 
+    /// Sore after a heavy day: today's hard run becomes an easy one, and only after you accept it (klift ADR 0038).
+    @MainActor
+    func testCheckIn() async throws {
+        guard let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].flatMap(URL.init(string:)) else { throw XCTSkip("no local server") }
+        func send(_ method: String, _ path: String, _ body: [String: Any]) async throws {
+            var request = URLRequest(url: server.appending(path: "api/v1/" + path))
+            request.httpMethod = method
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let (_, answer) = try await URLSession.shared.data(for: request)
+            XCTAssertLessThan((answer as? HTTPURLResponse)?.statusCode ?? 500, 300)
+        }
+        let today = Date.now.formatted(.iso8601.year().month().day())
+        try await send("PUT", "profile", ["level": "runs", "crossfit_days": [1, 2, 3, 4, 5, 6, 7], "runs_per_week": 3]) // no free day to move it to
+        try await send("POST", "planned", ["planned_on": today, "kind": "run", "run_kind": "tempo", "title": "Tempo 4.5 km", "distance_m": 7_000, "source": "klift", "steps": [
+            ["block": 1, "kind": "warmup", "distance_m": 2_500, "pace_fast_s": 350, "pace_slow_s": 380], ["block": 2, "kind": "work", "distance_m": 4_500, "pace_fast_s": 300, "pace_slow_s": 310],
+        ]])
+        try launch()
+        scrollTo(app.buttons["How are you today?"])
+        app.buttons["How are you today?"].tap()
+        XCTAssert(app.navigationBars["How are you today?"].waitForExistence(timeout: 5))
+        let words = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        let hasModel = app.buttons["Fill in from my words"].exists // only with Apple Intelligence on the Mac
+        shot("1 check-in")
+        if hasModel {
+            words.tap()
+            words.typeText("my legs are very sore from squats")
+            app.buttons["Fill in from my words"].tap()
+            XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Is that right?' OR label CONTAINS 'Tap your answers'")).firstMatch.waitForExistence(timeout: 30))
+            shot("2 words read")
+        }
+        let sore = button(startingWith: "Sore legs")
+        scrollTo(sore)
+        if !sore.label.contains("Very") {
+            sore.tap()
+            app.buttons["Very"].firstMatch.tap()
+        }
+        if app.switches["Pain"].value as? String == "1" { app.switches["Pain"].switches.firstMatch.tap() } // the model is careful: very sore can be pain to it
+        let easier = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Easy run of 7 km instead'")).firstMatch
+        for _ in 0..<6 where !easier.exists { app.swipeUp(velocity: .slow) }
+        XCTAssert(easier.waitForExistence(timeout: 5))
+        shot("3 advice")
+        scrollTo(app.buttons["Change it"])
+        app.buttons["Change it"].tap()
+        XCTAssert(app.navigationBars["How are you today?"].waitForNonExistence(timeout: 10))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Today: Easy run 7 km'")).firstMatch.waitForExistence(timeout: 5) || button(containing: "Today: Easy run 7 km").exists)
+        shot("4 changed")
+    }
+
     /// A run by hand: it counts as a trained day, can be found, changed and deleted.
     @MainActor
     func testLogARun() throws {

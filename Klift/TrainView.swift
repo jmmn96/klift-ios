@@ -84,7 +84,10 @@ struct TrainView: View {
 
     private func schedule(_ log: Log) -> some View {
         Section("Schedule") {
-            ForEach(log.toDo(on: calendarDay(.now))) { PlannedRow(workout: $0, log: log, day: "Today") }
+            ForEach(log.toDo(on: calendarDay(.now))) { workout in
+                PlannedRow(workout: workout, log: log, day: "Today")
+                if workout.body.kind == .run { CheckInButton(workout: workout, log: log) }
+            }
             if let next = log.nextPlanned(now: .now) { ForEach(next.workouts) { PlannedRow(workout: $0, log: log, day: dayText(next.day)) } }
             if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
             Button("Log a run", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now)) }

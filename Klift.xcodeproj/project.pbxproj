@@ -343,7 +343,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Klift reads your running workouts, so you don't have to type them. It writes nothing to Apple Health.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Klift reads your running workouts, so you don't have to type them. If you turn it on, it also reads your sleep, to fit today's run to how you are. It writes nothing to Apple Health.";
 				INFOPLIST_KEY_CFBundleDisplayName = Klift;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -370,7 +370,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Klift reads your running workouts, so you don't have to type them. It writes nothing to Apple Health.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Klift reads your running workouts, so you don't have to type them. If you turn it on, it also reads your sleep, to fit today's run to how you are. It writes nothing to Apple Health.";
 				INFOPLIST_KEY_CFBundleDisplayName = Klift;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

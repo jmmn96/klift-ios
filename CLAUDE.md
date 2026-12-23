@@ -30,6 +30,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.
 - Paces (klift ADR 0035) come from the server with the plan: a range in s/km on a run, or on its steps. `GoalCheck` is what they are based
   on, and warns when the goal time is too fast. Its estimate is for planning only: never show it as a record.
+- The check-in ("How are you today?", klift ADR 0038): `CheckIn.swift` decides by fixed rules, and only for today's run. `FeelingReader` is Apple's
+  on-device model: it only turns words into the answers one can tap, and the app lists them first. Sleep, answers and words are never stored or
+  sent. After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
 - Apple Health: `Health.swift` reads running workouts, only after the user turns it on, and writes nothing. `Log.missing` decides what
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
