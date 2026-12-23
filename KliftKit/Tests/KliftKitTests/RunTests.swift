@@ -66,6 +66,30 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
         #expect(log.planned.map { $0.id.uuidString.suffix(1) } == ["1", "3", "4", "5"])
     }
 
+    @Test func showsThePaceAndKeepsItWhenOnlyTheDayIsMarked() throws {
+        let paced = steps.replacingOccurrences(of: #""kind":"work""#, with: #""kind":"work","pace_fast_s":274,"pace_slow_s":285"#)
+        let intervals = try API.decoder.decode(PlannedWorkout.self, from: Data(planned(1, "2026-12-29", runKind: "intervals", steps: paced).utf8)).body
+        #expect(intervals.stepText == "Warm-up 1.5 km · 6 × (400 m at 4:34–4:45 /km, 1:30 easy) · Cool-down 1 km" && intervals.pace == nil)
+        let json = planned(1, "2026-12-29").replacingOccurrences(of: #""source""#, with: #""pace_fast_s":348,"pace_slow_s":381,"source""#)
+        var easy = try API.decoder.decode(PlannedWorkout.self, from: Data(json.utf8)).body
+        #expect(easy.pace == "5:48–6:21 /km")
+        easy.status = "done"
+        let sent = try #require(try JSONSerialization.jsonObject(with: API.encoder.encode(easy.checked())) as? [String: Any])
+        #expect(sent["pace_fast_s"] as? Int == 348 && sent["pace_slow_s"] as? Int == 381)
+        easy.change(distance: 9000, .easy)
+        #expect(easy.pace != nil) // an easy run is as easy when it is longer
+        easy.change(distance: 9000, .tempo)
+        #expect(easy.pace == nil)
+        #expect(try API.decoder.decode(PlannedWorkout.self, from: Data(planned(1, "2026-12-29").utf8)).body.pace == nil) // an older server
+    }
+
+    @Test func readsTheGoalCheck() async throws {
+        let answer = #"{"based_on":"goal","goal_time_s":5400,"estimate_s":6661,"too_fast":true,"paces":{"easy":{"fast_s":300,"slow_s":330},"tempo":{"fast_s":250,"slow_s":260},"intervals":{"fast_s":230,"slow_s":240}}}"#
+        let check = try #require(try await SaveTests().api(FakeHTTP([(answer, 200)])).goalCheck(from: "2026-12-25"))
+        #expect(check.tooFast && check.suggestedS == 6720 && check.paces.easy?.text == "5:00–5:30 /km" && check.paces.race == nil)
+        #expect(try await SaveTests().api(FakeHTTP([("{}", 404)])).goalCheck(from: "2026-12-25") == nil)
+    }
+
     @Test func warnsWhenTheRaceIsOutOfReach() throws {
         func plan(_ long: Int, race: Int = 10_000) -> [PlannedBody] {
             var a = PlannedBody(on: "2027-01-03", .run), b = PlannedBody(on: "2027-02-07", .run)

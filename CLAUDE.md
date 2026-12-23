@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026 and 0029 to 0034 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026 and 0029 to 0035 first.
 
 ## Rules
 
@@ -28,6 +28,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Train asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.
+- Paces (klift ADR 0035) come from the server with the plan: a range in s/km on a run, or on its steps. `GoalCheck` is what they are based
+  on, and warns when the goal time is too fast. Its estimate is for planning only: never show it as a record.
 - Apple Health: `Health.swift` reads running workouts, only after the user turns it on, and writes nothing. `Log.missing` decides what
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).

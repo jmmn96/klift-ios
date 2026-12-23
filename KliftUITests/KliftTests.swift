@@ -160,6 +160,46 @@ final class KliftTests: XCTestCase {
         shot("G train with schedule")
     }
 
+    /// A goal that is too fast for the runs in the log: the app says so and suggests a time (klift ADR 0035).
+    @MainActor
+    func testPaces() async throws {
+        guard let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].flatMap(URL.init(string:)) else { throw XCTSkip("no local server") }
+        func send(_ method: String, _ path: String, _ body: [String: Any]) async throws {
+            var request = URLRequest(url: server.appending(path: "api/v1/" + path))
+            request.httpMethod = method
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let (_, answer) = try await URLSession.shared.data(for: request)
+            XCTAssertLessThan((answer as? HTTPURLResponse)?.statusCode ?? 500, 300)
+        }
+        func day(_ days: Int) -> String { Calendar.current.date(byAdding: .day, value: days, to: .now)!.formatted(.iso8601.year().month().day()) }
+        for ago in [2, 5, 9, 12, 16, 23] { try await send("POST", "runs", ["performed_on": day(-ago), "distance_m": 10_000, "duration_s": 3_670]) } // easy, 6:07 /km
+        try await send("PUT", "profile", ["level": "runs", "crossfit_days": [1, 3, 5], "runs_per_week": 3, "goal": "half", "goal_on": day(80), "goal_time_s": 5_400])
+        try launch()
+        scrollTo(button(startingWith: "See the runs"))
+        button(startingWith: "See the runs").tap()
+        XCTAssert(app.staticTexts["Your goal looks fast for now"].waitForExistence(timeout: 15))
+        shot("S goal too fast")
+        button(startingWith: "Use 1:5").tap()
+        XCTAssert(app.staticTexts["Your goal looks fast for now"].waitForNonExistence(timeout: 15))
+        XCTAssert(app.staticTexts["From your goal time."].waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '/km'")).firstMatch.exists)
+        shot("T paces")
+        app.swipeUp(velocity: .slow)
+        shot("U plan with paces")
+        scrollTo(app.buttons["Change my answers"])
+        app.buttons["Change my answers"].tap()
+        XCTAssert(app.navigationBars["Your training"].waitForExistence(timeout: 5))
+        scrollTo(app.textFields.matching(NSPredicate(format: "label CONTAINS 'Goal minutes'")).firstMatch)
+        shot("V goal time")
+        app.navigationBars["Your training"].buttons["Cancel"].tap()
+        button(startingWith: "Accept ").tap()
+        XCTAssert(app.buttons["Later week"].waitForExistence(timeout: 15))
+        app.buttons["Later week"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '/km'")).firstMatch.waitForExistence(timeout: 5) || button(containing: "/km").exists)
+        shot("W week with paces")
+    }
+
     /// A run by hand: it counts as a trained day, can be found, changed and deleted.
     @MainActor
     func testLogARun() throws {

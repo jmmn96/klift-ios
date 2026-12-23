@@ -26,6 +26,8 @@ struct HelpForm: View {
     @State private var weekly: String
     @State private var longest: String
     @State private var raceDay: Date?
+    @State private var goalHours: String
+    @State private var goalMinutes: String
     @State private var problem: String?
     private let onSaved: (TrainingProfile) -> Void
 
@@ -37,6 +39,8 @@ struct HelpForm: View {
         _weekly = State(initialValue: profile.weeklyRunM.map { plain(Double($0) / 1000) } ?? "")
         _longest = State(initialValue: profile.longestRunM.map { plain(Double($0) / 1000) } ?? "")
         _raceDay = State(initialValue: profile.goalOn.flatMap(calendarDate))
+        _goalHours = State(initialValue: profile.goalTimeS.map { String($0 / 3600) } ?? "")
+        _goalMinutes = State(initialValue: profile.goalTimeS.map { String(format: "%02d", $0 / 60 % 60) } ?? "")
         self.onSaved = onSaved
     }
 
@@ -90,12 +94,24 @@ struct HelpForm: View {
         } footer: {
             Text("The plan starts at what you run now. You get fewer runs if the distance is too short for them. After three weeks of logging, Klift uses your real runs instead.")
         }
-        Section("Goal") {
+        Section {
             Picker("Goal", selection: $profile.goal) { ForEach(RunGoal.allCases) { Text($0.name).tag($0) } }
             if profile.goal.isRace {
                 Toggle("There is a race date", isOn: Binding { raceDay != nil } set: { raceDay = $0 ? Calendar.current.date(byAdding: .weekOfYear, value: 12, to: .now) : nil })
                 if let day = raceDay { DatePicker("Race", selection: Binding { day } set: { raceDay = $0 }, displayedComponents: .date) }
+                LabeledContent("Goal time") {
+                    HStack(spacing: 4) {
+                        TextField("h", text: $goalHours).frame(width: 36).accessibilityLabel("Goal hours")
+                        Text(":").foregroundStyle(.secondary)
+                        TextField("min", text: $goalMinutes).frame(width: 44).accessibilityLabel("Goal minutes")
+                    }
+                    .keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit()
+                }
             }
+        } header: {
+            Text("Goal")
+        } footer: {
+            if profile.goal.isRace { Text("The goal time is optional. It sets your paces. Without it, Klift uses your runs of the last six weeks.") }
         }
     }
 
@@ -114,6 +130,13 @@ struct HelpForm: View {
             guard let a = metres(weekly, 300), let b = metres(longest, 100) else { problem = "Check the distances. A week goes up to 300 km and one run up to 100 km."; return }
             (answers.weeklyRunM, answers.longestRunM) = (a, b)
             answers.goalOn = answers.goal.isRace ? raceDay.map(calendarDay) : nil
+            let time = (goalHours + goalMinutes).trimmingCharacters(in: .whitespaces)
+            answers.goalTimeS = nil
+            if answers.goal.isRace, !time.isEmpty {
+                let hours = goalHours.isEmpty ? 0 : Int(goalHours), minutes = goalMinutes.isEmpty ? 0 : Int(goalMinutes)
+                guard let hours, let minutes, (0...59).contains(minutes) || hours == 0, (10...720).contains(hours * 60 + minutes) else { problem = "Check the goal time: hours and minutes, such as 1 and 50."; return }
+                answers.goalTimeS = (hours * 60 + minutes) * 60
+            }
         }
         if await model.save(answers) {
             dismiss()
