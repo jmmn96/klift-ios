@@ -37,6 +37,8 @@ struct LiftBoard<Trailing: View>: View {
     let detail: String
     let sets: [(weight: Double, reps: Int, isWarmup: Bool)]
     let isDone: Bool
+    /// The set to do now.
+    var current: Int?
     let onTap: (Int) -> Void
     @ViewBuilder let trailing: Trailing
 
@@ -53,7 +55,7 @@ struct LiftBoard<Trailing: View>: View {
             }
             LazyVGrid(columns: SetCell.columns(sets.count), spacing: 6) {
                 ForEach(Array(sets.enumerated()), id: \.offset) { index, set in
-                    Button { onTap(index) } label: { SetCell(weight: set.weight, reps: String(set.reps), isWarmup: set.isWarmup, state: isDone ? .done : .planned) }
+                    Button { onTap(index) } label: { SetCell(weight: set.weight, reps: String(set.reps), isWarmup: set.isWarmup, state: isDone ? .done : index == current ? .current : .planned) }
                         .accessibilityLabel("\(exercise.name), set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weight > 0 ? "\(plain(set.weight)) kg times " : "")\(set.reps)\(isDone ? "" : ", planned")")
                 }
             }

@@ -17,15 +17,9 @@ struct PlannedRow: View {
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
                     detail: ["Planned", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
-                if plan.kind == .run {
-                    Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) }
-                } else {
-                    if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
-                    Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } }
-                }
-                Button("Skip", systemImage: "forward.end") { Task { await model.mark(workout, "skipped") } }
-                Button("Change", systemImage: "pencil") { isEditing = true }
-                Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } }
+                if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) } }
+                else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
+                PlanOptions(workout: workout) { isEditing = true }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
@@ -33,6 +27,20 @@ struct PlannedRow: View {
             .disabled(model.isBusy)
         }
         .sheet(isPresented: $isEditing) { PlanEditor(plan, title: "Change plan") { await model.save($0, id: workout.id) } }
+    }
+}
+
+/// What you can do with a plan, besides doing it.
+struct PlanOptions: View {
+    @Environment(AppModel.self) private var model
+    let workout: PlannedWorkout
+    let onChange: () -> Void
+
+    var body: some View {
+        if workout.body.kind != .run { Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } } }
+        Button("Skip", systemImage: "forward.end") { Task { await model.mark(workout, "skipped") } }
+        Button("Change", systemImage: "pencil", action: onChange)
+        Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } }
     }
 }
 

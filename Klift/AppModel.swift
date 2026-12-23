@@ -15,6 +15,8 @@ final class AppModel: LiftActions {
     private(set) var isRefreshing = false
     /// A new record to show, once the screen it was saved from has closed.
     var celebration: Celebration?
+    /// Shown once, right after a session is finished.
+    var summary: SessionSummary?
     var tab = AppTab.train
     var trainPath: [Route] = []
     var problem: String?
@@ -217,6 +219,9 @@ final class AppModel: LiftActions {
     /// The session to continue, if one is under way.
     var openSession: TrainingSession? { log?.latestSessions.first { $0.isOpen(at: .now) } }
 
+    /// A session is open, and this is neither its screen nor the first one, which has a card for it.
+    var isAwayFromSession: Bool { openSession != nil && !(tab == .train && (trainPath.isEmpty || trainPath.last == openSession.map { .session($0.id) })) }
+
     func show(_ session: UUID) {
         tab = .train
         trainPath = [.session(session)]
@@ -268,7 +273,10 @@ final class AppModel: LiftActions {
 
     @discardableResult
     func finish(_ session: TrainingSession) async -> Bool {
-        await run { self.log?.put(try await self.api.finish(session)) }
+        await run {
+            self.log?.put(try await self.api.finish(session))
+            self.summary = self.log.flatMap { SessionSummary(session.id, in: $0) }
+        }
     }
 
     @discardableResult

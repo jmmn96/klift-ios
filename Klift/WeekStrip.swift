@@ -1,0 +1,56 @@
+import KliftKit
+import SwiftUI
+
+/// Monday to Sunday in one line: filled is trained, outlined is planned, the red ring is today (klift ADR 0037).
+struct WeekStrip: View {
+    let log: Log
+
+    var body: some View {
+        let week = TrainingWeek(log, now: .now), last = TrainingWeek(log, week: -1, now: .now)
+        VStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 0) { ForEach(week.days) { DayDot(day: $0).frame(maxWidth: .infinity) } }
+            HStack {
+                Text("\(counted(week.trainedDays, "day")) trained this week").fontWeight(.medium)
+                Spacer()
+                Text("\(last.trainedDays) last week").foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 4)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(counted(week.trainedDays, "day")) trained this week, \(last.trainedDays) last week")
+    }
+}
+
+struct DayDot: View {
+    @ScaledMetric(relativeTo: .callout) private var size = 38.0
+    let day: TrainingWeek.Day
+
+    var body: some View {
+        let date = calendarDate(day.day) ?? .now, isToday = day.day == calendarDay(.now)
+        let isPlanned = !day.isTrained && !day.planned.isEmpty && day.day >= calendarDay(.now)
+        VStack(spacing: 5) {
+            Text(date.formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(.secondary)
+            Text(date.formatted(.dateTime.day()))
+                .font(.callout.weight(day.isTrained || isToday ? .semibold : .regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(day.isTrained ? AnyShapeStyle(Color.onAccent) : isToday || isPlanned ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .frame(width: size, height: size)
+                .background { if day.isTrained { Circle().fill(Color.accentColor) } }
+                .overlay { if isPlanned, !isToday { Circle().strokeBorder(.secondary, lineWidth: 1.5) } }
+                .overlay { if isToday { Circle().strokeBorder(Color.kliftRed, lineWidth: 3).padding(day.isTrained ? -5 : 0) } }
+            HStack(spacing: 1) { ForEach(symbols, id: \.self) { Image(systemName: $0) } }
+                .font(.system(size: 11)).foregroundStyle(.secondary).frame(height: 13)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // seven in a row: larger circles would touch
+    }
+
+    /// What was done, or what is planned.
+    private var symbols: [String] {
+        if day.isTrained {
+            return [day.sets > 0 || day.wods == 0 && !day.sessions.isEmpty ? "dumbbell.fill" : nil, day.wods > 0 ? "stopwatch.fill" : nil, day.runs.isEmpty ? nil : "figure.run"].compactMap(\.self)
+        }
+        return day.day < calendarDay(.now) ? [] : day.planned.map(\.body.kind.symbol).uniqued()
+    }
+}

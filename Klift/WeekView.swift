@@ -1,74 +1,6 @@
 import KliftKit
 import SwiftUI
 
-/// The first card of Train: last week and this week in one look.
-struct WeekCard: View {
-    let log: Log
-
-    var body: some View {
-        let week = TrainingWeek(log, now: .now), last = TrainingWeek(log, week: -1, now: .now)
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(week.trainedDays)").font(.system(size: 52, weight: .semibold).width(.condensed)).monospacedDigit()
-                Text(week.trainedDays == 1 ? "day trained this week" : "days trained this week").font(.headline)
-                Spacer(minLength: 0)
-                Text("\(last.trainedDays) last week").font(.subheadline).foregroundStyle(.secondary)
-            }
-            WeekCalendar(weeks: [last.days, week.days])
-            GroupChips(week: week)
-        }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A calendar of a few weeks, Monday to Sunday. Only days you trained get a mark: a circle, fuller with more work, and
-/// under it what it was. A dashed ring is only planned. Today has its own ring. Rest days stay quiet.
-private struct WeekCalendar: View {
-    let weeks: [[TrainingWeek.Day]]
-
-    var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 0) {
-                ForEach(weeks.last ?? []) { day in
-                    Text((calendarDate(day.day) ?? .now).formatted(.dateTime.weekday(.narrow)))
-                        .font(.caption2.weight(day.day == calendarDay(.now) ? .bold : .regular))
-                        .foregroundStyle(day.day == calendarDay(.now) ? .primary : .secondary)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            ForEach(Array(weeks.enumerated()), id: \.offset) { _, days in
-                HStack(spacing: 0) { ForEach(days) { DayMark(day: $0).frame(maxWidth: .infinity) } }
-            }
-        }
-        .accessibilityHidden(true) // the numbers above and below say the same
-    }
-}
-
-private struct DayMark: View {
-    let day: TrainingWeek.Day
-    var size = 36.0
-
-    var body: some View {
-        let isToday = day.day == calendarDay(.now)
-        VStack(spacing: 3) {
-            Text((calendarDate(day.day) ?? .now).formatted(.dateTime.day()))
-                .font(.callout.weight(day.isTrained || isToday ? .semibold : .regular)).monospacedDigit()
-                .foregroundStyle(day.level >= 2 ? AnyShapeStyle(.white) : day.isTrained || isToday ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                .frame(width: size, height: size)
-                .background { if day.isTrained { Circle().fill(Color.level(day.level)) } }
-                .overlay { if !day.isTrained, !day.planned.isEmpty, day.day >= calendarDay(.now) { Circle().strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])).padding(isToday ? 4 : 0) } }
-                .overlay { if isToday { Circle().strokeBorder(.primary, lineWidth: 2).padding(day.isTrained ? -3 : 0) } }
-            HStack(spacing: 2) {
-                if day.sets > 0 { Image(systemName: "dumbbell.fill") }
-                if day.wods > 0 { Image(systemName: "stopwatch.fill") }
-                if !day.runs.isEmpty { Image(systemName: "figure.run") }
-            }
-            .font(.system(size: 9)).foregroundStyle(.secondary).frame(height: 11)
-        }
-    }
-}
-
 extension Color {
     /// The three steps of a trained day, from light to full red.
     static func level(_ level: Int) -> Color {
@@ -76,30 +8,6 @@ extension Color {
         case 1: Color(light: 0xf6c9c6, dark: 0x5c2623)
         case 2: Color(light: 0xd9493f, dark: 0xa52e27)
         default: Color(light: 0xb01c15, dark: 0xd7261e)
-        }
-    }
-}
-
-/// The six groups: hit ones filled, the others outlined.
-private struct GroupChips: View {
-    let week: TrainingWeek
-
-    var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-            ForEach(MuscleGroup.allCases) { group in
-                let hit = week.groups.first { $0.group == group }
-                HStack(spacing: 4) {
-                    Text(group.name).fontWeight(.medium)
-                    Spacer(minLength: 0)
-                    Text(hit.map { plain(($0.sets * 10).rounded() / 10) } ?? "–").monospacedDigit()
-                }
-                .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
-                .foregroundStyle(hit == nil ? Color.secondary : .white)
-                .padding(.horizontal, 10).frame(minHeight: 34)
-                .background(hit == nil ? AnyShapeStyle(Color(.tertiarySystemFill)) : AnyShapeStyle(Color.kliftRed), in: .rect(cornerRadius: 10))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(hit.map { "\(group.name): \(plain($0.sets)) sets" } ?? "\(group.name): not hit yet")
-            }
         }
     }
 }

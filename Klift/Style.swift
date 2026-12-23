@@ -104,6 +104,7 @@ struct InfoRow: View {
                 Text(title)
                 if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             if !value.isEmpty { board(value) }
         }

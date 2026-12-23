@@ -40,12 +40,17 @@ struct RestBar: View {
     }
 }
 
-/// Puts the running timer above the tab bar: in the bar's own glass where the system can hide it when there is
-/// none (iOS 26.1), else above the content.
+/// Above the tab bar: the running timer with its controls, else the way back to an open session.
+private struct BottomBar: View {
+    var body: some View { if RestClock.shared.timer != nil { RestBar() } else { LiveBar() } }
+}
+
+/// Puts that bar in the tab bar's own glass where the system can hide it when there is none (iOS 26.1), else above the content.
 struct RestAccessory: ViewModifier {
+    @Environment(AppModel.self) private var model
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: RestClock.shared.timer != nil) { RestBar() }
+            content.tabViewBottomAccessory(isEnabled: RestClock.shared.timer != nil || model.isAwayFromSession) { BottomBar() }
         } else {
             content
         }
@@ -53,11 +58,12 @@ struct RestAccessory: ViewModifier {
 }
 
 struct RestInset: ViewModifier {
+    @Environment(AppModel.self) private var model
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
             content
         } else {
-            content.safeAreaInset(edge: .bottom) { RestBar().background(.bar) }
+            content.safeAreaInset(edge: .bottom) { if RestClock.shared.timer != nil || model.isAwayFromSession { BottomBar().background(.bar) } }
         }
     }
 }
