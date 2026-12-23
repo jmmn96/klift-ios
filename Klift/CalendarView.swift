@@ -1,0 +1,214 @@
+import KliftKit
+import SwiftUI
+
+/// What you did and what you plan, in one place (klift ADR 0037): a month, what is coming up, and the weeks. A search looks through the whole log.
+struct CalendarView: View {
+    @Environment(AppModel.self) private var model
+    @State private var month = 0
+    @State private var picked: String?
+    @State private var filter = ""
+    @State private var isPlanning = false
+    @State private var isAddingPast = false
+
+    var body: some View {
+        List {
+            if let log = model.log {
+                if filter.trimmingCharacters(in: .whitespaces).isEmpty { calendar(log) } else { FoundTraining(log: log, filter: filter) }
+            }
+        }
+        .listSectionSpacing(20)
+        .searchable(text: $filter, prompt: "Find a lift, WOD, run or session")
+        .autocorrectionDisabled()
+        .navigationTitle("Calendar")
+        .navigationBarTitleDisplayMode(.inline) // room for the day you tap, right under the month
+        .contentMargins(.top, 8, for: .scrollContent)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu("Add", systemImage: "plus") {
+                    Button("Log a run", systemImage: "figure.run") { model.runDraft = RunDraft(today: calendarDay(.now)) }
+                    Button("Add a past session", systemImage: "calendar") { isAddingPast = true }
+                    if model.log?.showsRuns == true { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
+                }
+            }
+        }
+        .sheet(isPresented: $isAddingPast) { SessionForm(session: nil) }
+        .sheet(isPresented: $isPlanning) {
+            PlanEditor(PlannedBody(on: max(picked ?? "", calendarDay(.now)), .run), title: "Add to schedule") { await model.save($0) }
+        }
+    }
+
+    @ViewBuilder private func calendar(_ log: Log) -> some View {
+        let shown = TrainingMonth(log, month: month, now: .now), days = shown.weeks.flatMap(\.days)
+        Section { MonthGrid(month: shown, offset: $month, range: log.months(now: .now), picked: $picked) }
+        if let picked, let day = days.first(where: { $0.day == picked }) {
+            Section(dayText(day.day)) {
+                TrainingRows(day: day, log: log)
+                if day.sessions.isEmpty, day.runs.isEmpty, day.planned.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet) }
+                if log.showsRuns, day.day >= calendarDay(.now) { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
+            }
+        } else {
+            if month == 0, log.showsRuns { comingUp(log) }
+            weeks(shown, log)
+        }
+    }
+
+    private func comingUp(_ log: Log) -> some View {
+        Section("Coming up") {
+            let plans = log.upcoming(now: .now, limit: 5)
+            ForEach(plans) { PlannedRow(workout: $0, log: log, day: dayText($0.body.plannedOn)) }
+            if plans.isEmpty { Text("Nothing planned").foregroundStyle(Color.quiet) }
+            if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
+        }
+    }
+
+    /// The weeks with training, the newest first.
+    @ViewBuilder private func weeks(_ month: TrainingMonth, _ log: Log) -> some View {
+        let trained = zip(month.numbers, month.weeks).filter { $0.1.trainedDays > 0 }.reversed()
+        ForEach(Array(trained), id: \.0) { number, week in
+            Section {
+                ForEach(week.days.filter(\.isTrained).reversed()) { TrainingRows(day: $0, log: log, showsPlans: false, showsDay: true) }
+                NavigationLink("Week details", value: Route.week(number)).accessibilityLabel("Details of the week of \(shortDay(week.days[0].day))")
+            } header: {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(number == 0 ? "This week" : number == -1 ? "Last week" : "\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))")
+                    Spacer()
+                    Text(totals(week)).font(.subheadline.weight(.regular)).foregroundStyle(Color.quiet)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty ? "Nothing logged yet. Start a session on the Train tab." : "No training in this month").foregroundStyle(Color.quiet) } }
+    }
+
+    private func totals(_ week: TrainingWeek) -> String {
+        [counted(week.trainedDays, "day"), week.sets > 0 ? counted(week.sets, "set") : nil, week.runM > 0 ? kilometres(week.runM) : nil].compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+/// One month: filled is done, outlined is planned, the red ring is today. Tap a day to see it.
+private struct MonthGrid: View {
+    let month: TrainingMonth
+    @Binding var offset: Int
+    let range: ClosedRange<Int>
+    @Binding var picked: String?
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                HStack(spacing: 4) {
+                    step("Earlier month", "chevron.left", -1)
+                    step("Later month", "chevron.right", 1)
+                }
+            }
+            HStack(spacing: 0) {
+                ForEach(month.weeks[0].days) { Text((calendarDate($0.day) ?? .now).formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(Color.quiet).frame(maxWidth: .infinity) }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .accessibilityHidden(true)
+            ForEach(month.weeks, id: \.days[0].day) { week in
+                HStack(spacing: 0) { ForEach(week.days) { cell($0).frame(maxWidth: .infinity) } }
+            }
+            HStack(spacing: 16) {
+                key("Done") { Circle().fill(Color.accentColor) }
+                key("Planned") { Circle().strokeBorder(Color.quiet, lineWidth: 1.5) }
+                key("Today") { Circle().strokeBorder(Color.kliftRed, lineWidth: 2.5) }
+            }
+            .padding(.top, 6)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var title: String {
+        let date = calendarDate(month.month + "-01") ?? .now, isThisYear = month.month.prefix(4) == calendarDay(.now).prefix(4)
+        return date.formatted(isThisYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
+    }
+
+    private func step(_ label: String, _ symbol: String, _ by: Int) -> some View {
+        Button(label, systemImage: symbol) { (offset, picked) = (offset + by, nil) }
+            .labelStyle(.iconOnly).font(.body.weight(.semibold)).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+            .disabled(!range.contains(offset + by))
+    }
+
+    private func cell(_ day: TrainingWeek.Day) -> some View {
+        Button { picked = picked == day.day ? nil : day.day } label: {
+            DayDot(day: day, showsWeekday: false)
+                .opacity(month.contains(day) ? 1 : 0.35)
+                .padding(.vertical, 2).padding(.horizontal, 3)
+                .background { if picked == day.day { RoundedRectangle(cornerRadius: 12).fill(Color(.tertiarySystemFill)) } }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label(day))
+        .accessibilityAddTraits(picked == day.day ? .isSelected : [])
+    }
+
+    /// "Monday 21 December, today, done: Snatch + squat"
+    private func label(_ day: TrainingWeek.Day) -> String {
+        let name = (calendarDate(day.day) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let done = day.sessions.map(\.name) + day.runs.map(\.kind.name), plans = day.day >= calendarDay(.now) ? day.planned.map(\.body.name) : []
+        return ([name, day.day == calendarDay(.now) ? "today" : nil, done.isEmpty ? nil : "done: " + done.joined(separator: ", "), plans.isEmpty ? nil : "planned: " + plans.joined(separator: ", ")]).compactMap(\.self).joined(separator: ", ")
+    }
+
+    private func key(_ text: String, @ViewBuilder _ mark: () -> some View) -> some View {
+        HStack(spacing: 6) { mark().frame(width: 14, height: 14); Text(text).font(.footnote).foregroundStyle(Color.quiet) }
+    }
+}
+
+/// The sessions, runs and plans of one day, a line each.
+struct TrainingRows: View {
+    let day: TrainingWeek.Day
+    let log: Log
+    var showsPlans = true
+    var showsDay = false
+
+    var body: some View {
+        let name = showsDay ? (calendarDate(day.day) ?? .now).formatted(.dateTime.weekday(.abbreviated).day()) : ""
+        ForEach(day.sessions) { session in
+            let line = log.headline(of: session.id)
+            NavigationLink(value: Route.session(session.id)) {
+                HStack(spacing: 12) {
+                    KindIcon(symbol: log.entries(in: session.id).isEmpty && !log.results(in: session.id).isEmpty ? "stopwatch" : "dumbbell.fill", isDone: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(session.name).font(.headline)
+                            Spacer(minLength: 8)
+                            Text(name).font(.subheadline).foregroundStyle(Color.quiet)
+                        }
+                        Text(line.isEmpty ? "Nothing logged in this session" : line).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(2)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        ForEach(day.runs) { RunRow(run: $0, title: $0.kind.name, day: name) }
+        if showsPlans { ForEach(day.planned) { PlannedRow(workout: $0, log: log) } }
+    }
+}
+
+/// Everything in the log that fits a search, the newest day first, with the sets.
+private struct FoundTraining: View {
+    let log: Log
+    let filter: String
+
+    var body: some View {
+        let sessions = log.history(filter), runs = log.runs(matching: filter), days = Set(sessions.map(\.session.performedOn) + runs.map(\.performedOn)).sorted(by: >)
+        ForEach(days, id: \.self) { day in
+            ForEach(sessions.filter { $0.session.performedOn == day }, id: \.session.id) { item in
+                NavigationLink(value: Route.session(item.session.id)) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.session.name).font(.headline)
+                            Text(item.session.when).font(.subheadline).foregroundStyle(Color.quiet)
+                        }
+                        ForEach(item.entries) { EntryRow(entry: $0) }
+                        ForEach(item.results) { ResultRow(result: $0) }
+                    }
+                }
+            }
+            ForEach(runs.filter { $0.performedOn == day }) { RunRow(run: $0) }
+        }
+        if days.isEmpty { ContentUnavailableView.search(text: filter).listRowBackground(Color.clear) }
+    }
+}

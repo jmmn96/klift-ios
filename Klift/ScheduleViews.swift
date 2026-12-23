@@ -13,7 +13,7 @@ struct PlannedRow: View {
     var body: some View {
         let plan = workout.body, routine = plan.routineId.flatMap { id in log.routines.first { $0.id == id } }
         HStack {
-            Image(systemName: plan.kind.symbol).foregroundStyle(Color.quiet).frame(width: 28).accessibilityHidden(true)
+            KindIcon(symbol: plan.kind.symbol, isDone: false)
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
                     detail: ["Planned", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
@@ -255,6 +255,6 @@ struct RunPlanView: View {
     }
 
     private func accept(_ items: [Item]) async {
-        if await model.accept(items.map(\.body), from: start) { model.trainPath = [.week] }
+        if await model.accept(items.map(\.body), from: start) { model.trainPath = [.week(0)] }
     }
 }
