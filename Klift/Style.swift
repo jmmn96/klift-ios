@@ -15,10 +15,53 @@ extension Color {
     }
 }
 
+/// Red has two meanings (klift ADR 0037): what to do now, and work done on the body. Everything else you can tap has the
+/// accent colour, which is black in light mode and white in dark mode. The plate colours are only for weights.
 extension View {
-    /// The one main action of a screen: glass from iOS 26, filled before.
+    /// The one main action of a screen, in red: glass from iOS 26, filled before.
     @ViewBuilder func mainAction() -> some View {
-        if #available(iOS 26, *) { buttonStyle(.glassProminent).controlSize(.large) } else { buttonStyle(.borderedProminent).controlSize(.large) }
+        let red = foregroundStyle(.white).tint(.kliftRed).controlSize(.large)
+        if #available(iOS 26, *) { red.buttonStyle(.glassProminent) } else { red.buttonStyle(.borderedProminent) }
+    }
+
+    /// A filled button that isn't the main action. The accent colour is white in dark mode, so its text can't be white too.
+    func filledAction() -> some View { modifier(FilledAction()) }
+}
+
+private struct FilledAction: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    func body(content: Content) -> some View {
+        content.foregroundStyle(isEnabled ? AnyShapeStyle(Color.onAccent) : AnyShapeStyle(.secondary)).buttonStyle(.borderedProminent)
+    }
+}
+
+extension Color {
+    /// Text on the accent colour.
+    static let onAccent = Color(light: 0xffffff, dark: 0x16181c)
+}
+
+extension Font {
+    /// The numbers of the scoreboard. They grow with the text size.
+    static func board(_ style: Font.TextStyle) -> Font { .system(style, weight: .semibold).width(.condensed) }
+}
+
+/// "115 kg × 5" as on the scoreboard: the numbers large, the units small. It is one text, so VoiceOver reads it as one.
+func board(_ value: String, _ style: Font.TextStyle = .title3) -> Text {
+    value.split(separator: " ").enumerated().reduce(Text(verbatim: "")) { text, word in
+        let isNumber = word.element.contains(where: \.isNumber), space = word.offset == 0 ? "" : " "
+        let part = Text(verbatim: space + word.element).font(isNumber ? .board(style) : .subheadline)
+        return Text("\(text)\(isNumber ? part : part.foregroundStyle(.secondary))")
+    }
+    .monospacedDigit()
+}
+
+/// Something went wrong. A symbol says so too, not only the colour.
+struct Problem: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Label { Text(text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityLabel("Problem") }
     }
 }
 
@@ -63,7 +106,7 @@ struct InfoRow: View {
                 if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
-            if !value.isEmpty { Text(value).fontWeight(.medium).monospacedDigit() }
+            if !value.isEmpty { board(value) }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
@@ -79,7 +122,7 @@ struct Figures: View {
             ForEach(items, id: \.0) { name, value in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name).font(.footnote).foregroundStyle(.secondary)
-                    Text(value).font(.title3.weight(.semibold)).monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
+                    board(value, .title2).minimumScaleFactor(0.7).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)

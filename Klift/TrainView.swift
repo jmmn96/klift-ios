@@ -20,12 +20,12 @@ struct TrainView: View {
                             HStack(spacing: 12) { ProgressView(); Text("Getting your latest log…").foregroundStyle(.secondary) }
                         } else {
                             Text("This is your last saved log. You can log sets; saving needs a connection.")
-                            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
-                            Button("Try again") { Task { await model.load() } }
+                            if let problem = model.problem { Problem(problem) }
+                            Button("Try again", systemImage: "arrow.clockwise") { Task { await model.load() } }
                         }
                     }
                 }
-                if let problem = model.problem, !model.isCopy { Text(problem).foregroundStyle(.red) }
+                if let problem = model.problem, !model.isCopy { Problem(problem) }
                 if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
                 Section { NavigationLink(value: Route.week) { WeekCard(log: log) } }
                 if log.showsRuns { schedule(log) }
@@ -57,7 +57,7 @@ struct TrainView: View {
                             HStack {
                                 InfoRow(title: record.entry.exercise.name, detail: dayText(record.entry.performedOn))
                                 PlateStack(exercise: record.entry.exercise, weight: record.set.weightKg)
-                                Text("\(plain(record.set.weightKg)) kg × \(record.set.reps)").fontWeight(.medium).monospacedDigit()
+                                board("\(plain(record.set.weightKg)) kg × \(record.set.reps)")
                             }
                         }
                     }

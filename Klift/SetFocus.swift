@@ -103,7 +103,7 @@ struct SetFocus: View {
             HStack(spacing: 6) {
                 ForEach(sets, id: \.element.id) { index, set in
                     cell(index, set) {
-                        Capsule().fill(set.isDone ? Color.green : set.id == current.id ? .white : .white.opacity(0.22))
+                        Capsule().fill(set.isDone ? .white : set.id == current.id ? Color.kliftRed : .white.opacity(0.22))
                             .frame(height: 6).frame(maxWidth: .infinity, minHeight: 28).contentShape(.rect)
                     }
                 }
@@ -222,7 +222,7 @@ struct SetFocus: View {
     private func mainButton(_ set: DraftSet, _ number: Int) -> some View {
         let count = draft.countToSave, isFinished = draft.next == nil && chosen == nil
         return VStack(spacing: 8) {
-            if let problem = model.problem { Text(problem).font(.callout).foregroundStyle(.white).multilineTextAlignment(.center) }
+            if let problem = model.problem { Problem(problem).font(.callout) }
             if clock.timer?.isOver == false { RestBar().background(.white.opacity(0.12), in: .capsule) } // when it is over, this screen says so
             Button {
                 if isFinished { return save() }
@@ -348,7 +348,7 @@ private struct RestFocus: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next: set \(next.number) of \(draft.sets.count)").font(.subheadline).foregroundStyle(.white.opacity(0.75))
-                    Text(weight > 0 ? "\(plain(weight)) kg × \(next.set.reps)" : "\(next.set.reps) reps").font(.title.weight(.semibold)).monospacedDigit()
+                    Text(weight > 0 ? "\(plain(weight)) kg × \(next.set.reps)" : "\(next.set.reps) reps").font(.board(.title)).monospacedDigit()
                     if weight > 0, let before { Text(weightChange(from: before, to: weight, isBarbell: exercise.isBarbell)).font(.subheadline) }
                 }
                 Spacer()

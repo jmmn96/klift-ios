@@ -13,7 +13,7 @@ struct RestBar: View {
                 Button { isOpen = true } label: {
                     HStack(spacing: 8) {
                         if timer.isOver {
-                            Text(timer.doneText).fontWeight(.semibold).foregroundStyle(Color.kliftRed)
+                            Text(timer.doneText).fontWeight(.semibold)
                         } else {
                             RestTime(timer: timer).font(.title3.weight(.semibold)).frame(minWidth: 52, alignment: .leading)
                         }
@@ -66,7 +66,7 @@ struct RestInset: ViewModifier {
 struct RestCount: View {
     var body: some View {
         if let timer = RestClock.shared.timer {
-            if timer.isOver { Text(timer.doneText).foregroundStyle(Color.kliftRed) } else { RestTime(timer: timer).frame(width: 52) }
+            if timer.isOver { Text(timer.doneText).fontWeight(.semibold) } else { RestTime(timer: timer).frame(width: 52) }
         }
     }
 }
@@ -115,7 +115,7 @@ struct TimerView: View {
                         wheel("Seconds", $seconds, 0..<60, "s")
                     }
                     .frame(height: 120)
-                    Button("Start") { start(minutes * 60 + seconds) }.disabled(minutes * 60 + seconds == 0)
+                    Button("Start", systemImage: "play.fill") { start(minutes * 60 + seconds) }.disabled(minutes * 60 + seconds == 0)
                 }
                 if let settings = model.log?.settings {
                     Section {
@@ -123,7 +123,7 @@ struct TimerView: View {
                             RestChoices(current: settings.restS)
                         }
                         .disabled(model.isBusy)
-                        if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+                        if let problem = model.problem { Problem(problem) }
                     } footer: {
                         Text("Starts when you tick a set, if the exercise has no rest time of its own. Warm-up sets rest 1:00.")
                     }

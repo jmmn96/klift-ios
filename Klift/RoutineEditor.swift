@@ -14,7 +14,7 @@ struct RoutineEditor: View {
         NavigationStack {
             if let draft = model.routineDraft, let log = model.log {
                 List {
-                    if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+                    if let problem = model.problem { Problem(problem) }
                     Section { TextField("Name, such as Snatch day", text: Binding { model.routineDraft?.name ?? "" } set: { model.routineDraft?.name = $0 }) }
                     ForEach(draft.items) { item in
                         Section { lines(item) } header: { header(item, log, in: draft) }
@@ -95,8 +95,8 @@ struct RoutineEditor: View {
                     Text("at").foregroundStyle(.secondary)
                     field("Weight in kg", "last kg", item, line, \.weight)
                     Button { change(item, line) { $0.isWarmup.toggle() } } label: {
-                        Text("W").fontWeight(.semibold).foregroundStyle(line.isWarmup ? Color.white : Color.secondary).frame(width: 30, height: 30)
-                            .background(line.isWarmup ? Color.orange : Color(.tertiarySystemFill), in: .circle)
+                        Text("W").fontWeight(.semibold).foregroundStyle(line.isWarmup ? Color.onAccent : Color.secondary).frame(width: 30, height: 30)
+                            .background(line.isWarmup ? Color.accentColor : Color(.tertiarySystemFill), in: .circle)
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Warm-up")
@@ -108,7 +108,7 @@ struct RoutineEditor: View {
                     }
                 }
             }
-            Button("Add sets") { model.routineDraft?.addLine(to: item.id) }
+            Button("Add sets", systemImage: "plus") { model.routineDraft?.addLine(to: item.id) }
         } else {
             Text(firstLines(item.wodId.flatMap { model.log?.wod($0) }?.description ?? "")).foregroundStyle(.secondary)
         }
