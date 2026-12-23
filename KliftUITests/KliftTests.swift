@@ -123,6 +123,7 @@ final class KliftTests: XCTestCase {
         openTab("Train")
         startEmptySession("Contrast")
         XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
+        sleep(1) // the title changes colour while the screen slides in
         try check("Session")
         let report = XCTAttachment(string: (["Too faint:"] + failed + ["", "Only for larger text:"] + faint + ["", "Under the tab bar:"] + hidden + ["", "Without an element:"] + unknown).joined(separator: "\n"))
         (report.name, report.lifetime) = ("contrast", .keepAlways)
@@ -140,12 +141,16 @@ final class KliftTests: XCTestCase {
         try launch()
         // A run counts as much as a gym session: no suggestion on a planned day
         XCTAssert(app.buttons["Log this run"].waitForExistence(timeout: 5))
-        XCTAssert(app.buttons["Log this run"].isHittable) // without scrolling
+        // Without scrolling. With the largest text sizes you may have to: `KLIFT_LARGE_TEXT` is for looking at those
+        let isLarge = ProcessInfo.processInfo.environment["KLIFT_LARGE_TEXT"] != nil
+        XCTAssert(app.buttons["Log this run"].isHittable || isLarge)
         XCTAssertFalse(button(startingWith: "Start Pull day").exists)
         shot("1 planned run")
+        scrollTo(app.buttons["Start something else"])
         app.buttons["Start something else"].tap()
         app.buttons["Skip"].tap()
         XCTAssert(button(startingWith: "Start Pull day").waitForExistence(timeout: 10))
+        if isLarge { scrollTo(button(startingWith: "Start Pull day")) }
         XCTAssert(button(startingWith: "Start Pull day").isHittable)
         shot("2 suggestion")
 

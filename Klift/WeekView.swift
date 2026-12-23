@@ -58,7 +58,9 @@ struct WeekView: View {
                 } header: {
                     Text("Eight weeks")
                 } footer: {
-                    Text("A stronger red means more work: ten sets, a WOD or 10 km are one step.")
+                    Note {
+                        Text("A stronger red means more work: ten sets, a WOD or 10 km are one step.")
+                    }
                 }
             }
             .navigationTitle("Your week")
@@ -115,7 +117,9 @@ struct WeekView: View {
         } header: {
             Text("Muscle groups")
         } footer: {
-            Text("Working sets, and the number of days. A secondary muscle counts half. WODs don't count, because Klift doesn't know which muscles they work.")
+            Note {
+                Text("Working sets, and the number of days. A secondary muscle counts half. WODs don't count, because Klift doesn't know which muscles they work.")
+            }
         }
     }
 }

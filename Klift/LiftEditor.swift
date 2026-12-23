@@ -77,8 +77,10 @@ struct LiftEditor: View {
                 }
                 Button("Add set", systemImage: "plus") { model.draft?.addSet() }
             } footer: {
-                if draft.sets.contains(where: { $0.isSuggested && !$0.isDone }) {
-                    Text("Faded sets are from last time. Only the sets you tick or type in are saved.")
+                Note {
+                    if draft.sets.contains(where: { $0.isSuggested && !$0.isDone }) {
+                        Text("Faded sets are from last time. Only the sets you tick or type in are saved.")
+                    }
                 }
             }
             Section("Note") {

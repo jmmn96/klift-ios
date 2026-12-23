@@ -131,7 +131,9 @@ struct TimerView: View {
                         .disabled(model.isBusy)
                         if let problem = model.problem { Problem(problem) }
                     } footer: {
-                        Text("Starts when you tick a set, if the exercise has no rest time of its own. Warm-up sets rest 1:00.")
+                        Note {
+                            Text("Starts when you tick a set, if the exercise has no rest time of its own. Warm-up sets rest 1:00.")
+                        }
                     }
                 }
             }

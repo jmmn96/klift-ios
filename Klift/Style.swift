@@ -54,6 +54,12 @@ func board(_ value: String, _ style: Font.TextStyle = .title3) -> Text {
     .monospacedDigit()
 }
 
+/// A note under a list, in the quiet style. `ReadableGrey` sets the style of the whole app, and without this the notes would be as loud as the rows.
+struct Note<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View { Group { content }.foregroundStyle(.secondary) }
+}
+
 /// Something went wrong. A symbol says so too, not only the colour.
 struct Problem: View {
     let text: String

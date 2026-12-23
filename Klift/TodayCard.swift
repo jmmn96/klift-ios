@@ -4,9 +4,11 @@ import SwiftUI
 /// The first thing on Today: what to do now, with one red button (klift ADR 0037). `Log.firstCard` decides what it is.
 struct TodayCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     @AppStorage("bar") private var bar = 20.0
     @ScaledMetric(relativeTo: .largeTitle) private var bigSize = 56.0
     @State private var changing: PlannedWorkout?
+    @State private var checking: PlannedWorkout?
     let log: Log
     let due: DueMuscles
     /// A small screen: no bar, so the button stays in view.
@@ -33,6 +35,8 @@ struct TodayCard: View {
         .padding(.vertical, 8)
         .environment(\.colorScheme, .dark)
         .disabled(model.isBusy)
+        // Here and not on the buttons: a sheet takes over the look of where it is opened, and the card is always dark
+        .sheet(item: $checking) { CheckInView(workout: $0, log: log) }
         .sheet(item: $changing) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }
     }
 
@@ -66,7 +70,7 @@ struct TodayCard: View {
         if let distance = body.distanceM { bigText(kilometres(distance)) }
         let details = [body.pace ?? "", body.stepText, body.notes].filter { !$0.isEmpty }
         if !details.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(details, id: \.self) { Text($0) } } }
-        CheckInButton(workout: plan, log: log).buttonStyle(QuietButton())
+        Button("How are you today?", systemImage: "heart.text.square") { checking = plan }.buttonStyle(QuietButton()).accessibilityHint("Checks if today's run fits how you are")
         buttons("Log this run", "Log this run", plan) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now)) }
     }
 
@@ -102,16 +106,18 @@ struct TodayCard: View {
     }
 
     @ViewBuilder private func lines(_ items: [PlanItem]) -> some View {
-        let all = log.preview(items), shown = all.prefix(isShort ? 3 : 5)
-        if !isShort, let top = all.first(where: { $0.exercise?.isBarbell == true && $0.weight > 0 }), let load = PlateLoad(total: top.weight, bar: bar) { BarView(plates: load.plates) }
+        let all = log.preview(items), shown = all.prefix(isShort ? 3 : 5), isLarge = textSize.isAccessibilitySize
+        if !isShort, !isLarge, let top = all.first(where: { $0.exercise?.isBarbell == true && $0.weight > 0 }), let load = PlateLoad(total: top.weight, bar: bar) { BarView(plates: load.plates) }
         VStack(spacing: 8) {
             ForEach(shown) { line in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+                layout {
                     Text(line.name).lineLimit(2)
-                    Spacer(minLength: 0)
-                    if line.sets > 0 { Text(counted(line.sets, "set")).font(.subheadline).foregroundStyle(.secondary) } else { Text("WOD").font(.subheadline).foregroundStyle(.secondary) }
-                    if !line.top.isEmpty { board(line.top).lineLimit(1).frame(minWidth: 96, alignment: .trailing) }
+                    if !isLarge { Spacer(minLength: 0) }
+                    Text(line.sets > 0 ? counted(line.sets, "set") : "WOD").font(.subheadline).foregroundStyle(.secondary)
+                    if !line.top.isEmpty { board(line.top).lineLimit(1).frame(minWidth: isLarge ? nil : 96, alignment: isLarge ? .leading : .trailing) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
             }
             if all.count > shown.count { Text("and \(all.count - shown.count) more").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
@@ -159,7 +165,7 @@ struct SessionClock: View {
 struct QuietButton: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.white.opacity(isEnabled ? 1 : 0.5)).frame(maxWidth: .infinity, minHeight: 52).padding(.horizontal, 12)
+        configuration.label.font(.headline).lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(.white.opacity(isEnabled ? 1 : 0.5)).frame(maxWidth: .infinity, minHeight: 52).padding(.horizontal, 12)
             .background(.white.opacity(configuration.isPressed ? 0.24 : 0.12), in: .capsule).contentShape(.capsule)
     }
 }

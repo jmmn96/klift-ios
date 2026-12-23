@@ -29,7 +29,9 @@ struct CSVView: View {
             Section {
                 Button("Export lifts", systemImage: "square.and.arrow.up") { Task { export = await model.exportLifts().map(CSVFile.init) } }
             } footer: {
-                Text("One row per set. The file can be imported again as it is.")
+                Note {
+                    Text("One row per set. The file can be imported again as it is.")
+                }
             }
             Section {
                 Button(report == nil ? "Choose a CSV file" : "Choose another file", systemImage: "folder") { isChoosing = true }
@@ -37,7 +39,9 @@ struct CSVView: View {
             } header: {
                 Text("Import")
             } footer: {
-                Text("One row per set, with a header row: date (YYYY-MM-DD), exercise, weight_kg, reps, and optionally set, rpe, side (L or R), warmup (y) and notes. Weights in kg: dumbbells per hand, kettlebells per bell, 0 for bodyweight.")
+                Note {
+                    Text("One row per set, with a header row: date (YYYY-MM-DD), exercise, weight_kg, reps, and optionally set, rpe, side (L or R), warmup (y) and notes. Weights in kg: dumbbells per hand, kettlebells per bell, 0 for bodyweight.")
+                }
             }
             if let last = try? JSONDecoder().decode(LastImport.self, from: lastImport) {
                 Section("Last import") {

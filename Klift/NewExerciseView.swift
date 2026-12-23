@@ -52,7 +52,9 @@ private struct MuscleRows: View {
         } header: {
             Text("Muscles (optional)")
         } footer: {
-            Text("Tap once for primary, twice for secondary. Up to 6 of each. They count on the body map.")
+            Note {
+                Text("Tap once for primary, twice for secondary. Up to 6 of each. They count on the body map.")
+            }
         }
     }
 }

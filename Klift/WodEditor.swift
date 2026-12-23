@@ -46,7 +46,9 @@ struct WodEditor: View {
                 Button { isPicking = true } label: { LabeledContent("Workout", value: wod?.name ?? "Class WOD").foregroundStyle(Color.primary) }
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.wodDraft?.day = calendarDay($0) }, displayedComponents: .date)
             } footer: {
-                if let id = draft.sessionId, let session = log.session(id) { Text("In \(session.name), \(dayText(session.performedOn)). Another date moves it to that day's session.") }
+                Note {
+                    if let id = draft.sessionId, let session = log.session(id) { Text("In \(session.name), \(dayText(session.performedOn)). Another date moves it to that day's session.") }
+                }
             }
             if let wod {
                 Section {

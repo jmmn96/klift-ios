@@ -82,8 +82,10 @@ struct PlanEditor: View {
                         if let pace = plan.pace { LabeledContent("Pace", value: pace) }
                         if !plan.steps.isEmpty { Text(plan.stepText).foregroundStyle(.secondary) }
                     } footer: {
-                        if !plan.steps.isEmpty { Text("With another kind or distance, these steps go away.") }
-                        else if plan.pace != nil { Text("With another kind, the pace goes away.") }
+                        Note {
+                            if !plan.steps.isEmpty { Text("With another kind or distance, these steps go away.") }
+                            else if plan.pace != nil { Text("With another kind, the pace goes away.") }
+                        }
                     }
                 } else if plan.kind == .gym, let routines = model.log?.routines, !routines.isEmpty {
                     Picker("Routine", selection: $plan.routineId) {
@@ -171,7 +173,9 @@ struct RunPlanView: View {
                     }
                 }
                 Section { Button("Change my answers", systemImage: "pencil") { isChangingGoal = true } } footer: {
-                    Text(log.hasRunPlan(now: .now) ? "This takes the place of the runs Klift planned from today on. What you planned yourself stays." : "Tap a run to change it, or swipe to remove it. Nothing is saved until you accept.")
+                    Note {
+                        Text(log.hasRunPlan(now: .now) ? "This takes the place of the runs Klift planned from today on. What you planned yourself stays." : "Tap a run to change it, or swipe to remove it. Nothing is saved until you accept.")
+                    }
                 }
             } else if model.problem == nil {
                 HStack(spacing: 12) { ProgressView(); Text("Fitting runs around your week…").foregroundStyle(.secondary) }
@@ -221,8 +225,10 @@ struct RunPlanView: View {
             } header: {
                 Text("Your paces")
             } footer: {
-                if goal.basedOn == "goal" { Text("From your goal time.") }
-                else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, open it in History and set its kind to Race." + (goal.estimateS != nil ? " A goal time makes these paces fit your goal." : "")) }
+                Note {
+                    if goal.basedOn == "goal" { Text("From your goal time.") }
+                    else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, open it in History and set its kind to Race." + (goal.estimateS != nil ? " A goal time makes these paces fit your goal." : "")) }
+                }
             }
         } else {
             Section { Text("No paces yet. Klift needs a goal time, or three easy runs of 3 km or more in the last six weeks.").foregroundStyle(.secondary) }

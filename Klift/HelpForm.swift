@@ -91,7 +91,9 @@ struct HelpForm: View {
         } header: {
             Text("Your days")
         } footer: {
-            Text("Runs go on your free days first.")
+            Note {
+                Text("Runs go on your free days first.")
+            }
         }
         Section {
             Stepper("\(counted(profile.runsPerWeek, "run")) a week", value: $profile.runsPerWeek, in: 1...6)
@@ -100,7 +102,9 @@ struct HelpForm: View {
         } header: {
             Text("Running")
         } footer: {
-            Text("The plan starts at what you run now. You get fewer runs if the distance is too short for them. After three weeks of logging, Klift uses your real runs instead.")
+            Note {
+                Text("The plan starts at what you run now. You get fewer runs if the distance is too short for them. After three weeks of logging, Klift uses your real runs instead.")
+            }
         }
         Section {
             Picker("Goal", selection: $profile.goal) { ForEach(RunGoal.allCases) { Text($0.name).tag($0) } }
@@ -125,7 +129,9 @@ struct HelpForm: View {
         } header: {
             Text("Goal")
         } footer: {
-            if profile.goal.isRace { Text("A goal is optional. It sets your paces. Without it, Klift uses your runs of the last six weeks.") }
+            Note {
+                if profile.goal.isRace { Text("A goal is optional. It sets your paces. Without it, Klift uses your runs of the last six weeks.") }
+            }
         }
     }
 
@@ -231,7 +237,9 @@ struct HelpCard: View {
                 }
                 .padding(.vertical, 4)
             } footer: {
-                Text("You can change this later in Settings.")
+                Note {
+                    Text("You can change this later in Settings.")
+                }
             }
         }
     }
@@ -248,7 +256,9 @@ struct HealthSection: View {
                 Toggle("Use my sleep in the check-in", isOn: Binding { model.readsSleep } set: { on in Task { await model.setReadsSleep(on) } })
                 if let note = model.healthNote { Text(note).foregroundStyle(.secondary) }
             } footer: {
-                Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept. Klift writes nothing to Apple Health.")
+                Note {
+                    Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept. Klift writes nothing to Apple Health.")
+                }
             }
         }
     }

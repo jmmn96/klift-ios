@@ -150,7 +150,9 @@ struct LiftRecordsView: View {
                 } header: {
                     Text("Best weight by reps")
                 } footer: {
-                    Text("Heaviest working set you have logged for each rep count. No estimates.")
+                    Note {
+                        Text("Heaviest working set you have logged for each rep count. No estimates.")
+                    }
                 }
                 if !tops.isEmpty {
                     Section("Top set by session") {

@@ -23,7 +23,9 @@ struct RoutineEditor: View {
                         Button("Add lift", systemImage: "plus") { adding = .lift }
                         Button("Add WOD", systemImage: "plus") { adding = .wod }
                     } footer: {
-                        Text("Leave kg empty to use the weight from last time. A lift without sets uses the sets from last time.")
+                        Note {
+                            Text("Leave kg empty to use the weight from last time. A lift without sets uses the sets from last time.")
+                        }
                     }
                     if let id = draft.routineId {
                         Section {

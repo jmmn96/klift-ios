@@ -53,7 +53,9 @@ private struct WeightSections: View {
                 .frame(height: 200)
                 .padding(.vertical, 8)
             } footer: {
-                Text("Dots are single weigh-ins. The line is the 7-day average: judge progress by the line.")
+                Note {
+                    Text("Dots are single weigh-ins. The line is the 7-day average: judge progress by the line.")
+                }
             }
             Section("Recent weigh-ins") {
                 ForEach(trend.points.suffix(14).reversed()) { point in
@@ -120,7 +122,9 @@ private struct MusclesSections: View {
             } header: {
                 Text(worked > 0 ? "\(worked) of \(Muscle.allCases.count) muscles worked" : "Muscles worked")
             } footer: {
-                Text("Working sets from your sessions. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. Full red is 15 sets a week or more.")
+                Note {
+                    Text("Working sets from your sessions. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. Full red is 15 sets a week or more.")
+                }
             }
             .listRowSeparator(.hidden)
             if let selected {
