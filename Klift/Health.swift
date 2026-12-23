@@ -11,6 +11,18 @@ enum Health {
         try await store.requestAuthorization(toShare: [], read: [HKObjectType.workoutType(), HKQuantityType(.distanceWalkingRunning)])
     }
 
+    static func askForSleep() async throws {
+        try await store.requestAuthorization(toShare: [], read: [HKCategoryType(.sleepAnalysis)])
+    }
+
+    /// Last night and the two weeks before. Used on this iPhone only.
+    static func sleep(now: Date) async throws -> SleepNights {
+        let predicate = HKQuery.predicateForSamples(withStart: Calendar.current.date(byAdding: .day, value: -16, to: now), end: nil)
+        let found = try await HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: predicate)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
+        let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue)) // not the time in bed or awake
+        return SleepNights(asleep: found.filter { asleep.contains($0.value) }.map { DateInterval(start: $0.startDate, end: $0.endDate) }, now: now)
+    }
+
     static func runs(since start: Date) async throws -> [HealthRun] {
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForWorkouts(with: .running), HKQuery.predicateForSamples(withStart: start, end: nil),

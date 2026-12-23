@@ -245,9 +245,10 @@ struct HealthSection: View {
             Section {
                 Toggle("Read runs from Apple Health", isOn: Binding { model.readsHealth } set: { on in Task { await model.setReadsHealth(on) } })
                     .disabled(model.isReadingHealth)
+                Toggle("Use my sleep in the check-in", isOn: Binding { model.readsSleep } set: { on in Task { await model.setReadsSleep(on) } })
                 if let note = model.healthNote { Text(note).foregroundStyle(.secondary) }
             } footer: {
-                Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. It writes nothing to Apple Health.")
+                Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept. Klift writes nothing to Apple Health.")
             }
         }
     }
