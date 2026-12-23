@@ -77,8 +77,10 @@ struct LiftEditor: View {
                 }
                 Button("Add set", systemImage: "plus") { model.draft?.addSet() }
             } footer: {
-                if draft.sets.contains(where: { $0.isSuggested && !$0.isDone }) {
-                    Text("Faded sets are from last time. Only the sets you tick or type in are saved.")
+                Note {
+                    if draft.sets.contains(where: { $0.isSuggested && !$0.isDone }) {
+                        Text("Faded sets are from last time. Only the sets you tick or type in are saved.")
+                    }
                 }
             }
             Section("Note") {
@@ -223,28 +225,28 @@ struct LiftEditor: View {
             } label: {
                 Image(systemName: set.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(set.isDone ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(set.isDone ? Color.accentColor : Color.quiet)
                     .frame(width: 36, height: 44)
             }
             .accessibilityLabel("Set \(number) done")
             .accessibilityAddTraits(set.isDone ? .isSelected : [])
             Group {
                 field("kg", set, .weight, "Set \(number) weight in kg")
-                Text("×").foregroundStyle(.secondary)
+                Text("×").foregroundStyle(Color.quiet)
                 field("reps", set, .reps, "Set \(number) reps")
                 field("RPE", set, .rpe, "Set \(number) RPE")
             }
             .opacity(set.isSuggested && !set.isDone ? 0.45 : 1)
             if oneSided {
                 Button(set.side?.rawValue ?? "L/R") { model.draft?.nextSide(set.id) }
-                    .foregroundStyle(set.side == nil ? Color.secondary : Color.primary)
+                    .foregroundStyle(set.side == nil ? Color.quiet : Color.primary)
                     .frame(width: 34, height: 44)
                     .accessibilityLabel("Set \(number) side")
                     .accessibilityValue(set.side == .left ? "left" : set.side == .right ? "right" : "both")
             }
             Button { model.draft?.toggleWarmup(set.id) } label: {
                 Text("W").fontWeight(.semibold)
-                    .foregroundStyle(set.isWarmup ? Color.onAccent : Color.secondary)
+                    .foregroundStyle(set.isWarmup ? Color.onAccent : Color.quiet)
                     .frame(width: 30, height: 30)
                     .background(set.isWarmup ? Color.accentColor : Color(.tertiarySystemFill), in: .circle)
                     .frame(height: 44)

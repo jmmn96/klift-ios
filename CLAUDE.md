@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035 and 0037 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037 and 0042 first.
 
 ## Rules
 
@@ -26,8 +26,17 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`.
-- The first card of Train and `WeekView` show `TrainingWeek`: Monday to Sunday, six muscle groups, a set counts once per group.
-  In the calendar only trained days get a mark, and never by colour alone. A run makes a trained day; a planned one is a dashed ring.
+- Train opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
+  today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
+- An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
+  timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
+- A session with nothing new for 3 hours is `Forgotten` (klift ADR 0042): Today, the session and `LiveBar` ask "Still training?", and the suggested end
+  is the last lift, never now. Use `model.now` for what is open: it moves on when the app comes to the front.
+- Text that matters less has `Color.quiet`, never `.secondary`: the system's grey is too light on white. A note under a list goes in `Note { }`, or it is as loud as a row.
+- `CalendarView` (klift ADR 0037) shows `TrainingMonth`: a month, what is coming up, then the weeks with training. A filled day is done, an outlined
+  one is planned, a red ring is today; `KindIcon` says what it was, never the colour alone. A run makes a trained day. The day you tap must be
+  in view without scrolling, on an iPhone SE too: `testCalendar` checks it. `Log.headline` is the one line of a session; the search shows the sets.
+- `WeekView` shows `TrainingWeek`: Monday to Sunday, six muscle groups, a set counts once per group.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Train asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.
@@ -40,9 +49,11 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
 - `Drawings` keeps still pictures of the lifts, made once a day by the web app's drawing code. `LiftPicture` shows one, or nothing.
-- Under the week, Train names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. It suggests only what exists.
+- "Due" on Train names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. The suggestion holds only what exists.
 - Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - Without a connection the app shows `LogCopy` (klift ADR 0023, 0032). `AppModel.run` waits for the fresh log before any change.
+  Only finishing and deleting a session don't wait (klift ADR 0042): `Unsent` keeps them, `Log.with` shows them, `AppModel.keepSending` sends them.
+  So get the log with `freshLog()`, never `api.log()`: it would bring back a session you just finished or deleted.
   A copy that misses the session you are in is not shown, or the open lift would be thrown away. Raise its version when `Log` changes.
 - `MoveView` runs `/moves.js` of the live web app in a web view. It gets no token. A lift without a drawing shows nothing.
 - `Log` is the whole `/bootstrap` answer. After a write, put the server's answer in it; a best that can go down is asked again.

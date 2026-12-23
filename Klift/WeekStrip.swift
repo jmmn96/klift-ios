@@ -1,0 +1,78 @@
+import KliftKit
+import SwiftUI
+
+/// Monday to Sunday in one line: filled is trained, outlined is planned, the red ring is today (klift ADR 0037).
+struct WeekStrip: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let log: Log
+
+    var body: some View {
+        let week = TrainingWeek(log, now: .now), last = TrainingWeek(log, week: -1, now: .now)
+        VStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 0) { ForEach(week.days) { DayDot(day: $0).frame(maxWidth: .infinity) } }
+            HStack {
+                let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+                layout {
+                    Text("\(counted(week.trainedDays, "day")) trained this week").fontWeight(.medium)
+                    if !textSize.isAccessibilitySize { Spacer() }
+                    Text("\(last.trainedDays) last week").foregroundStyle(Color.quiet)
+                }
+                if textSize.isAccessibilitySize { Spacer() }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 4)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(counted(week.trainedDays, "day")) trained this week, \(last.trainedDays) last week")
+    }
+}
+
+struct DayDot: View {
+    @ScaledMetric(relativeTo: .callout) private var size = 38.0
+    let day: TrainingWeek.Day
+    /// The letter of the weekday above it. A month has them once, at the top.
+    var showsWeekday = true
+
+    var body: some View {
+        let date = calendarDate(day.day) ?? .now, isToday = day.day == calendarDay(.now)
+        let isPlanned = !day.isTrained && !day.planned.isEmpty && day.day >= calendarDay(.now)
+        VStack(spacing: showsWeekday ? 5 : 3) {
+            if showsWeekday { Text(date.formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(Color.quiet) }
+            Text(date.formatted(.dateTime.day()))
+                .font(.callout.weight(day.isTrained || isToday ? .semibold : .regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(day.isTrained ? AnyShapeStyle(Color.onAccent) : isToday || isPlanned ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet))
+                .frame(width: min(size, 44), height: min(size, 44)) // seven of them fit the narrowest iPhone
+                .background { if day.isTrained { Circle().fill(Color.accentColor) } }
+                .overlay { if isPlanned, !isToday { Circle().strokeBorder(.secondary, lineWidth: 1.5) } }
+                .overlay { if isToday { Circle().strokeBorder(Color.kliftRed, lineWidth: 3).padding(day.isTrained ? -5 : 0) } }
+            HStack(spacing: 1) { ForEach(symbols, id: \.self) { Image(systemName: $0) } }
+                .font(.system(size: 11)).foregroundStyle(Color.quiet).frame(height: 13)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // seven in a row: larger circles would touch
+    }
+
+    /// What was done, or what is planned.
+    private var symbols: [String] {
+        if day.isTrained {
+            return [day.sets > 0 || day.wods == 0 && !day.sessions.isEmpty ? "dumbbell.fill" : nil, day.wods > 0 ? "stopwatch.fill" : nil, day.runs.isEmpty ? nil : "figure.run"].compactMap(\.self)
+        }
+        return day.day < calendarDay(.now) ? [] : day.planned.map(\.body.kind.symbol).uniqued()
+    }
+}
+
+/// What kind of training a row is: filled when it is done, outlined when it is planned.
+struct KindIcon: View {
+    let symbol: String
+    let isDone: Bool
+
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: 15, weight: .medium))
+            .foregroundStyle(isDone ? Color.onAccent : .primary)
+            .frame(width: 36, height: 36)
+            .background { if isDone { Circle().fill(Color.accentColor) } }
+            .overlay { if !isDone { Circle().strokeBorder(Color.quiet, lineWidth: 1.5) } }
+            .accessibilityHidden(true)
+    }
+}

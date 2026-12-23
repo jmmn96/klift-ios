@@ -91,7 +91,9 @@ struct HelpForm: View {
         } header: {
             Text("Your days")
         } footer: {
-            Text("Runs go on your free days first.")
+            Note {
+                Text("Runs go on your free days first.")
+            }
         }
         Section {
             Stepper("\(counted(profile.runsPerWeek, "run")) a week", value: $profile.runsPerWeek, in: 1...6)
@@ -100,7 +102,9 @@ struct HelpForm: View {
         } header: {
             Text("Running")
         } footer: {
-            Text("The plan starts at what you run now. You get fewer runs if the distance is too short for them. After three weeks of logging, Klift uses your real runs instead.")
+            Note {
+                Text("The plan starts at what you run now. You get fewer runs if the distance is too short for them. After three weeks of logging, Klift uses your real runs instead.")
+            }
         }
         Section {
             Picker("Goal", selection: $profile.goal) { ForEach(RunGoal.allCases) { Text($0.name).tag($0) } }
@@ -119,13 +123,15 @@ struct HelpForm: View {
                     pair("Time", ("h", "Goal hours", $goalHours), ("min", "Goal minutes", $goalMinutes))
                 }
                 if case .some(.some(let time)) = goalTime, let pace = profile.goal.pace(forTime: time) {
-                    Text(isPace ? "That is a time of \(clock(time))." : "That is \(clock(pace)) per km.").foregroundStyle(.secondary)
+                    Text(isPace ? "That is a time of \(clock(time))." : "That is \(clock(pace)) per km.").foregroundStyle(Color.quiet)
                 }
             }
         } header: {
             Text("Goal")
         } footer: {
-            if profile.goal.isRace { Text("A goal is optional. It sets your paces. Without it, Klift uses your runs of the last six weeks.") }
+            Note {
+                if profile.goal.isRace { Text("A goal is optional. It sets your paces. Without it, Klift uses your runs of the last six weeks.") }
+            }
         }
     }
 
@@ -137,7 +143,7 @@ struct HelpForm: View {
         LabeledContent(name) {
             HStack(spacing: 4) {
                 TextField(first.hint, text: first.text).frame(width: 44).accessibilityLabel(first.label)
-                Text(":").foregroundStyle(.secondary)
+                Text(":").foregroundStyle(Color.quiet)
                 TextField(second.hint, text: second.text).frame(width: 44).accessibilityLabel(second.label)
             }
             .keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit()
@@ -223,7 +229,7 @@ struct HelpCard: View {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Do you run too?").font(.headline)
-                    Text("Klift can log your runs, or plan them around your gym and CrossFit days.").foregroundStyle(.secondary)
+                    Text("Klift can log your runs, or plan them around your gym and CrossFit days.").foregroundStyle(Color.quiet)
                     HStack {
                         Button("Set up", action: onOpen).filledAction()
                         Button("Not now") { isClosed = true }.buttonStyle(.bordered)
@@ -231,7 +237,9 @@ struct HelpCard: View {
                 }
                 .padding(.vertical, 4)
             } footer: {
-                Text("You can change this later in Settings.")
+                Note {
+                    Text("You can change this later in Settings.")
+                }
             }
         }
     }
@@ -246,9 +254,11 @@ struct HealthSection: View {
                 Toggle("Read runs from Apple Health", isOn: Binding { model.readsHealth } set: { on in Task { await model.setReadsHealth(on) } })
                     .disabled(model.isReadingHealth)
                 Toggle("Use my sleep in the check-in", isOn: Binding { model.readsSleep } set: { on in Task { await model.setReadsSleep(on) } })
-                if let note = model.healthNote { Text(note).foregroundStyle(.secondary) }
+                if let note = model.healthNote { Text(note).foregroundStyle(Color.quiet) }
             } footer: {
-                Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept. Klift writes nothing to Apple Health.")
+                Note {
+                    Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept. Klift writes nothing to Apple Health.")
+                }
             }
         }
     }

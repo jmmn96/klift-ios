@@ -78,9 +78,9 @@ struct SetFocus: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(exercise.name).font(.title2.weight(.semibold)).multilineTextAlignment(.leading)
-                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet)
                 }
-                Text(lastTime).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) // two lines push the row above the main button under it
+                Text(lastTime).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8) // two lines push the row above the main button under it
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
@@ -128,7 +128,7 @@ struct SetFocus: View {
 
     private func weight(_ set: DraftSet, _ number: Int, size: Double) -> some View {
         VStack(spacing: 0) {
-            Text("Set \(number) of \(draft.sets.count)\(set.isWarmup ? " · warm-up" : "")").font(.subheadline).foregroundStyle(.secondary)
+            Text("Set \(number) of \(draft.sets.count)\(set.isWarmup ? " · warm-up" : "")").font(.subheadline).foregroundStyle(Color.quiet)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 TextField("0", text: Binding { model.draft?.sets.first { $0.id == set.id }?.weight ?? "" } set: { model.draft?.type($0, in: .weight, of: set.id) })
                     .font(.system(size: size, weight: .semibold).width(.condensed))
@@ -138,7 +138,7 @@ struct SetFocus: View {
                     .focused($isTyping)
                     .fixedSize(horizontal: true, vertical: false)
                     .accessibilityLabel("Weight in kg")
-                Text("kg").font(.title.weight(.medium)).foregroundStyle(.secondary)
+                Text("kg").font(.title.weight(.medium)).foregroundStyle(Color.quiet)
             }
         }
     }
@@ -151,7 +151,7 @@ struct SetFocus: View {
                     BarView(plates: plates?.plates ?? []) { model.draft?.nudge(set.id, by: -2 * $0, bar: bar) }.opacity(plates == nil ? 0.45 : 1)
                 }
                 Text(plates.map { $0.plates.isEmpty ? "Empty \(plain(bar)) kg bar" : "\(plain(bar)) kg bar + \($0.plates.map(plain).joined(separator: " · ")) each side" } ?? "Tap a plate, or type a weight")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.quiet)
                 if !isShort {
                     HStack(spacing: 8) {
                         ForEach([25, 20, 15, 10, 5, 2.5], id: \.self) { plate in
@@ -170,7 +170,7 @@ struct SetFocus: View {
         } else {
             if !isShort { MoveView(exercise: exercise, height: 170) }
             if let caption = ["dumbbell": "Weight per hand", "kettlebell": "Weight per bell", "bodyweight": "Add kg only if you load it"][exercise.equipment] {
-                Text(caption).font(.subheadline).foregroundStyle(.secondary)
+                Text(caption).font(.subheadline).foregroundStyle(Color.quiet)
             }
         }
     }

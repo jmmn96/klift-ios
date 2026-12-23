@@ -1,6 +1,7 @@
 import AuthenticationServices
 import KliftKit
 import SwiftUI
+import UIKit
 
 @Observable
 final class AppModel: LiftActions {
@@ -13,8 +14,26 @@ final class AppModel: LiftActions {
     /// The log shown is the copy on this phone: the fresh one is not in yet, or can't be reached (klift ADR 0023).
     private(set) var isCopy = false
     private(set) var isRefreshing = false
+    /// Sessions finished or deleted here that the server doesn't have yet (klift ADR 0042). The log shows them as done.
+    private(set) var unsent: [Unsent] = [] {
+        didSet { if unsent != oldValue { try? unsentFile.save(unsent.isEmpty ? nil : unsent) } }
+    }
+    /// They have been waiting for more than a moment: say so.
+    private(set) var isWaiting = false
+    /// When the app last came to the front. Without it, a screen that was left open would not see that hours went by.
+    private(set) var now = AppModel.clock
+    /// When you said that you were still training, by session.
+    private(set) var wentOn = AppModel.keptWentOn {
+        didSet { UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: wentOn.map { ($0.key.uuidString, $0.value) }), forKey: "wentOn") }
+    }
+    private static var keptWentOn: [UUID: Date] {
+        let kept = UserDefaults.standard.dictionary(forKey: "wentOn") as? [String: Date] ?? [:]
+        return Dictionary(uniqueKeysWithValues: kept.compactMap { id, date in UUID(uuidString: id).map { ($0, date) } })
+    }
     /// A new record to show, once the screen it was saved from has closed.
     var celebration: Celebration?
+    /// Shown once, right after a session is finished.
+    var summary: SessionSummary?
     var tab = AppTab.train
     var trainPath: [Route] = []
     var problem: String?
@@ -67,6 +86,9 @@ final class AppModel: LiftActions {
     private let copies = LogCopy()
     private var copying: Task<Void, Never>?
     private var refreshing: Task<Void, any Error>?
+    private let unsentFile = KeptFile<[Unsent]>("unsent")
+    private var sending: Task<Void, any Error>?
+    private var retrying: Task<Void, Never>?
     private let wodDrafts = KeptFile<WodDraft>("wod-draft")
     private let routineDrafts = KeptFile<RoutineDraft>("routine-draft")
     private let runDrafts = KeptFile<RunDraft>("run-draft")
@@ -86,6 +108,22 @@ final class AppModel: LiftActions {
         api = API(base: web, http: http, account: account)
         RestClock.shared.actions = self
         readSignIn() // at once, so a signed-in user never sees the sign-in screen flash by
+    }
+
+    /// The time, or some hours later for a test of a forgotten session.
+    private static var clock: Date {
+        #if DEBUG
+        if let hours = ProcessInfo.processInfo.environment["KLIFT_HOURS_LATER"].flatMap(Double.init) { return .now.addingTimeInterval(hours * 3600) }
+        #endif
+        return .now
+    }
+
+    /// Whenever the app comes to the front.
+    func cameToFront() {
+        readSignIn()
+        now = Self.clock
+        if log != nil { keepSending() }
+        Task { await readHealth() }
     }
 
     /// Again when the app comes to the front, for when it was started while locked.
@@ -120,12 +158,16 @@ final class AppModel: LiftActions {
         await run(needsFresh: false) {
             self.refreshing?.cancel()
             self.copying?.cancel()
+            self.retrying?.cancel()
+            self.sending?.cancel()
             try self.drafts.save(nil)
             try self.plans.save(nil)
             try self.wodDrafts.save(nil)
             try self.routineDrafts.save(nil)
             try self.runDrafts.save(nil)
-            for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed"] { UserDefaults.standard.removeObject(forKey: key) }
+            try self.unsentFile.save(nil)
+            (self.unsent, self.wentOn) = ([], [:])
+            for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn"] { UserDefaults.standard.removeObject(forKey: key) }
             (self.readsHealth, self.readsSleep, self.healthNote) = (false, false, nil)
             try await self.account.signOut()
             self.plan = nil
@@ -158,7 +200,14 @@ final class AppModel: LiftActions {
                 show(error)
             }
         }
+        if log != nil { keepSending() }
         await readHealth()
+    }
+
+    /// The server's log, with what it doesn't have yet. What was waiting when it was asked for may arrive while the answer is on its way.
+    private func freshLog() async throws -> Log {
+        let waiting = unsent, fresh = try await api.log()
+        return fresh.with(waiting + unsent)
     }
 
     /// Everyone who needs the fresh log at the same moment waits for one answer.
@@ -166,7 +215,7 @@ final class AppModel: LiftActions {
         if let refreshing { return try await refreshing.value }
         isRefreshing = true
         let task = Task {
-            let fresh = try await self.api.log()
+            let fresh = try await self.freshLog()
             self.isCopy = false // first: the copy on the phone is written when the log changes, but never from a copy
             if self.log == nil { _ = try self.open(fresh, isCopy: false) } else { self.log = fresh }
         }
@@ -179,8 +228,10 @@ final class AppModel: LiftActions {
     /// False for a copy that misses that session: showing it would throw the lift away.
     private func open(_ log: Log, isCopy: Bool) throws -> Bool {
         let (wod, routine, run) = (try wodDrafts.load(), try routineDrafts.load(), try runDrafts.load())
-        let (kept, plan) = (try drafts.load(), try plans.load()) // before anything is shown: a try again reads them too
+        let (kept, plan, waiting) = (try drafts.load(), try plans.load(), try unsentFile.load() ?? []) // before anything is shown: a try again reads them too
         if isCopy, [kept?.sessionId, plan?.sessionId, wod?.sessionId].compactMap(\.self).contains(where: { log.session($0) == nil }) { return false }
+        let log = log.with(waiting)
+        (unsent, isWaiting) = (waiting, !waiting.isEmpty)
         self.log = log
         self.plan = plan.flatMap { log.session($0.sessionId) == nil ? nil : $0 }
         if let kept {
@@ -215,7 +266,18 @@ final class AppModel: LiftActions {
     // MARK: Sessions
 
     /// The session to continue, if one is under way.
-    var openSession: TrainingSession? { log?.latestSessions.first { $0.isOpen(at: .now) } }
+    var openSession: TrainingSession? { log?.latestSessions.first { $0.isOpen(at: now) } }
+
+    /// The open session went quiet: ask if it is over.
+    func forgotten(_ session: TrainingSession) -> Forgotten? { log?.forgotten(session, now: now, wentOn: wentOn[session.id]) }
+
+    func goOn(with session: TrainingSession) {
+        now = Self.clock
+        wentOn = [session.id: now]
+    }
+
+    /// A session is open, and this is neither its screen nor the first one, which has a card for it.
+    var isAwayFromSession: Bool { openSession != nil && !(tab == .train && (trainPath.isEmpty || trainPath.last == openSession.map { .session($0.id) })) }
 
     func show(_ session: UUID) {
         tab = .train
@@ -231,7 +293,7 @@ final class AppModel: LiftActions {
                 session = try await self.api.startSession(title: title, on: day)
             } catch KliftError.notConfirmed {
                 // It may have been made all the same: look before anyone makes a second one.
-                let fresh = try await self.api.log()
+                let fresh = try await self.freshLog()
                 self.log = fresh
                 guard let made = fresh.latestSessions.first(where: { !known.contains($0.id) }) else { throw KliftError.notConfirmed }
                 session = made
@@ -266,27 +328,94 @@ final class AppModel: LiftActions {
 
     func skip(_ step: Plan.Step) { plan?.skip(step) }
 
-    @discardableResult
-    func finish(_ session: TrainingSession) async -> Bool {
-        await run { self.log?.put(try await self.api.finish(session)) }
+    /// Done at once on this phone, and sent when the server answers (klift ADR 0042).
+    func finish(_ session: TrainingSession, at end: Date = .now) {
+        change(Unsent(finishing: session, at: end))
+        summary = log.flatMap { SessionSummary(session.id, in: $0) }
+    }
+
+    func delete(_ session: TrainingSession) {
+        guard let log else { return }
+        change(Unsent(deleting: session, in: log))
+        if plan?.sessionId == session.id { plan = nil }
+    }
+
+    private func change(_ item: Unsent) {
+        problem = nil
+        unsent = unsent.filter { $0.id != item.id } + [item] // a delete takes the place of a finish
+        log = log?.with([item])
+        keepSending()
     }
 
     @discardableResult
     func update(_ session: UUID, _ body: API.SessionBody) async -> Bool {
         await run {
             self.log?.put(try await self.api.update(session, body))
-            if let fresh = try? await self.api.log() { self.log = fresh } // a new date moves its lifts, and with them the records
+            if let fresh = try? await self.freshLog() { self.log = fresh } // a new date moves its lifts, and with them the records
         }
     }
 
-    @discardableResult
-    func delete(_ session: UUID) async -> Bool {
-        await run {
-            try await self.api.deleteSession(session)
-            self.log?.removeSession(session)
-            if self.plan?.sessionId == session { self.plan = nil }
-            if let fresh = try? await self.api.log() { self.log = fresh }
+    /// Tries until everything has arrived, less and less often.
+    private func keepSending() {
+        retrying?.cancel()
+        guard !unsent.isEmpty else { return }
+        retrying = Task {
+            let time = ExtraTime()
+            defer { time.end() }
+            let saying = Task { // most are sent within a moment: no note for those
+                try await Task.sleep(for: .seconds(1.5))
+                self.isWaiting = !self.unsent.isEmpty
+            }
+            defer { saying.cancel() }
+            var pause = 5.0
+            while !Task.isCancelled {
+                if !isBusy {
+                    do { try await send() } catch KliftError.notSignedIn { return show(KliftError.notSignedIn) } catch {}
+                    if unsent.isEmpty { return }
+                }
+                try? await Task.sleep(for: .seconds(pause))
+                pause = min(pause * 2, 300)
+            }
         }
+    }
+
+    /// One try. Everyone who asks at the same moment waits for the same one.
+    private func send() async throws {
+        if let sending { return try await sending.value }
+        let task = Task {
+            while let item = self.unsent.first {
+                do {
+                    let answer = try await self.api.send(item)
+                    self.arrived(item)
+                    if self.unsent.contains(where: { $0.id == item.id }) { continue } // finished, and deleted meanwhile
+                    switch answer {
+                    case .finished(let session): self.log?.put(session)
+                    case .gone: self.log?.removeSession(item.id)
+                    case .kept: break
+                    }
+                    if item.isDelete { await self.lookAgain() } // a best can go down
+                    if case .kept = answer { self.problem = "\(item.name) is not deleted: another device logged something in it. Look at it first." }
+                } catch let error as KliftError where error.isFinal {
+                    self.arrived(item)
+                    await self.lookAgain()
+                    self.problem = "\(item.name) is not \(item.isDelete ? "deleted" : "finished"): \(error.localizedDescription)"
+                }
+            }
+        }
+        sending = task
+        defer { sending = nil }
+        try await task.value
+    }
+
+    /// Asks for the log once more. An answer that is on its way was asked for before this change: that one goes first, and doesn't count.
+    private func lookAgain() async {
+        _ = try? await refreshing?.value
+        if let fresh = try? await freshLog() { (isCopy, log) = (false, fresh) }
+    }
+
+    private func arrived(_ item: Unsent) {
+        unsent.removeAll { $0 == item }
+        if unsent.isEmpty { isWaiting = false }
     }
 
     // MARK: Body
@@ -435,7 +564,7 @@ final class AppModel: LiftActions {
             self.log?.put(saved.result)
             self.wodDraft = nil
             // Without a session the server chose or made one
-            if let id = saved.result.sessionId, self.log?.session(id) == nil, let fresh = try? await self.api.log() { self.log = fresh }
+            if let id = saved.result.sessionId, self.log?.session(id) == nil, let fresh = try? await self.freshLog() { self.log = fresh }
         }
     }
 
@@ -614,7 +743,7 @@ final class AppModel: LiftActions {
         var report: ImportReport?
         await run {
             report = try await self.api.importLifts(csv, isCheck: false, createMissing: creatingMissing)
-            self.log = try await self.api.log()
+            self.log = try await self.freshLog()
         }
         return report
     }
@@ -622,7 +751,7 @@ final class AppModel: LiftActions {
     func undoImport(_ id: UUID) async -> Bool {
         await run {
             try await self.api.undoImport(id)
-            self.log = try await self.api.log()
+            self.log = try await self.freshLog()
         }
     }
 
@@ -638,7 +767,7 @@ final class AppModel: LiftActions {
     // MARK: -
 
     /// False when it did not work. `problem` then says why. A change needs the fresh log first: made on the copy, it
-    /// could be lost under the answer that is still on its way.
+    /// could be lost under the answer that is still on its way. Only finishing and deleting a session don't wait (klift ADR 0042).
     @discardableResult
     private func run(needsFresh: Bool = true, _ work: () async throws -> Void) async -> Bool {
         guard !isBusy else { return false }
@@ -646,7 +775,11 @@ final class AppModel: LiftActions {
         problem = nil
         defer { isBusy = false }
         do {
-            if needsFresh, isCopy || refreshing != nil { try await refresh() }
+            if needsFresh {
+                if isCopy || refreshing != nil { try await refresh() }
+                // first what is waiting, so an older finish never arrives after a newer change
+                if !unsent.isEmpty { do { try await send() } catch KliftError.notConfirmed, KliftError.server { } }
+            }
             try await work()
             return true
         } catch {
@@ -671,5 +804,18 @@ final class AppModel: LiftActions {
             problem = KliftError.notSignedIn.localizedDescription
         default: problem = error.localizedDescription
         }
+    }
+}
+
+/// iOS stops an app soon after you leave it. This asks for the half minute that waking the database can take.
+private final class ExtraTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init() { id = UIApplication.shared.beginBackgroundTask { [weak self] in self?.end() } }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

@@ -43,9 +43,9 @@ struct RunEditor: View {
                 LabeledContent("Time") {
                     HStack(spacing: 4) {
                         part("h", "Hours", \.hours)
-                        Text(":").foregroundStyle(.secondary)
+                        Text(":").foregroundStyle(Color.quiet)
                         part("min", "Minutes", \.minutes)
-                        Text(":").foregroundStyle(.secondary)
+                        Text(":").foregroundStyle(Color.quiet)
                         part("sec", "Seconds", \.seconds)
                     }
                 }
@@ -86,11 +86,26 @@ struct RunRow: View {
     @Environment(AppModel.self) private var model
     let run: Run
     var title: String?
+    /// "Tue 22", in the calendar.
+    var day: String?
 
     var body: some View {
+        let kind = title == nil ? dayText(run.performedOn) : title == run.kind.name ? "" : run.kind.name
         Button { model.runDraft = RunDraft(editing: run) } label: {
-            InfoRow(title: title ?? run.kind.name, detail: ([title == nil ? dayText(run.performedOn) : run.kind.name, clock(run.durationS), run.pace] + (run.avgHr.map { ["\($0) bpm"] } ?? []) + [run.notes])
-                .filter { !$0.isEmpty }.joined(separator: " · "), value: kilometres(run.distanceM))
+            HStack(spacing: 12) {
+                KindIcon(symbol: "figure.run", isDone: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(title ?? run.kind.name).font(day == nil ? .body : .headline)
+                        Spacer(minLength: 8)
+                        if let day { Text(day).font(.subheadline).foregroundStyle(Color.quiet) } else { board(kilometres(run.distanceM)) }
+                    }
+                    Text(([kind, day == nil ? "" : kilometres(run.distanceM), clock(run.durationS), run.pace] + (run.avgHr.map { ["\($0) bpm"] } ?? []) + [run.notes]).filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(Color.quiet).multilineTextAlignment(.leading)
+                }
+            }
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
         }
         .tint(.primary)
         .accessibilityHint("Opens the run to change it")

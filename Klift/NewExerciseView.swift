@@ -45,14 +45,16 @@ private struct MuscleRows: View {
             ForEach(Muscle.allCases) { muscle in
                 let role = new.isPrimary(muscle) ? "Primary" : new.isSecondary(muscle) ? "Secondary" : ""
                 Button { new.next(muscle) } label: {
-                    LabeledContent(muscle.name) { Text(role).fontWeight(new.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(new.isPrimary(muscle) ? Color.primary : .secondary) }
+                    LabeledContent(muscle.name) { Text(role).fontWeight(new.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(new.isPrimary(muscle) ? Color.primary : Color.quiet) }
                 }
                 .tint(.primary)
             }
         } header: {
             Text("Muscles (optional)")
         } footer: {
-            Text("Tap once for primary, twice for secondary. Up to 6 of each. They count on the body map.")
+            Note {
+                Text("Tap once for primary, twice for secondary. Up to 6 of each. They count on the body map.")
+            }
         }
     }
 }

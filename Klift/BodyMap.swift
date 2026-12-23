@@ -131,11 +131,15 @@ nonisolated extension Path {
 
 extension Color {
     /// SwiftUI may work out a colour on any thread, so nothing here can belong to the main one: it would crash.
-    nonisolated init(light: UInt32, dark: UInt32) {
+    /// The last two are for people who turn on Increase Contrast.
+    nonisolated init(light: UInt32, dark: UInt32, lightHigh: UInt32? = nil, darkHigh: UInt32? = nil) {
         nonisolated func color(_ hex: UInt32) -> UIColor {
             UIColor(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: 1)
         }
-        self.init(uiColor: UIColor { @Sendable traits in color(traits.userInterfaceStyle == .dark ? dark : light) })
+        self.init(uiColor: UIColor { @Sendable traits in
+            let isDark = traits.userInterfaceStyle == .dark, high = traits.accessibilityContrast == .high ? (isDark ? darkHigh : lightHigh) : nil
+            return color(high ?? (isDark ? dark : light))
+        })
     }
 
     /// From white (a quiet grey in dark mode) to red, as the work reaches the target.

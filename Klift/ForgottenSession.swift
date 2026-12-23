@@ -1,0 +1,85 @@
+import KliftKit
+import SwiftUI
+
+/// The question for a session that went quiet (klift ADR 0042): on Today and in the session itself, both dark.
+struct ForgottenButtons: View {
+    @Environment(AppModel.self) private var model
+    let session: TrainingSession
+    let forgotten: Forgotten
+    let isEmpty: Bool
+    let onFinish: (Date) -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if let end = forgotten.lastLogged {
+                main("Finish at \(clockTime(end))") { onFinish(end) }
+            } else if isEmpty {
+                main("Delete session", onDelete)
+            } else {
+                main("Set when it ended", onEdit)
+            }
+            HStack(spacing: 10) {
+                Button("Carry on") { model.goOn(with: session) }
+                if !isEmpty { Button("Delete", action: onDelete).accessibilityLabel("Delete session") }
+            }
+            .buttonStyle(QuietButton())
+        }
+    }
+
+    private func main(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 40) }.mainAction()
+    }
+}
+
+extension Forgotten {
+    /// "Pull day has nothing new since 19:12 yesterday."
+    func reason(_ session: TrainingSession, isEmpty: Bool, now: Date) -> String {
+        func moment(_ date: Date) -> String { clockTime(date) + (calendarDay(date) == calendarDay(now) ? "" : " yesterday") } // it is open for a day at most
+        let name = session.title.isEmpty ? "This session" : session.title, start = "\(name) started at \(moment(session.startedAt ?? now))."
+        if let lastLogged { return "\(name) has nothing new since \(moment(lastLogged))." }
+        return isEmpty ? start + " Nothing is logged in it." : start + " When did it end?"
+    }
+}
+
+/// Asks before a session is deleted, and says what goes with it.
+struct DeleteSessionAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let session: TrainingSession?
+    @Binding var isPresented: Bool
+    var onDelete: () -> Void = {}
+
+    func body(content: Content) -> some View {
+        let lifts = session.flatMap { model.log?.entries(in: $0.id).count } ?? 0, wods = session.flatMap { model.log?.results(in: $0.id).count } ?? 0
+        content.alert("Delete \(session?.name ?? "session")?", isPresented: $isPresented, presenting: session) { session in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                onDelete()
+                model.delete(session)
+            }
+        } message: { _ in
+            Text(lifts + wods == 0 ? "Nothing is logged in it."
+                : "This also deletes \([lifts == 0 ? nil : counted(lifts, "lift"), wods == 0 ? nil : counted(wods, "WOD")].compactMap(\.self).joined(separator: " and ")). It can't be undone.")
+        }
+    }
+}
+
+/// Finished or deleted here, but the server doesn't have it yet. Nothing when it arrives within a moment.
+struct UnsentNote: View {
+    @Environment(AppModel.self) private var model
+    /// Only about this session.
+    var session: UUID?
+
+    var body: some View {
+        if model.isWaiting {
+            ForEach(model.unsent.filter { session == nil || $0.id == session }) { item in
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text("\(item.name) is \(item.isDelete ? "deleted" : "finished") on this iPhone, but not saved yet. Klift keeps trying.").foregroundStyle(Color.quiet)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}

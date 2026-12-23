@@ -28,7 +28,7 @@ private struct RecordView: View {
             Spacer(minLength: 0)
             RecordCard(record: record, bar: bar)
             Spacer(minLength: 0)
-            if let image = picture {
+            if let image = recordPicture(record, bar: bar) {
                 ShareLink(item: image, preview: SharePreview("\(record.title): \(record.big) \(record.unit)", image: image)) {
                     Text("Share image").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40)
                 }
@@ -43,14 +43,14 @@ private struct RecordView: View {
         .environment(\.colorScheme, .dark)
         .sensoryFeedback(.success, trigger: record.id, condition: { _, _ in true })
     }
+}
 
-    /// Drawn on the phone. It holds what this screen shows, and leaves the phone only through the share sheet.
-    private var picture: Image? {
-        let card = RecordCard(record: record, bar: bar).padding(40).frame(width: 360, height: 450).background(Color.rubber).foregroundStyle(.white).environment(\.colorScheme, .dark)
-        let renderer = ImageRenderer(content: card)
-        renderer.scale = 3
-        return renderer.uiImage.map(Image.init(uiImage:))
-    }
+/// Drawn on the phone. It holds what the record card shows, and leaves the phone only through the share sheet.
+func recordPicture(_ record: Celebration, bar: Double) -> Image? {
+    let card = RecordCard(record: record, bar: bar).padding(40).frame(width: 360, height: 450).background(Color.rubber).foregroundStyle(.white).environment(\.colorScheme, .dark)
+    let renderer = ImageRenderer(content: card)
+    renderer.scale = 3
+    return renderer.uiImage.map(Image.init(uiImage:))
 }
 
 private struct RecordCard: View {

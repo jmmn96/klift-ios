@@ -36,10 +36,21 @@ public actor API {
             performedOn: day, title: title.trimmed, notes: "", startedAt: day == today ? now() : nil, endedAt: nil)))
     }
 
-    public func finish(_ session: TrainingSession) async throws -> TrainingSession {
-        let end = max(now(), session.startedAt ?? .distantPast) // the web may run on a clock a little ahead
-        return try await update(session.id, SessionBody(performedOn: session.performedOn, title: session.title, notes: session.notes,
-                                                        startedAt: session.startedAt, endedAt: end))
+    /// One session, and what is logged in it.
+    func session(_ id: UUID) async throws -> (TrainingSession, logged: Set<UUID>) {
+        struct Logged: Decodable {
+            struct Row: Decodable { let id: UUID }
+            let entries, results: [Row]
+        }
+        let data = try await read(try await request("sessions/\(id.uuidString.lowercased())"))
+        lastAnswer = now()
+        let logged: Logged = try decode(data)
+        return (try decode(data), Set((logged.entries + logged.results).map(\.id)))
+    }
+
+    func finish(_ session: TrainingSession, at end: Date) async throws -> TrainingSession {
+        let done = session.ended(at: end)
+        return try await update(done.id, SessionBody(performedOn: done.performedOn, title: done.title, notes: done.notes, startedAt: done.startedAt, endedAt: done.endedAt))
     }
 
     /// PUT replaces every field, so the ones that stay the same are sent too. A new date moves the lifts and WODs.

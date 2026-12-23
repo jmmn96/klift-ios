@@ -14,10 +14,7 @@ struct KliftApp: App {
             Gate().environment(model).modifier(RestTaps())
         }
         .onChange(of: phase, initial: true) {
-            if phase == .active {
-                model.readSignIn()
-                Task { await model.readHealth() }
-            }
+            if phase == .active { model.cameToFront() }
             RestClock.shared.setOnScreen(phase == .active)
         }
     }
@@ -46,10 +43,10 @@ private struct RestTaps: ViewModifier {
     }
 }
 
-enum AppTab: Hashable { case train, exercises, history, records, body }
+enum AppTab: Hashable { case train, exercises, calendar, records, body }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle), week, runPlan }
+enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle), week(Int), runPlan }
 
 /// The tabs of the web app (klift ADR 0028). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -66,7 +63,7 @@ struct RootView: View {
                         NavigationStack(path: $model.trainPath) { TrainView().routes() }.modifier(RestInset())
                     }
                     Tab("Exercises", systemImage: "dumbbell", value: AppTab.exercises) { NavigationStack { ExercisesView().routes() }.modifier(RestInset()) }
-                    Tab("History", systemImage: "calendar", value: AppTab.history) { NavigationStack { HistoryView().routes() }.modifier(RestInset()) }
+                    Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack { CalendarView().routes() }.modifier(RestInset()) }
                     Tab("Records", systemImage: "trophy", value: AppTab.records) { NavigationStack { RecordsView().routes() }.modifier(RestInset()) }
                     Tab("Body", systemImage: "figure.arms.open", value: AppTab.body) { NavigationStack { BodyView().routes() }.modifier(RestInset()) }
                 }
@@ -74,10 +71,12 @@ struct RootView: View {
                 .modifier(RestAccessory())
             }
         }
+        .foregroundStyle(Color.primary) // headings of lists too; a note under a list goes in `Note`
         .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         .sheet(isPresented: Binding { model.routineDraft != nil } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .sheet(isPresented: Binding { model.runDraft != nil } set: { if !$0 { model.runDraft = nil } }) { RunEditor() }
+        .fullScreenCover(item: Bindable(model).summary) { SummaryView(summary: $0) }
         .modifier(Celebrations())
         .task(id: model.log == nil || model.isCopy) { if let log = model.log, !model.isCopy { Drawings.shared.update(log.exercises, from: model.web) } }
         .task { if model.log == nil { await model.load() } }
@@ -109,7 +108,7 @@ private struct LoadingView: View {
                 ProgressView()
                 if isSlow {
                     Text("Waking the database. The first load after a break takes up to 20 seconds.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.callout).foregroundStyle(Color.quiet).multilineTextAlignment(.center)
                 }
             }
             .padding(32)
@@ -143,7 +142,7 @@ private struct Routes: ViewModifier {
                 case .exercise(let id): ExerciseView(id: id)
                 case .records(let id): LiftRecordsView(id: id)
                 case .muscle(let muscle): MuscleView(muscle: muscle)
-                case .week: WeekView()
+                case .week(let number): WeekView(number: number)
                 case .runPlan: RunPlanView()
                 }
             }

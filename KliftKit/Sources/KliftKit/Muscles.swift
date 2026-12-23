@@ -34,16 +34,28 @@ public struct MuscleWork: Sendable {
     /// Lifts done in this period that have no muscles set.
     public private(set) var unmapped: [String] = []
 
-    public var target: Double { Self.weeklyTarget * Double(days) / 7 }
+    /// The sets that are full red. For one session: the most any muscle got, and at least 3.
+    public var target: Double { fullAt ?? Self.weeklyTarget * Double(days) / 7 }
+    private var fullAt: Double?
 
     public init(_ log: Log, days: Int, until now: Date) {
         self.init(log, from: calendarDay(now, addingDays: 1 - days), to: calendarDay(now), days: days)
     }
 
     init(_ log: Log, from: String, to: String, days: Int) {
+        self.init(log, log.entries.filter { (from...to).contains($0.performedOn) }, days: days)
+    }
+
+    /// The work of one session alone.
+    public init(_ log: Log, session: UUID) {
+        self.init(log, log.entries(in: session), days: 1)
+        fullAt = max(3, sets.values.max() ?? 0)
+    }
+
+    private init(_ log: Log, _ entries: [Entry], days: Int) {
         self.days = days
         let known = Dictionary(log.exercises.map { ($0.id, $0) }) { first, _ in first }
-        for entry in log.entries where (from...to).contains(entry.performedOn) {
+        for entry in entries {
             let exercise = known[entry.exercise.id] ?? entry.exercise
             let count = entry.sets.reduce(0.0) { $0 + ($1.isWarmup ? 0 : $1.side == nil ? 1 : 0.5) }
             guard count > 0 else { continue }

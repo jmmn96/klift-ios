@@ -1,0 +1,88 @@
+import Foundation
+
+/// What the first screen starts with (klift ADR 0037): one thing to do now.
+public enum FirstCard: Sendable {
+    /// A session is open: go on with it.
+    case open(TrainingSession)
+    /// A session is open, but nothing was logged for hours: ask if it is over (klift ADR 0042).
+    case forgotten(TrainingSession, Forgotten)
+    /// Planned for today and still to do, a gym session or a run.
+    case planned(PlannedWorkout)
+    /// Nothing planned and nothing done today: Klift's suggestion.
+    case suggestion(DueMuscles.Suggestion)
+    /// Trained today, and nothing is left to do. Newest first.
+    case done([TrainingSession], [Run])
+    /// Nothing to suggest yet.
+    case empty
+}
+
+extension Log {
+    /// An open session, then the plan in the order of the schedule. A suggestion is only for a day without a plan and without training.
+    /// `wentOn`: when you said that you are still training.
+    public func firstCard(_ due: DueMuscles, now: Date, wentOn: [UUID: Date] = [:]) -> FirstCard {
+        let today = calendarDay(now)
+        if let open = latestSessions.first(where: { $0.isOpen(at: now) }) {
+            return forgotten(open, now: now, wentOn: wentOn[open.id]).map { .forgotten(open, $0) } ?? .open(open)
+        }
+        if let next = toDoToday(now: now).first { return .planned(next) }
+        // A session without anything in it is not training
+        let sessions = latestSessions.filter { $0.performedOn == today && (!entries(in: $0.id).isEmpty || !results(in: $0.id).isEmpty) }
+        let ran = latestRuns.filter { $0.performedOn == today }
+        if !sessions.isEmpty || !ran.isEmpty { return .done(sessions, ran) }
+        return due.suggestion.map(FirstCard.suggestion) ?? .empty
+    }
+
+    /// Today's schedule that is still to do. With "Weights only" there is no schedule.
+    public func toDoToday(now: Date) -> [PlannedWorkout] { showsRuns ? toDo(on: calendarDay(now)) : [] }
+}
+
+/// One line of a session before it starts: a lift with its sets, or a WOD.
+public struct PreviewLine: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public let name: String
+    /// Nil for a WOD.
+    public let exercise: Exercise?
+    /// Working sets.
+    public let sets: Int
+    /// The heaviest working set. 0 kg without weight.
+    public let weight: Double
+    public let reps: Int
+
+    /// "145 kg × 5" or "8 reps". Empty for a WOD, and for a lift you never did.
+    public var top: String { reps == 0 ? "" : weight > 0 ? "\(plain(weight)) kg × \(reps)" : "\(reps) reps" }
+}
+
+extension Log {
+    /// What a plan will fill in, with the weights from last time (klift ADR 0024).
+    public func preview(_ items: [PlanItem]) -> [PreviewLine] {
+        items.enumerated().compactMap { index, item in
+            switch item {
+            case .wod(let id): return wod(id).map { PreviewLine(id: index, name: $0.name, exercise: nil, sets: 0, weight: 0, reps: 0) }
+            case .lift(let id, let lines):
+                guard let exercise = exercise(id) else { return nil }
+                var draft = LiftDraft(sessionId: UUID())
+                draft.pick(exercise, lastTime: lastTime(id), planned: lines)
+                let work = draft.sets.filter { !$0.isWarmup }.compactMap { set in parseNumber(set.reps).map { (weight: parseNumber(set.weight) ?? 0, reps: Int($0)) } }
+                let top = work.max { ($0.weight, $0.reps) < ($1.weight, $1.reps) }
+                return PreviewLine(id: index, name: exercise.name, exercise: exercise, sets: work.count, weight: top?.weight ?? 0, reps: top?.reps ?? 0)
+            }
+        }
+    }
+
+    /// The items of a suggestion, as starting it would plan them.
+    public func plan(of suggestion: DueMuscles.Suggestion) -> [PlanItem] {
+        switch suggestion.source {
+        case .session(let session): planToRepeat(session.id)
+        case .routine(let routine): plan(of: routine)
+        }
+    }
+
+    /// Working sets done in a session, and how many there will be with what its plan still has.
+    public func progress(of session: TrainingSession, steps: [Plan.Step]) -> (done: Int, planned: Int) {
+        let done = entries(in: session.id).reduce(0) { $0 + $1.sets.count { !$0.isWarmup } }
+        return (done, steps.reduce(done) { sum, step in
+            guard case .lift(let id, let lines) = step.item, let exercise = exercise(id) else { return sum }
+            return sum + plannedSets(exercise, lines: lines, in: session).count { !$0.isWarmup }
+        })
+    }
+}

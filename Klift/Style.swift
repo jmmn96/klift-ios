@@ -31,11 +31,14 @@ extension View {
 private struct FilledAction: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
     func body(content: Content) -> some View {
-        content.foregroundStyle(isEnabled ? AnyShapeStyle(Color.onAccent) : AnyShapeStyle(.secondary)).buttonStyle(.borderedProminent)
+        content.foregroundStyle(isEnabled ? AnyShapeStyle(Color.onAccent) : AnyShapeStyle(Color.quiet)).buttonStyle(.borderedProminent)
     }
 }
 
 extension Color {
+    /// Text that matters less. The system's `.secondary` is about 3.4:1 on white, under Apple's own minimum of 4.5:1. This is 5.9:1 there, 5.2:1 on the
+    /// grey behind the cards, and 6.7:1 on a dark card. `LookTests` keeps `.secondary` out of the screens.
+    static let quiet = Color(light: 0x646469, dark: 0xa3a3ab, lightHigh: 0x3c3c43, darkHigh: 0xd1d1d6)
     /// Text on the accent colour.
     static let onAccent = Color(light: 0xffffff, dark: 0x16181c)
 }
@@ -49,9 +52,15 @@ extension Font {
 func board(_ value: String, _ style: Font.TextStyle = .title3) -> Text {
     boardParts(value).reduce(Text(verbatim: "")) { text, piece in
         let part = Text(verbatim: piece.text).font(piece.isNumber ? .board(style) : .subheadline)
-        return Text("\(text)\(piece.isNumber ? part : part.foregroundStyle(.secondary))")
+        return Text("\(text)\(piece.isNumber ? part : part.foregroundStyle(Color.quiet))")
     }
     .monospacedDigit()
+}
+
+/// A note under a list, in the quiet colour. The app makes headings as dark as the rows (`KliftApp`), and without this the notes would be too.
+struct Note<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View { Group { content }.foregroundStyle(Color.quiet) }
 }
 
 /// Something went wrong. A symbol says so too, not only the colour.
@@ -75,6 +84,8 @@ func dayText(_ day: String) -> String {
 
 func shortDay(_ day: String) -> String { calendarDate(day)?.formatted(.dateTime.day().month(.abbreviated)) ?? day }
 
+func clockTime(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+
 func duration(_ minutes: Int) -> String {
     minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h" + (minutes % 60 > 0 ? " \(minutes % 60) min" : "")
 }
@@ -84,10 +95,9 @@ func counted(_ count: Int, _ word: String) -> String { "\(count) \(word)\(count 
 extension TrainingSession {
     /// "Sat 19 Dec · 17:30–18:44 · 1 h 14 min"
     var when: String {
-        func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
         var parts = [dayText(performedOn)]
-        if let startedAt, let endedAt, let minutes { parts += ["\(time(startedAt))–\(time(endedAt))", duration(minutes)] }
-        else if let startedAt { parts.append("Started \(time(startedAt))") }
+        if let startedAt, let endedAt, let minutes { parts += ["\(clockTime(startedAt))–\(clockTime(endedAt))", duration(minutes)] }
+        else if let startedAt { parts.append("Started \(clockTime(startedAt))") }
         return parts.joined(separator: " · ")
     }
 }
@@ -102,8 +112,9 @@ struct InfoRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+                if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(Color.quiet) }
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             if !value.isEmpty { board(value) }
         }
@@ -112,15 +123,45 @@ struct InfoRow: View {
     }
 }
 
+/// Rows of two, of the same width.
+struct TwoColumns: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320, rows = heights(width, subviews)
+        return CGSize(width: width, height: rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = (bounds.width - spacing) / 2
+        var y = bounds.minY
+        for (row, height) in heights(bounds.width, subviews).enumerated() {
+            for (index, view) in subviews.dropFirst(row * 2).prefix(2).enumerated() {
+                view.place(at: CGPoint(x: bounds.minX + CGFloat(index) * (column + spacing), y: y), proposal: ProposedViewSize(width: column, height: height))
+            }
+            y += height + spacing
+        }
+    }
+
+    private func heights(_ width: CGFloat, _ subviews: Subviews) -> [CGFloat] {
+        stride(from: 0, to: subviews.count, by: 2).map { first in
+            subviews.dropFirst(first).prefix(2).map { $0.sizeThatFits(ProposedViewSize(width: (width - spacing) / 2, height: nil)).height }.max() ?? 0
+        }
+    }
+}
+
 /// Three numbers side by side.
 struct Figures: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let items: [(String, String)]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // With the largest text sizes two next to each other: four would break the words
+        let layout = textSize.isAccessibilitySize ? AnyLayout(TwoColumns(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
             ForEach(items, id: \.0) { name, value in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(name).font(.footnote).foregroundStyle(.secondary)
+                    Text(name).font(.footnote).foregroundStyle(Color.quiet)
                     board(value, .title2).minimumScaleFactor(0.7).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

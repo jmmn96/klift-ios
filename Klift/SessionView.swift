@@ -12,59 +12,20 @@ struct SessionView: View {
 
     var body: some View {
         if let log = model.log, let session = log.session(id) {
-            let entries = log.entries(in: id), results = log.results(in: id), steps = model.steps(of: id)
-            List {
-                Section {
-                    Text(session.when)
-                    if !session.notes.isEmpty { Text(session.notes).foregroundStyle(.secondary) }
-                    if let problem = model.problem, model.draft == nil { Problem(problem) }
-                }
-                if !entries.isEmpty {
-                    Section("Lifts") {
-                        ForEach(entries) { entry in
-                            LiftBoard(exercise: entry.exercise, detail: [entry.effort, entry.notes].filter { !$0.isEmpty }.joined(separator: " · "),
-                                      sets: entry.sets.map { ($0.weightKg, $0.reps, $0.isWarmup) }, isDone: true) { _ in model.draft = LiftDraft(editing: entry, in: id) } trailing: {
-                                Button("Change \(entry.exercise.name)", systemImage: "pencil") { model.draft = LiftDraft(editing: entry, in: id) }.labelStyle(.iconOnly).buttonStyle(.borderless)
-                            }
-                        }
-                    }
-                }
-                if !results.isEmpty {
-                    Section("WODs") {
-                        ForEach(results) { result in
-                            Button { model.wodDraft = WodDraft(editing: result) } label: { ResultRow(result: result) }
-                                .tint(.primary)
-                                .accessibilityHint("Opens the result to change it")
-                        }
-                    }
-                }
-                if !steps.isEmpty {
-                    Section("Still to do") { ForEach(steps) { StepRow(step: $0, session: session, log: log) } }
-                }
-                Section {
-                    Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: id) }.fontWeight(.semibold)
-                    Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }.fontWeight(.semibold)
-                }
-                if session.isOpen(at: .now) {
-                    Section {
-                        Button { Task { if await model.finish(session) { dismiss() } } } label: {
-                            Text("Finish session").fontWeight(.semibold).frame(maxWidth: .infinity)
-                        }
-                        .mainAction()
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
+            let entries = log.entries(in: id), results = log.results(in: id), isOpen = session.isOpen(at: model.now)
+            Group {
+                if isOpen { LiveSession(session: session, log: log, onFinish: { finish(session, at: $0) }, onEdit: { isEditing = true }, onDelete: { isDeleting = true }) } else { closed(session, entries, results) }
             }
             .disabled(model.isBusy)
             .refreshable { await model.load() }
             .navigationTitle(session.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Timer", systemImage: "timer") { isShowingTimer = true }
                 Menu("More", systemImage: "ellipsis") {
                     Button("Edit session", systemImage: "pencil") { isEditing = true }
-                    if !entries.isEmpty, !session.isOpen(at: .now) {
+                    if !entries.isEmpty, !isOpen {
                         Button("Repeat today", systemImage: "arrow.clockwise") { Task { await model.repeatSession(session) } }
                     }
                     if !entries.isEmpty || results.contains(where: { $0.wodId != nil }) {
@@ -73,53 +34,68 @@ struct SessionView: View {
                     Button("Delete session", systemImage: "trash", role: .destructive) { isDeleting = true }
                 }
                 .disabled(model.isBusy)
+                }
+                if isOpen, model.canFinishInBar(session) {
+                    if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Finish") { finish(session, at: .now) }.disabled(model.isBusy).accessibilityLabel("Finish session") }
+                }
             }
             .sheet(isPresented: $isEditing) { SessionForm(session: session) }
             .sheet(isPresented: $isShowingTimer) { TimerView() }
-            .alert("Delete \(session.name)?", isPresented: $isDeleting) {
-                Button("Cancel", role: .cancel) {}
-                Button("Delete", role: .destructive) { Task { if await model.delete(id) { dismiss() } } }
-            } message: {
-                Text(entries.isEmpty && results.isEmpty ? "Nothing is logged in it."
-                    : "This also deletes \([entries.isEmpty ? nil : counted(entries.count, "lift"), results.isEmpty ? nil : counted(results.count, "WOD")].compactMap(\.self).joined(separator: " and ")). It can't be undone.")
-            }
+            .modifier(DeleteSessionAlert(session: session, isPresented: $isDeleting) { dismiss() })
         } else {
             ContentUnavailableView("This session is gone", systemImage: "calendar.badge.exclamationmark", description: Text("It was deleted."))
         }
     }
+
+    private func finish(_ session: TrainingSession, at end: Date) {
+        model.finish(session, at: end)
+        dismiss()
+    }
+
+    private func closed(_ session: TrainingSession, _ entries: [Entry], _ results: [WodResult]) -> some View {
+        List {
+            Section {
+                Text(session.when)
+                UnsentNote(session: id)
+                if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
+                if let problem = model.problem, model.draft == nil { Problem(problem) }
+            }
+            if !entries.isEmpty { Section("Lifts") { ForEach(entries) { DoneLift(entry: $0) } } }
+            if !results.isEmpty { Section("WODs") { ForEach(results) { DoneWod(result: $0) } } }
+            Section {
+                Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: id) }.fontWeight(.semibold)
+                Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }.fontWeight(.semibold)
+            }
+        }
+    }
 }
 
-private struct StepRow: View {
+/// Something the plan of an open session still has. The main button opens the next one, so that row needs no button.
+struct StepRow: View {
     @Environment(AppModel.self) private var model
     let step: Plan.Step
     let session: TrainingSession
     let log: Log
-
-    /// Opens logging, on the set that was tapped. That does not mark it as done.
-    private func start(_ exercise: Exercise, _ lines: [PlannedSets], at set: Int? = nil) {
-        model.draft = LiftDraft(sessionId: session.id)
-        model.pick(exercise, planned: lines)
-        model.firstSet = set
-    }
+    let isNext: Bool
 
     var body: some View {
-        if case .lift(let id, let lines) = step.item, let exercise = log.exercise(id) {
-            LiftBoard(exercise: exercise, detail: log.lastTime(id, before: session).map { "Last time \(dayText($0.performedOn))" } ?? "First time",
-                      sets: log.plannedSets(exercise, lines: lines, in: session), isDone: false, onTap: { start(exercise, lines, at: $0) }) {
-                Button("Log") { start(exercise, lines) }
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel("Log \(exercise.name)")
+        Group {
+            if case .lift(let id, let lines) = step.item, let exercise = log.exercise(id) {
+                LiftBoard(exercise: exercise, detail: log.lastTime(id, before: session).map { "Last time \(dayText($0.performedOn))" } ?? "First time",
+                          sets: log.plannedSets(exercise, lines: lines, in: session), isDone: false, current: isNext ? 0 : nil, onTap: { model.begin(step, in: session, at: $0) }) { log(exercise.name) }
+            } else if case .wod(let id) = step.item, let wod = log.wod(id) {
+                HStack {
+                    InfoRow(title: wod.name, detail: "WOD · \(firstLines(wod.description))")
+                    log(wod.name)
+                }
             }
-            .swipeActions { Button("Skip") { model.skip(step) } }
-        } else if case .wod(let id) = step.item, let wod = log.wod(id) {
-            HStack {
-                InfoRow(title: wod.name, detail: "WOD · \(firstLines(wod.description))")
-                Button("Log") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now), wod: wod) }
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel("Log \(wod.name)")
-            }
-            .swipeActions { Button("Skip") { model.skip(step) } }
         }
+        .swipeActions { Button("Skip") { model.skip(step) } }
+    }
+
+    @ViewBuilder private func log(_ name: String) -> some View {
+        if !isNext { Button("Log") { model.begin(step, in: session) }.buttonStyle(.bordered).accessibilityLabel("Log \(name)") }
     }
 }
 

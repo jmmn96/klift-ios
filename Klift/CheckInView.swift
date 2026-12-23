@@ -26,11 +26,13 @@ struct CheckInView: View {
                             HStack { Label("Fill in from my words", systemImage: "text.badge.checkmark"); if isReading { Spacer(); ProgressView() } }
                         }
                         .disabled(isReading || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        if let note { Text(note).foregroundStyle(.secondary) }
+                        if let note { Text(note).foregroundStyle(Color.quiet) }
                     } header: {
                         Text("How do you feel?")
                     } footer: {
-                        Text("Apple's model on this iPhone reads your words and fills in the answers below. Check them: it can be wrong. Your words are not sent or kept.")
+                        Note {
+                            Text("Apple's model on this iPhone reads your words and fills in the answers below. Check them: it can be wrong. Your words are not sent or kept.")
+                        }
                     }
                 }
                 Section {
@@ -47,7 +49,7 @@ struct CheckInView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(name(advice.change)).font(.title2.weight(.semibold))
-                        ForEach(advice.why, id: \.self) { Text($0).foregroundStyle(.secondary) }
+                        ForEach(advice.why, id: \.self) { Text($0).foregroundStyle(Color.quiet) }
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
@@ -57,7 +59,9 @@ struct CheckInView: View {
                 } header: {
                     Text("Today: \(workout.body.name)")
                 } footer: {
-                    Text("Fixed rules, not AI, and no medical advice. Only today's run changes.")
+                    Note {
+                        Text("Fixed rules, not AI, and no medical advice. Only today's run changes.")
+                    }
                 }
             }
             .disabled(model.isBusy)
@@ -81,12 +85,14 @@ struct CheckInView: View {
             }
             Picker("Gym for your legs", selection: $me.legs) { ForEach(LegLoad.allCases) { Text($0.name).tag($0) } }
         } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if sleepIsFromHealth {
-                    let usual = me.usualSleep.map { " Usual for you: \(hours($0))." } ?? ""
-                    Text("Your sleep comes from Apple Health." + usual)
+            Note {
+                VStack(alignment: .leading, spacing: 4) {
+                    if sleepIsFromHealth {
+                        let usual = me.usualSleep.map { " Usual for you: \(hours($0))." } ?? ""
+                        Text("Your sleep comes from Apple Health." + usual)
+                    }
+                    Text("The gym comes from your log of yesterday and today, against your own leg days. You can change both.")
                 }
-                Text("The gym comes from your log of yesterday and today, against your own leg days. You can change both.")
             }
         }
     }

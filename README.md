@@ -40,6 +40,7 @@ Without a server the tests are skipped. CI does not run them:
     TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
       -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'
 
+`KLIFT_HOURS_LATER=5` makes a debug build think it is five hours later, for a session you forgot to finish.
 Debug builds also use that server when `KLIFT_LOCAL_SERVER` is set in the scheme's environment, until you sign out.
 
 ## Layout

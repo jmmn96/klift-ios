@@ -17,7 +17,7 @@ struct RestBar: View {
                         } else {
                             RestTime(timer: timer).font(.title3.weight(.semibold)).frame(minWidth: 52, alignment: .leading)
                         }
-                        Text(timer.isPaused ? "Paused" : timer.label).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text(timer.isPaused ? "Paused" : timer.label).font(.footnote).foregroundStyle(Color.quiet).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
@@ -40,12 +40,17 @@ struct RestBar: View {
     }
 }
 
-/// Puts the running timer above the tab bar: in the bar's own glass where the system can hide it when there is
-/// none (iOS 26.1), else above the content.
+/// Above the tab bar: the running timer with its controls, else the way back to an open session.
+private struct BottomBar: View {
+    var body: some View { if RestClock.shared.timer != nil { RestBar() } else { LiveBar() } }
+}
+
+/// Puts that bar in the tab bar's own glass where the system can hide it when there is none (iOS 26.1), else above the content.
 struct RestAccessory: ViewModifier {
+    @Environment(AppModel.self) private var model
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: RestClock.shared.timer != nil) { RestBar() }
+            content.tabViewBottomAccessory(isEnabled: RestClock.shared.timer != nil || model.isAwayFromSession) { BottomBar() }
         } else {
             content
         }
@@ -53,11 +58,12 @@ struct RestAccessory: ViewModifier {
 }
 
 struct RestInset: ViewModifier {
+    @Environment(AppModel.self) private var model
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
             content
         } else {
-            content.safeAreaInset(edge: .bottom) { RestBar().background(.bar) }
+            content.safeAreaInset(edge: .bottom) { if RestClock.shared.timer != nil || model.isAwayFromSession { BottomBar().background(.bar) } }
         }
     }
 }
@@ -125,7 +131,9 @@ struct TimerView: View {
                         .disabled(model.isBusy)
                         if let problem = model.problem { Problem(problem) }
                     } footer: {
-                        Text("Starts when you tick a set, if the exercise has no rest time of its own. Warm-up sets rest 1:00.")
+                        Note {
+                            Text("Starts when you tick a set, if the exercise has no rest time of its own. Warm-up sets rest 1:00.")
+                        }
                     }
                 }
             }
