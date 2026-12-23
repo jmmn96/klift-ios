@@ -98,11 +98,14 @@ final class KliftTests: XCTestCase {
     func testContrast() throws {
         try launch()
         sleep(4) // the pictures of the lifts are made once, on the first launch
-        var failed: [String] = [], faint: [String] = []
+        var failed: [String] = [], faint: [String] = [], hidden: [String] = []
         func check(_ screen: String) throws {
+            // iOS fades rows out as they slide under the see-through tab bar, from about 60 points above it
+            let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : .infinity
             try app.performAccessibilityAudit(for: .contrast) { issue in
-                let line = "\(screen): “\(issue.element?.label.prefix(60) ?? "no element")” \(issue.compactDescription)"
-                if issue.detailedDescription.contains("unless font size is larger") { faint.append(line) } else { failed.append(line) }
+                let frame = issue.element?.frame ?? .zero
+                let line = "\(screen): “\(issue.element?.label.prefix(60) ?? "no element")” \(issue.compactDescription), y \(Int(frame.minY))–\(Int(frame.maxY)), bar at \(end)"
+                if frame.maxY > end { hidden.append(line) } else if issue.detailedDescription.contains("unless font size is larger") { faint.append(line) } else { failed.append(line) }
                 return true // collected, so that one run shows every problem on every screen
             }
         }
@@ -120,10 +123,10 @@ final class KliftTests: XCTestCase {
         startEmptySession("Contrast")
         XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
         try check("Session")
-        let report = XCTAttachment(string: (["Too faint:"] + failed + ["", "Only for larger text:"] + faint).joined(separator: "\n"))
+        let report = XCTAttachment(string: (["Too faint:"] + failed + ["", "Only for larger text:"] + faint + ["", "Under the tab bar:"] + hidden).joined(separator: "\n"))
         (report.name, report.lifetime) = ("contrast", .keepAlways)
         add(report)
-        print("CONTRAST \(failed.count) failed, \(faint.count) only for larger text")
+        print("CONTRAST \(failed.count) failed, \(faint.count) only for larger text, \(hidden.count) under the tab bar")
         XCTAssert(failed.isEmpty, failed.joined(separator: "\n"))
     }
 
