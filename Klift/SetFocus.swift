@@ -80,7 +80,7 @@ struct SetFocus: View {
                     Text(exercise.name).font(.title2.weight(.semibold)).multilineTextAlignment(.leading)
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
                 }
-                Text(lastTime).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                Text(lastTime).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) // two lines push the row above the main button under it
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
