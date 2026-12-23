@@ -84,6 +84,8 @@ func dayText(_ day: String) -> String {
 
 func shortDay(_ day: String) -> String { calendarDate(day)?.formatted(.dateTime.day().month(.abbreviated)) ?? day }
 
+func clockTime(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+
 func duration(_ minutes: Int) -> String {
     minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h" + (minutes % 60 > 0 ? " \(minutes % 60) min" : "")
 }
@@ -93,10 +95,9 @@ func counted(_ count: Int, _ word: String) -> String { "\(count) \(word)\(count 
 extension TrainingSession {
     /// "Sat 19 Dec · 17:30–18:44 · 1 h 14 min"
     var when: String {
-        func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
         var parts = [dayText(performedOn)]
-        if let startedAt, let endedAt, let minutes { parts += ["\(time(startedAt))–\(time(endedAt))", duration(minutes)] }
-        else if let startedAt { parts.append("Started \(time(startedAt))") }
+        if let startedAt, let endedAt, let minutes { parts += ["\(clockTime(startedAt))–\(clockTime(endedAt))", duration(minutes)] }
+        else if let startedAt { parts.append("Started \(clockTime(startedAt))") }
         return parts.joined(separator: " · ")
     }
 }

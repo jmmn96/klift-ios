@@ -5,12 +5,12 @@ final class KliftTests: XCTestCase {
     @MainActor private lazy var app = XCUIApplication()
 
     @MainActor
-    private func launch() throws {
+    private func launch(showing first: XCUIElement? = nil) throws {
         guard let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"] else { throw XCTSkip("no local server") }
         continueAfterFailure = false
         app.launchEnvironment["KLIFT_LOCAL_SERVER"] = server
         app.launch()
-        XCTAssert(app.tabBars.buttons["Train"].waitForExistence(timeout: 20))
+        XCTAssert((first ?? app.tabBars.buttons["Train"]).waitForExistence(timeout: 20))
     }
 
     @MainActor
@@ -225,14 +225,132 @@ final class KliftTests: XCTestCase {
 
     /// Straight to the test server, for what is set up before the app opens.
     @MainActor
-    private func send(_ method: String, _ path: String, _ body: [String: Any]) async throws {
+    @discardableResult
+    private func send(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> [String: Any] {
         guard let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].flatMap(URL.init(string:)) else { throw XCTSkip("no local server") }
         var request = URLRequest(url: server.appending(path: "api/v1/" + path))
         request.httpMethod = method
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let (_, answer) = try await URLSession.shared.data(for: request)
+        let (data, answer) = try await URLSession.shared.data(for: request)
         XCTAssertLessThan((answer as? HTTPURLResponse)?.statusCode ?? 500, 300)
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    /// An open session that started 40 minutes ago, with one lift that was just saved.
+    @MainActor
+    private func startOnServer(_ name: String) async throws -> (id: String, saved: Date) {
+        let log = try await send("GET", "bootstrap"), exercises = try XCTUnwrap(log["exercises"] as? [[String: Any]])
+        let deadlift = try XCTUnwrap(exercises.first { $0["name"] as? String == "Deadlift" }?["id"])
+        let start = Date.now.addingTimeInterval(-40 * 60)
+        let session = try await send("POST", "sessions", ["performed_on": Date.now.formatted(.iso8601.year().month().day()), "title": name, "started_at": start.formatted(.iso8601)])
+        let id = try XCTUnwrap(session["id"] as? String)
+        let lift = try await send("POST", "entries", ["session_id": id, "exercise_id": deadlift, "sets": [["weight_kg": 140, "reps": 5]]])
+        return (id, try XCTUnwrap(time(lift["created_at"])))
+    }
+
+    private func time(_ value: Any?) -> Date? { (value as? String).flatMap { try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: $0.contains("."))) } }
+
+    /// The end of a session on the server, once it has one.
+    @MainActor
+    private func savedEnd(of session: String) async throws -> Date? {
+        for _ in 0..<20 {
+            if let end = time(try await send("GET", "sessions/" + session)["ended_at"]) { return end }
+            try await Task.sleep(for: .seconds(1))
+        }
+        return nil
+    }
+
+    /// Finishing and deleting work without a connection, survive closing the app, and arrive later (klift ADR 0042).
+    @MainActor
+    func testFinishWithoutAConnection() async throws {
+        let (id, _) = try await startOnServer("Evening"), nowhere = "http://localhost:9"
+        try launch(showing: app.buttons["Finish session"]) // the app opens on the open session
+        sleep(3) // the copy is written a moment after the log came in
+        let server = app.launchEnvironment["KLIFT_LOCAL_SERVER"]
+        func open(_ address: String?) {
+            app.terminate()
+            app.launchEnvironment["KLIFT_LOCAL_SERVER"] = address
+            app.launch()
+        }
+        open(nowhere)
+        XCTAssert(app.buttons["Finish session"].waitForExistence(timeout: 10))
+        app.buttons["Finish session"].tap()
+        let tapped = Date.now
+        XCTAssert(app.staticTexts["Evening done"].waitForExistence(timeout: 2))
+        XCTAssert(app.staticTexts["Not saved yet. Klift keeps trying."].waitForExistence(timeout: 5))
+        shot("1 summary, not saved yet")
+        closeSummary()
+        let note = app.staticTexts["Evening is finished on this iPhone, but not saved yet. Klift keeps trying."]
+        XCTAssert(note.waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Evening done"].exists)
+        shot("2 today, not saved yet")
+        let before = try await send("GET", "sessions/" + id)
+        XCTAssert(before["ended_at"] is NSNull)
+
+        open(nowhere) // still finished after closing the app
+        XCTAssert(note.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Continue Evening"].exists)
+        open(server)
+        let end = try await savedEnd(of: id)
+        XCTAssertEqual(try XCTUnwrap(end).timeIntervalSince(tapped), 0, accuracy: 5) // when it was tapped, not when it arrived
+        XCTAssert(note.waitForNonExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Evening done"].exists)
+        sleep(2)
+
+        open(nowhere)
+        XCTAssert(app.buttons["Look back"].waitForExistence(timeout: 10))
+        app.buttons["Look back"].tap()
+        app.navigationBars.buttons["More"].tap()
+        app.buttons["Delete session"].tap()
+        XCTAssert(app.staticTexts["This also deletes 1 lift. It can't be undone."].waitForExistence(timeout: 5))
+        app.alerts.buttons["Delete"].tap()
+        XCTAssert(app.staticTexts["Evening is deleted on this iPhone, but not saved yet. Klift keeps trying."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Evening done"].exists)
+        shot("3 deleted, not saved yet")
+        open(server)
+        XCTAssert(app.tabBars.buttons["Train"].waitForExistence(timeout: 10))
+        var ids: [String] = [id]
+        for _ in 0..<20 where ids.contains(id) {
+            try await Task.sleep(for: .seconds(1))
+            ids = (try await send("GET", "bootstrap")["sessions"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+        }
+        XCTAssertFalse(ids.contains(id))
+        XCTAssertEqual(ids.count, 5) // only that one
+    }
+
+    /// Nothing new for three hours: Klift asks, and never saves the time in between (klift ADR 0042).
+    @MainActor
+    func testForgottenSession() async throws {
+        let (id, saved) = try await startOnServer("Evening")
+        let finish = button(startingWith: "Finish at "), ask = app.staticTexts["Still training?"]
+        app.launchEnvironment["KLIFT_HOURS_LATER"] = "5"
+        try launch(showing: finish)
+        XCTAssert(ask.exists)
+        XCTAssertFalse(app.buttons["Finish session"].exists)
+        shot("1 forgotten session")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(finish.waitForExistence(timeout: 5) && finish.isHittable)
+        shot("2 forgotten card")
+        openTab("Records")
+        XCTAssert(app.buttons["Back to Evening"].waitForExistence(timeout: 5))
+        shot("3 forgotten bar")
+        openTab("Train")
+
+        app.buttons["Carry on"].tap()
+        XCTAssert(app.buttons["Continue Evening"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launchEnvironment["KLIFT_HOURS_LATER"] = "7"
+        try launch(showing: app.buttons["Finish session"]) // two hours after going on: no question
+        XCTAssertFalse(ask.exists)
+        app.terminate()
+        app.launchEnvironment["KLIFT_HOURS_LATER"] = "20"
+        try launch(showing: finish)
+        finish.tap()
+        XCTAssert(app.staticTexts["Evening done"].waitForExistence(timeout: 2))
+        shot("4 forgotten summary")
+        let end = try await savedEnd(of: id)
+        XCTAssertEqual(try XCTUnwrap(end).timeIntervalSince(saved), 0, accuracy: 1) // the last lift, not 20 hours later
     }
 
     /// One place for what you did and what you plan (klift ADR 0037).

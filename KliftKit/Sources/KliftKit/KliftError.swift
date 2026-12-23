@@ -12,6 +12,15 @@ public enum KliftError: Error, Equatable {
     case refused(String)
     case badAnswer
     case locked
+
+    /// The server understood it and said no: the same again gets the same answer.
+    public var isFinal: Bool {
+        switch self {
+        case .refused: true
+        case .server(let status): (400..<500).contains(status) && ![408, 429].contains(status)
+        default: false
+        }
+    }
 }
 
 extension KliftError: LocalizedError {
