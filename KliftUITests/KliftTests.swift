@@ -91,6 +91,143 @@ final class KliftTests: XCTestCase {
         shot("z csv")
     }
 
+    /// From the first questions to an accepted plan and a logged run (klift ADR 0033).
+    @MainActor
+    func testRunsAndPlan() throws {
+        try launch()
+        let isNew = app.buttons["Set up"].waitForExistence(timeout: 3)
+        if isNew {
+            XCTAssert(app.buttons["Not now"].exists)
+            shot("A help card")
+            app.buttons["Set up"].tap()
+        } else {
+            app.navigationBars.buttons["Settings"].tap()
+            button(startingWith: "Your training").tap()
+        }
+        XCTAssert(button(startingWith: "Weights only").waitForExistence(timeout: 5))
+        XCTAssert(!app.steppers.firstMatch.exists) // only a run plan needs the other questions
+        button(startingWith: "Klift plans my runs").tap()
+        for day in ["CrossFit on Monday", "CrossFit on Wednesday", "CrossFit on Friday"] {
+            scrollTo(app.buttons[day])
+            app.buttons[day].tap()
+        }
+        fill("Km a week now", "3")
+        fill("Longest run now, km", "3")
+        shot("B questions")
+        pickGoal("10 km")
+        scrollTo(app.switches["There is a race date"])
+        app.switches["There is a race date"].switches.firstMatch.tap()
+        XCTAssert(app.datePickers.firstMatch.waitForExistence(timeout: 5))
+        shot("C goal")
+        app.navigationBars["Your training"].buttons["Save"].tap()
+        if !isNew {
+            app.buttons["Done"].firstMatch.tap()
+            scrollTo(button(startingWith: "See the runs"))
+            button(startingWith: "See the runs").tap()
+        }
+        // The race is far beyond the training: the app says so, and it can still be accepted
+        XCTAssert(app.staticTexts["This race is far for this plan"].waitForExistence(timeout: 15))
+        XCTAssert(button(startingWith: "Accept ").exists)
+        shot("D race too far")
+        app.buttons["Change goal or date"].tap()
+        XCTAssert(app.buttons["CrossFit on Monday"].waitForExistence(timeout: 5))
+        fill("Km a week now", "24", isFilled: true)
+        fill("Longest run now, km", "120", isFilled: true)
+        app.navigationBars["Your training"].buttons["Save"].tap()
+        XCTAssert(app.alerts["Not saved"].waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+        fill("Longest run now, km", "12", isFilled: true)
+        pickGoal("Half marathon")
+        app.navigationBars["Your training"].buttons["Save"].tap()
+        XCTAssert(app.staticTexts["This race is far for this plan"].waitForNonExistence(timeout: 15))
+        XCTAssert(button(startingWith: "Long run").waitForExistence(timeout: 15))
+        shot("E plan")
+        // Change one run: Klift's name for it no longer fits
+        button(startingWith: "Long run").tap()
+        XCTAssert(app.navigationBars["Change run"].waitForExistence(timeout: 5))
+        fill("Distance in km", "9", isFilled: true)
+        app.navigationBars["Change run"].buttons["Save"].tap()
+        XCTAssert(button(startingWith: "Long run 9 km").waitForExistence(timeout: 5))
+        button(startingWith: "Accept ").tap()
+        // It is on the schedule, and it is not training
+        XCTAssert(app.staticTexts["Still planned"].waitForExistence(timeout: 15) || app.buttons["Later week"].exists)
+        app.buttons["Later week"].tap()
+        XCTAssert(app.staticTexts["Next week"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["planned"].exists && app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'to run'")).firstMatch.exists)
+        shot("F next week")
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        shot("G train with schedule")
+    }
+
+    /// A run by hand: it counts as a trained day, can be found, changed and deleted.
+    @MainActor
+    func testLogARun() throws {
+        try launch()
+        if app.buttons["Set up"].waitForExistence(timeout: 3) { app.buttons["Set up"].tap() } else {
+            app.navigationBars.buttons["Settings"].tap()
+            button(startingWith: "Your training").tap()
+        }
+        XCTAssert(button(startingWith: "Weights and runs").waitForExistence(timeout: 5))
+        button(startingWith: "Weights and runs").tap()
+        app.navigationBars["Your training"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Your training"].waitForNonExistence(timeout: 10))
+        if app.navigationBars["Settings"].exists {
+            XCTAssert(app.switches["Read runs from Apple Health"].waitForExistence(timeout: 10))
+            shot("L settings")
+            app.navigationBars["Settings"].buttons["Done"].tap()
+        }
+        XCTAssert(app.buttons["Not now"].waitForNonExistence(timeout: 5))
+        XCTAssert(!button(startingWith: "See the runs").exists) // this level plans its own week
+        scrollTo(app.buttons["Log a run"])
+        app.buttons["Log a run"].tap()
+        app.navigationBars["Log a run"].buttons["Save"].tap()
+        XCTAssert(app.staticTexts["Enter the distance in km"].waitForExistence(timeout: 5))
+        fill("Distance in km", "8.2")
+        fill("Minutes", "45")
+        fill("Seconds", "6")
+        shot("H run")
+        app.navigationBars["Log a run"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Log a run"].waitForNonExistence(timeout: 10))
+        openTab("History")
+        XCTAssert(button(startingWith: "Easy run").waitForExistence(timeout: 5))
+        XCTAssert(button(containing: "5:30 /km").exists)
+        shot("I history")
+        openTab("Train")
+        scrollUpTo(button(containing: "trained this week"))
+        shot("J week card")
+        openTab("History")
+        button(startingWith: "Easy run").tap()
+        scrollTo(app.buttons["Delete run"])
+        app.buttons["Delete run"].tap()
+        sleep(1)
+        app.buttons.matching(NSPredicate(format: "label == 'Delete run'")).allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssert(button(startingWith: "Easy run").waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func fill(_ field: String, _ text: String, isFilled: Bool = false) {
+        let element = app.textFields.matching(NSPredicate(format: "label CONTAINS %@", field)).firstMatch
+        scrollTo(element)
+        if isFilled { element.tap(withNumberOfTaps: 3, numberOfTouches: 1) } else { element.tap() } // three taps select what is there
+        element.typeText(text)
+    }
+
+    @MainActor
+    private func pickGoal(_ goal: String) {
+        let picker = button(startingWith: "Goal")
+        scrollTo(picker)
+        picker.tap()
+        XCTAssert(app.buttons[goal].waitForExistence(timeout: 5))
+        app.buttons[goal].firstMatch.tap()
+    }
+
+    @MainActor
+    private func scrollUpTo(_ element: XCUIElement) {
+        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeDown() }
+        XCTAssert(element.isHittable)
+    }
+
     /// The suggestion is the main button; an empty session is in the menu.
     @MainActor
     private func startEmptySession(_ name: String) {

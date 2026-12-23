@@ -11,6 +11,9 @@ Why it is native, and what the first version covers: ADR 0026 in the `klift` rep
    Git ignores this file.
 3. Open `Klift.xcodeproj`, choose a simulator or your iPhone, and press Run.
 
+The app reads runs from Apple Health, so the first build for an iPhone needs your Apple Account in Xcode → Settings → Accounts.
+Apple lists Health for free accounts too.
+
 With a free Apple ID the app stops opening after 7 days. Run it again from Xcode to renew it.
 
 ## Tests
@@ -23,7 +26,7 @@ one. `seed.py` replaces that server's log with test data; it only talks to local
 Without a server the tests are skipped. CI does not run them:
 
     xcrun simctl uninstall booted com.jmmn96.klift   # or a half-written draft opens first
-    python3 KliftUITests/seed.py http://localhost:8000
+    python3 KliftUITests/seed.py http://localhost:8000   # before every test: each one expects a new log
     TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
       -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'
 

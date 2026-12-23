@@ -1,0 +1,191 @@
+import KliftKit
+import SwiftUI
+
+/// What is planned and still to do, with what you can do with it.
+struct PlannedRow: View {
+    @Environment(AppModel.self) private var model
+    let workout: PlannedWorkout
+    let log: Log
+    /// The day in front, for lists of more than one day.
+    var day: String?
+    @State private var isEditing = false
+
+    var body: some View {
+        let plan = workout.body, routine = plan.routineId.flatMap { id in log.routines.first { $0.id == id } }
+        HStack {
+            Image(systemName: plan.kind.symbol).foregroundStyle(.secondary).frame(width: 28).accessibilityHidden(true)
+            InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
+                    detail: ["Planned", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+            Menu {
+                if plan.kind == .run {
+                    Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) }
+                } else {
+                    if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
+                    Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } }
+                }
+                Button("Skip", systemImage: "forward.end") { Task { await model.mark(workout, "skipped") } }
+                Button("Change", systemImage: "pencil") { isEditing = true }
+                Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } }
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+            }
+            .accessibilityLabel("Options for \(plan.name)")
+            .disabled(model.isBusy)
+        }
+        .sheet(isPresented: $isEditing) { PlanEditor(plan, title: "Change plan") { await model.save($0, id: workout.id) } }
+    }
+}
+
+extension PlannedKind {
+    var symbol: String { switch self { case .gym: "dumbbell"; case .crossfit: "stopwatch"; case .run: "figure.run"; case .other: "calendar" } }
+}
+
+/// Puts something on the schedule, or changes it. `onSave` says if it worked.
+struct PlanEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var plan: PlannedBody
+    @State private var distance: String
+    @State private var problem: String?
+    private let title: String
+    private let kindIsFixed: Bool
+    private let onSave: (PlannedBody) async -> Bool
+
+    init(_ plan: PlannedBody, title: String, kindIsFixed: Bool = false, onSave: @escaping (PlannedBody) async -> Bool) {
+        _plan = State(initialValue: plan)
+        _distance = State(initialValue: plan.distanceM.map { plain(Double($0) / 1000) } ?? "")
+        (self.title, self.kindIsFixed, self.onSave) = (title, kindIsFixed, onSave)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let problem = problem ?? model.problem { Text(problem).foregroundStyle(.red) }
+                Section {
+                    if !kindIsFixed { Picker("What", selection: $plan.kind) { ForEach(PlannedKind.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
+                    DatePicker("Date", selection: Binding { calendarDate(plan.plannedOn) ?? .now } set: { plan.plannedOn = calendarDay($0) }, displayedComponents: .date)
+                }
+                if plan.kind == .run {
+                    Section {
+                        Picker("Kind", selection: Binding { plan.runKind ?? .easy } set: { plan.change(distance: plan.distanceM, $0) }) {
+                            ForEach(RunKind.allCases) { Text($0 == .other ? "Other" : $0.name).tag($0) }
+                        }
+                        LabeledContent("Distance in km") { TextField("8", text: $distance).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
+                        if !plan.steps.isEmpty { Text(plan.stepText).foregroundStyle(.secondary) }
+                    } footer: {
+                        if !plan.steps.isEmpty { Text("With another kind or distance, these steps go away.") }
+                    }
+                } else if plan.kind == .gym, let routines = model.log?.routines, !routines.isEmpty {
+                    Picker("Routine", selection: $plan.routineId) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(routines) { Text($0.name).tag(UUID?.some($0.id)) }
+                    }
+                }
+                Section("Optional") {
+                    TextField("Name", text: $plan.title)
+                    TextField("Notes", text: $plan.notes, axis: .vertical)
+                }
+            }
+            .disabled(model.isBusy)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save() } }.disabled(model.isBusy) }
+            }
+        }
+        .onAppear { model.problem = nil }
+    }
+
+    private func save() async {
+        problem = nil
+        if plan.kind == .run {
+            let text = distance.trimmingCharacters(in: .whitespaces), km = parseNumber(text)
+            guard text.isEmpty || km.map({ (0.1...500).contains($0) }) == true else { problem = "Check the distance"; return }
+            plan.change(distance: km.map { Int(($0 * 1000).rounded()) }, plan.runKind ?? .easy)
+        }
+        if await onSave(plan) { dismiss() }
+    }
+}
+
+/// Klift's proposal. Nothing is saved until you accept it.
+struct RunPlanView: View {
+    private struct Item: Identifiable { let id = UUID(); var body: PlannedBody }
+
+    @Environment(AppModel.self) private var model
+    @State private var items: [Item]?
+    @State private var start = calendarDay(.now)
+    @State private var editing: Item?
+    @State private var isChangingGoal = false
+
+    var body: some View {
+        List {
+            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+            if let items, let log = model.log {
+                if let gap = log.raceGap(in: items.map(\.body), now: .now) {
+                    Section {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("This race is far for this plan", systemImage: "exclamationmark.triangle.fill").font(.headline)
+                            Text("Your longest run before it is \(kilometres(gap.longest)). The race is \(kilometres(gap.race)). A later date or a shorter goal gives you more time to build up. You can still use this plan.")
+                            Button("Change goal or date") { isChangingGoal = true }.buttonStyle(.bordered)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+                if items.isEmpty { ContentUnavailableView("No runs to plan", systemImage: "figure.run", description: Text("There is no room for a run before your race. Change your goal or the number of runs.")) }
+                ForEach(weeks(items), id: \.monday) { week in
+                    Section {
+                        ForEach(week.items) { item in
+                            Button { editing = item } label: {
+                                InfoRow(title: item.body.name, detail: [dayText(item.body.plannedOn), item.body.stepText].filter { !$0.isEmpty }.joined(separator: " · "))
+                            }
+                            .tint(.primary)
+                            .swipeActions { Button("Remove") { self.items?.removeAll { $0.id == item.id } }.tint(.red) }
+                        }
+                    } header: {
+                        LabeledContent("Week of \(shortDay(week.monday))", value: kilometres(week.items.reduce(0) { $0 + ($1.body.distanceM ?? 0) }))
+                    }
+                }
+                Section { Button("Change my answers") { isChangingGoal = true } } footer: {
+                    Text(log.hasRunPlan(now: .now) ? "This takes the place of the runs Klift planned from today on. What you planned yourself stays." : "Tap a run to change it, or swipe to remove it. Nothing is saved until you accept.")
+                }
+            } else if model.problem == nil {
+                HStack(spacing: 12) { ProgressView(); Text("Fitting runs around your week…").foregroundStyle(.secondary) }
+            } else {
+                Button("Try again") { Task { await load() } }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let items, !items.isEmpty {
+                Button { Task { await accept(items) } } label: { Text("Accept \(counted(items.count, "run"))").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }
+                    .mainAction().disabled(model.isBusy).padding(.horizontal).padding(.bottom, 8)
+            }
+        }
+        .navigationTitle("Run plan")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if items == nil { await load() } }
+        .sheet(item: $editing) { item in
+            PlanEditor(item.body, title: "Change run", kindIsFixed: true) { changed in
+                if let i = items?.firstIndex(where: { $0.id == item.id }) { items?[i].body = changed }
+                items?.sort { $0.body.plannedOn < $1.body.plannedOn }
+                return true
+            }
+        }
+        .sheet(isPresented: $isChangingGoal) { HelpForm(model.log?.profile) { _ in Task { await load() } } }
+    }
+
+    private func weeks(_ items: [Item]) -> [(monday: String, items: [Item])] {
+        Dictionary(grouping: items) { monday(of: $0.body.plannedOn) }.map { ($0.key, $0.value) }.sorted { $0.monday < $1.monday }
+    }
+
+    private func load() async {
+        items = nil
+        start = calendarDay(.now)
+        items = await model.proposal(from: start)?.map { Item(body: $0) }
+    }
+
+    private func accept(_ items: [Item]) async {
+        if await model.accept(items.map(\.body), from: start) { model.trainPath = [.week] }
+    }
+}

@@ -7,6 +7,8 @@ struct TrainView: View {
     @State private var isNaming = false
     @State private var isAddingPast = false
     @State private var name = ""
+    @State private var isAskingHelp = false
+    @State private var isPlanning = false
 
     var body: some View {
         List {
@@ -24,7 +26,9 @@ struct TrainView: View {
                     }
                 }
                 if let problem = model.problem, !model.isCopy { Text(problem).foregroundStyle(.red) }
+                if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
                 Section { NavigationLink(value: Route.week) { WeekCard(log: log) } }
+                if log.showsRuns { schedule(log) }
                 Section { body(due, log) }.listRowSeparator(.hidden)
                 Section { start(due, log) }
                     .listRowBackground(Color.clear)
@@ -74,6 +78,18 @@ struct TrainView: View {
             Button("Start") { Task { await model.startSession(title: name) } }
         }
         .sheet(isPresented: $isAddingPast) { SessionForm(session: nil) }
+        .sheet(isPresented: $isAskingHelp) { HelpForm(nil) { if $0.level == .runs { model.trainPath.append(.runPlan) } } }
+        .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: calendarDay(.now), .run), title: "Add to schedule") { await model.save($0) } }
+    }
+
+    private func schedule(_ log: Log) -> some View {
+        Section("Schedule") {
+            ForEach(log.toDo(on: calendarDay(.now))) { PlannedRow(workout: $0, log: log, day: "Today") }
+            if let next = log.nextPlanned(now: .now) { ForEach(next.workouts) { PlannedRow(workout: $0, log: log, day: dayText(next.day)) } }
+            if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
+            Button("Log a run", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now)) }
+            Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true }
+        }
     }
 
     @ViewBuilder private func body(_ due: DueMuscles, _ log: Log) -> some View {

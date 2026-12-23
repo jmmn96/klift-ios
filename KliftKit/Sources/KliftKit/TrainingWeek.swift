@@ -27,11 +27,15 @@ public struct TrainingWeek: Sendable {
         /// Working sets and WOD results.
         public let sets: Int
         public let wods: Int
+        public let runs: [Run]
+        /// On the schedule and still to do. It never counts as training.
+        public let planned: [PlannedWorkout]
         public var id: String { day }
-        public var isTrained: Bool { !sessions.isEmpty }
+        public var isTrained: Bool { !sessions.isEmpty || !runs.isEmpty }
+        public var runM: Int { runs.reduce(0) { $0 + $1.distanceM } }
 
-        /// How full the day is, for the calendar: 0 for rest, then 1 to 3. Ten sets or a WOD are one step more.
-        public var level: Int { isTrained ? min(3, 1 + sets / 10 + wods) : 0 }
+        /// How full the day is, for the calendar: 0 for rest, then 1 to 3. Ten sets, a WOD or 10 km are one step more.
+        public var level: Int { isTrained ? min(3, 1 + sets / 10 + wods + runM / 10_000) : 0 }
     }
 
     public struct Group: Identifiable, Sendable {
@@ -49,7 +53,9 @@ public struct TrainingWeek: Sendable {
     public let sets: Int
     public let wods: Int
     public let sessions: Int
-    /// Of the sessions that were started and finished.
+    public let runs: Int
+    public let runM: Int
+    /// Of the sessions that were started and finished, and of the runs.
     public let minutes: Int
 
     public var trainedDays: Int { days.count(where: \.isTrained) }
@@ -75,7 +81,8 @@ public struct TrainingWeek: Sendable {
         }
         days = dates.map { day in
             Day(day: day, sessions: sessions.filter { $0.performedOn == day }.reversed(), groups: ranked(perDay[day] ?? [:]),
-                sets: entries.filter { $0.performedOn == day }.reduce(0) { $0 + $1.sets.count { !$0.isWarmup } }, wods: log.results.count { $0.performedOn == day })
+                sets: entries.filter { $0.performedOn == day }.reduce(0) { $0 + $1.sets.count { !$0.isWarmup } }, wods: log.results.count { $0.performedOn == day },
+                runs: log.latestRuns.filter { $0.performedOn == day }.reversed(), planned: log.toDo(on: day))
         }
         let total = perDay.values.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: +) }
         groups = ranked(total).map { group in Group(group: group, sets: total[group]!, days: perDay.values.count { $0[group] != nil }) }
@@ -83,14 +90,16 @@ public struct TrainingWeek: Sendable {
         sets = entries.reduce(0) { $0 + $1.sets.count { !$0.isWarmup } }
         wods = log.results.count { dates.contains($0.performedOn) }
         self.sessions = sessions.count
-        minutes = sessions.compactMap(\.minutes).reduce(0, +)
+        let ran = log.runs.filter { dates.contains($0.performedOn) }
+        (runs, runM) = (ran.count, ran.reduce(0) { $0 + $1.distanceM })
+        minutes = sessions.compactMap(\.minutes).reduce(0, +) + ran.reduce(0) { $0 + $1.durationS } / 60
     }
 }
 
 extension Log {
     /// Training days of the last weeks, oldest first, up to and including `week`.
     public func trainedDays(weeks: Int = 8, upTo week: Int = 0, now: Date) -> [(week: Int, monday: String, days: Int)] {
-        let trained = Set(sessions.map(\.performedOn))
+        let trained = Set(sessions.map(\.performedOn) + runs.map(\.performedOn))
         return ((week - weeks + 1)...week).map { number in
             let dates = thisWeek(now, addingWeeks: number)
             return (number, dates[0], dates.count(where: trained.contains))
@@ -99,8 +108,16 @@ extension Log {
 
     /// The oldest week there is anything in, as a number: 0 is this week.
     public func firstWeek(now: Date) -> Int {
-        guard let first = sessions.map(\.performedOn).min(), let date = calendarDate(first), let monday = calendarDate(thisWeek(now)[0]) else { return 0 }
+        guard let first = (sessions.map(\.performedOn) + runs.map(\.performedOn)).min(), let date = calendarDate(first), let monday = calendarDate(thisWeek(now)[0]) else { return 0 }
         let days = gregorian.dateComponents([.day], from: monday, to: date).day ?? 0
         return min(0, Int((Double(days) / 7).rounded(.down)))
+    }
+}
+
+extension Log {
+    /// The last week there is anything planned in, as a number, and at least four weeks ahead: 0 is this week.
+    public func lastWeek(now: Date) -> Int {
+        guard let last = planned.map(\.body.plannedOn).max(), let date = calendarDate(last), let monday = calendarDate(thisWeek(now)[0]) else { return 4 }
+        return max(4, (gregorian.dateComponents([.day], from: monday, to: date).day ?? 0) / 7)
     }
 }

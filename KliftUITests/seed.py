@@ -45,6 +45,12 @@ for old in call("GET", "bootstrap")["sessions"]:
     call("DELETE", "sessions/" + old["id"])
 for old in call("GET", "routines"):
     call("DELETE", "routines/" + old["id"])
+for old in call("GET", "planned"):
+    call("DELETE", "planned/" + old["id"])
+for old in call("GET", "runs"):
+    call("DELETE", "runs/" + old["id"])
+if call("GET", "profile"):  # it can't be deleted: only a new server shows the first questions as a card
+    call("PUT", "profile", {"level": "lifts"})
 for old in call("GET", "exercises"):
     if old["custom"]:
         call("DELETE", f"exercises/{old['id']}")

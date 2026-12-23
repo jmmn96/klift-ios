@@ -39,6 +39,17 @@ final class AppModel: LiftActions {
         didSet { if routineDraft != oldValue { try? routineDrafts.save(routineDraft) } }
     }
 
+    var runDraft: RunDraft? {
+        didSet { if runDraft != oldValue { try? runDrafts.save(runDraft) } }
+    }
+
+    /// Klift reads runs from Apple Health on this iPhone. Off until you turn it on.
+    private(set) var readsHealth = UserDefaults.standard.bool(forKey: "readsHealth") {
+        didSet { UserDefaults.standard.set(readsHealth, forKey: "readsHealth") }
+    }
+    private(set) var isReadingHealth = false
+    private(set) var healthNote: String?
+
     /// What is left of a routine or a repeated session.
     private(set) var plan: Plan? {
         didSet { if plan != oldValue { try? plans.save(plan) } }
@@ -54,6 +65,7 @@ final class AppModel: LiftActions {
     private var refreshing: Task<Void, any Error>?
     private let wodDrafts = KeptFile<WodDraft>("wod-draft")
     private let routineDrafts = KeptFile<RoutineDraft>("routine-draft")
+    private let runDrafts = KeptFile<RunDraft>("run-draft")
 
     init() {
         let http = LiveHTTP()
@@ -108,6 +120,9 @@ final class AppModel: LiftActions {
             try self.plans.save(nil)
             try self.wodDrafts.save(nil)
             try self.routineDrafts.save(nil)
+            try self.runDrafts.save(nil)
+            for key in ["readsHealth", "deletedHealthRuns", "helpCardClosed"] { UserDefaults.standard.removeObject(forKey: key) }
+            (self.readsHealth, self.healthNote) = (false, nil)
             try await self.account.signOut()
             self.plan = nil
             UserDefaults.standard.removeObject(forKey: "localServer") // debug builds only
@@ -121,7 +136,7 @@ final class AppModel: LiftActions {
         (log, trainPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .train, false, false, nil)
         try? copies.clear()
         UserDefaults.standard.removeObject(forKey: "lastImport")
-        (draft, wodDraft, routineDraft) = (nil, nil, nil)
+        (draft, wodDraft, routineDraft, runDraft) = (nil, nil, nil, nil)
     }
 
     // MARK: The log
@@ -139,6 +154,7 @@ final class AppModel: LiftActions {
                 show(error)
             }
         }
+        await readHealth()
     }
 
     /// Everyone who needs the fresh log at the same moment waits for one answer.
@@ -158,7 +174,7 @@ final class AppModel: LiftActions {
     /// The first log after a launch: back to where you were at the gym, the open session and what was being written.
     /// False for a copy that misses that session: showing it would throw the lift away.
     private func open(_ log: Log, isCopy: Bool) throws -> Bool {
-        let (wod, routine) = (try wodDrafts.load(), try routineDrafts.load())
+        let (wod, routine, run) = (try wodDrafts.load(), try routineDrafts.load(), try runDrafts.load())
         let (kept, plan) = (try drafts.load(), try plans.load()) // before anything is shown: a try again reads them too
         if isCopy, [kept?.sessionId, plan?.sessionId, wod?.sessionId].compactMap(\.self).contains(where: { log.session($0) == nil }) { return false }
         self.log = log
@@ -175,7 +191,9 @@ final class AppModel: LiftActions {
         }
         if draft == nil {
             RestClock.shared.show(nil)
+            // one sheet at a time: the others stay kept, and open the next time
             (wodDraft, routineDraft) = (wod, wod == nil ? routine : nil)
+            if wod == nil, routine == nil { runDraft = run }
         }
         return true
     }
@@ -462,6 +480,107 @@ final class AppModel: LiftActions {
         await run { self.log?.put(try await self.api.setMuscles(choice, of: exercise)) }
     }
 
+    // MARK: Runs and the schedule (klift ADR 0033)
+
+    func saveRun() async {
+        await run {
+            guard let draft = self.runDraft, let log = self.log else { return }
+            let saved = try await self.api.save(draft, in: log) { marked in
+                try await MainActor.run {
+                    try self.runDrafts.save(marked)
+                    self.runDraft = marked
+                }
+            }
+            self.log?.put(saved)
+            self.runDraft = nil
+            // The run is saved by now. If this fails, a run on the planned day still counts as doing it.
+            if let id = draft.plannedId, var plan = self.log?.planned.first(where: { $0.id == id })?.body {
+                plan.status = "done"
+                if let done = try? await self.api.save(plan, id: id, in: log) { self.log?.put(done) }
+            }
+        }
+    }
+
+    func deleteRun() async {
+        await run {
+            guard let id = self.runDraft?.runId else { return }
+            try await self.api.deleteRun(id)
+            // or Apple Health would bring it back
+            if let known = self.log?.runs.first(where: { $0.id == id })?.externalId {
+                UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []) + [known], forKey: "deletedHealthRuns")
+            }
+            self.log?.removeRun(id)
+            self.runDraft = nil
+        }
+    }
+
+    func save(_ profile: TrainingProfile) async -> Bool {
+        await run { self.log?.profile = try await self.api.save(profile) }
+    }
+
+    func proposal(from day: String) async -> [PlannedBody]? {
+        var plan: [PlannedBody]?
+        await run { plan = try await self.api.proposal(from: day) }
+        return plan
+    }
+
+    func accept(_ plan: [PlannedBody], from day: String) async -> Bool {
+        await run { self.log?.accept(try await self.api.accept(plan, from: day), from: day) }
+    }
+
+    @discardableResult
+    func save(_ plan: PlannedBody, id: UUID? = nil) async -> Bool {
+        await run {
+            guard let log = self.log else { return }
+            self.log?.put(try await self.api.save(plan, id: id, in: log))
+        }
+    }
+
+    func mark(_ workout: PlannedWorkout, _ status: String) async {
+        var plan = workout.body
+        plan.status = status
+        await save(plan, id: workout.id)
+    }
+
+    func deletePlanned(_ id: UUID) async {
+        await run {
+            try await self.api.deletePlanned(id)
+            self.log?.removePlanned(id)
+        }
+    }
+
+    func setReadsHealth(_ on: Bool) async {
+        healthNote = nil
+        guard on else { return readsHealth = false }
+        do {
+            try await Health.ask()
+            readsHealth = true
+            await readHealth()
+        } catch {
+            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+        }
+    }
+
+    /// Adds the runs of the last eight weeks that are not in the log. The server stores a run once, so a lost answer does no harm:
+    /// the rest comes in the next time.
+    func readHealth() async {
+        guard readsHealth, !isReadingHealth, !isCopy, let log, log.showsRuns else { return }
+        isReadingHealth = true
+        defer { isReadingHealth = false }
+        do {
+            let found = try await Health.runs(since: Calendar.current.date(byAdding: .day, value: -56, to: .now) ?? .now)
+            let new = log.missing(found, ignored: Set(UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []))
+            for body in new {
+                let run = try await api.add(body)
+                self.log?.put(run)
+            }
+            healthNote = found.isEmpty ? "No runs found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there."
+                : new.isEmpty ? "All your runs are in Klift." : "\(counted(new.count, "run")) added."
+        } catch {
+            healthNote = "Some runs could not be read: \(error.localizedDescription)"
+        }
+    }
+
     // MARK: CSV
 
     func exportLifts() async -> Data? {
@@ -527,11 +646,12 @@ final class AppModel: LiftActions {
         case let error as ASWebAuthenticationSessionError where error.code == .canceledLogin: break
         case KliftError.notSignedIn:
             // What is being written stays on the phone: it opens again after signing in.
-            let (kept, wod, routine) = (draft, wodDraft, routineDraft)
+            let (kept, wod, routine, run) = (draft, wodDraft, routineDraft, runDraft)
             showSignIn()
             if let kept { try? drafts.save(kept) }
             if let wod { try? wodDrafts.save(wod) }
             if let routine { try? routineDrafts.save(routine) }
+            if let run { try? runDrafts.save(run) }
             RestClock.shared.show(status(of: kept, problem: "Open Klift to sign in"))
             problem = KliftError.notSignedIn.localizedDescription
         default: problem = error.localizedDescription

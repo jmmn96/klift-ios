@@ -1,0 +1,201 @@
+import Foundation
+
+public enum PlannedKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case gym, crossfit, run, other
+    public var id: String { rawValue }
+    public var name: String { switch self { case .gym: "Gym"; case .crossfit: "CrossFit"; case .run: "Run"; case .other: "Other" } }
+    public init(from decoder: any Decoder) throws {
+        self = PlannedKind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other
+    }
+}
+
+/// A step of a planned run. Steps with the same block are repeated together.
+public struct RunStep: Codable, Equatable, Sendable {
+    public let block, repeats: Int
+    public let kind: String
+    public let distanceM, durationS: Int?
+
+    var length: String {
+        if let distanceM { return distanceM < 1000 ? "\(distanceM) m" : kilometres(distanceM) }
+        return durationS.map(clock) ?? ""
+    }
+}
+
+/// Something on the schedule, as the server gets it.
+public struct PlannedBody: Codable, Equatable, Sendable {
+    public var plannedOn: String
+    public var kind: PlannedKind
+    public var title = ""
+    public var notes = ""
+    public var routineId: UUID?
+    public var runKind: RunKind?
+    public var distanceM, durationS: Int?
+    public var source = "self"
+    public var status = "planned"
+    public var steps: [RunStep] = []
+
+    public init(on day: String, _ kind: PlannedKind) { (plannedOn, self.kind) = (day, kind) }
+
+    /// Its title, or what it is.
+    public var name: String {
+        if !title.isEmpty { return title }
+        guard kind == .run else { return kind.name }
+        return [(runKind ?? .other).name, distanceM.map(kilometres)].compactMap(\.self).joined(separator: " ")
+    }
+
+    /// "Warm-up 1.5 km · 6 × (400 m, 200 m easy) · Cool-down 1 km"
+    public var stepText: String {
+        var blocks: [[RunStep]] = []
+        for step in steps { if blocks.last?.first?.block == step.block { blocks[blocks.count - 1].append(step) } else { blocks.append([step]) } }
+        return blocks.map { block in
+            let parts = block.map { step in
+                switch step.kind {
+                case "warmup": "Warm-up \(step.length)"
+                case "cooldown": "Cool-down \(step.length)"
+                case "recovery": "\(step.length) easy"
+                default: step.length
+                }
+            }.joined(separator: ", ")
+            guard let times = block.first?.repeats, times > 1 else { return parts }
+            return block.count > 1 ? "\(times) × (\(parts))" : "\(times) × \(parts)"
+        }.joined(separator: " · ")
+    }
+
+    /// Another distance or kind makes it another run: Klift's title and steps no longer fit.
+    public mutating func change(distance metres: Int?, _ kind: RunKind) {
+        guard metres != distanceM || kind != runKind else { return }
+        (distanceM, runKind, title, steps) = (metres, kind, source == "self" ? title : "", [])
+    }
+
+    /// Only what fits its kind goes to the server.
+    func checked() throws -> PlannedBody {
+        var body = self
+        (body.title, body.notes) = (title.trimmed, notes.trimmed)
+        if kind != .run { (body.runKind, body.distanceM, body.durationS, body.steps) = (nil, nil, nil, []) }
+        if kind != .gym { body.routineId = nil }
+        if let distanceM = body.distanceM, !(1...500_000).contains(distanceM) { throw DraftProblem(message: "Check the distance") }
+        return body
+    }
+}
+
+public struct PlannedWorkout: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public var body: PlannedBody
+
+    private enum Key: CodingKey { case id }
+    public init(from decoder: any Decoder) throws {
+        id = try decoder.container(keyedBy: Key.self).decode(UUID.self, forKey: .id)
+        body = try PlannedBody(from: decoder)
+    }
+    public func encode(to encoder: any Encoder) throws {
+        try body.encode(to: encoder)
+        var container = encoder.container(keyedBy: Key.self)
+        try container.encode(id, forKey: .id)
+    }
+}
+
+/// How much help you want. `coach` is the AI level, which the app does not offer yet.
+public enum HelpLevel: String, Codable, CaseIterable, Identifiable, Sendable {
+    case lifts, journal, runs, coach
+    public var id: String { rawValue }
+    public static let offered: [HelpLevel] = [.lifts, .journal, .runs]
+    public init(from decoder: any Decoder) throws {
+        self = HelpLevel(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .runs
+    }
+}
+
+public enum RunGoal: String, Codable, CaseIterable, Identifiable, Sendable {
+    case none, fitness, five = "5k", ten = "10k", half, marathon
+    public var id: String { rawValue }
+    public var name: String {
+        switch self {
+        case .none: "No goal"
+        case .fitness: "Get fitter"
+        case .five: "5 km"
+        case .ten: "10 km"
+        case .half: "Half marathon"
+        case .marathon: "Marathon"
+        }
+    }
+    public var isRace: Bool { self != .none && self != .fitness }
+    public init(from decoder: any Decoder) throws {
+        self = RunGoal(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .none
+    }
+}
+
+/// The answers to the first questions. PUT replaces them all, so what the app doesn't ask (goal time, watch) is sent back as it was.
+public struct TrainingProfile: Codable, Equatable, Sendable {
+    public var level: HelpLevel
+    public var gymDays: [Int] = [] // 1 = Monday
+    public var crossfitDays: [Int] = []
+    public var runsPerWeek = 0
+    public var weeklyRunM, longestRunM: Int?
+    public var goal = RunGoal.none
+    public var goalOn: String?
+    public var goalTimeS: Int?
+    public var watch = "none"
+
+    public init(level: HelpLevel) { self.level = level }
+}
+
+/// The race is far beyond the training: the longest run is under 60% of it.
+public struct RaceGap: Equatable, Sendable { public let longest, race: Int }
+
+extension Log {
+    public var showsRuns: Bool { profile.map { $0.level != .lifts } ?? false }
+    public var plansRuns: Bool { profile.map { $0.level == .runs || $0.level == .coach } ?? false }
+
+    public mutating func put(_ workout: PlannedWorkout) {
+        if let i = planned.firstIndex(where: { $0.id == workout.id }) { planned[i] = workout } else { planned.append(workout) }
+    }
+
+    public mutating func removePlanned(_ id: UUID) { planned.removeAll { $0.id == id } }
+
+    /// An accepted plan takes the place of what Klift planned from `day` on and is still to do, as on the server.
+    public mutating func accept(_ new: [PlannedWorkout], from day: String) {
+        planned.removeAll { $0.body.plannedOn >= day && $0.body.source != "self" && $0.body.status == "planned" }
+        planned += new
+    }
+
+    /// Marked as done, or simply done: a run, a lift or a WOD that day.
+    public func isDone(_ workout: PlannedWorkout) -> Bool {
+        let body = workout.body
+        if body.status != "planned" { return body.status == "done" }
+        switch body.kind {
+        case .run: return runs.contains { $0.performedOn == body.plannedOn }
+        case .gym: return entries.contains { $0.performedOn == body.plannedOn }
+        case .crossfit: return results.contains { $0.performedOn == body.plannedOn }
+        case .other: return false
+        }
+    }
+
+    /// Still to do on that day.
+    public func toDo(on day: String) -> [PlannedWorkout] {
+        planned.filter { $0.body.plannedOn == day && $0.body.status == "planned" && !isDone($0) }
+    }
+
+    /// The first day after today with something on it.
+    public func nextPlanned(now: Date) -> (day: String, workouts: [PlannedWorkout])? {
+        let today = calendarDay(now)
+        guard let day = planned.filter({ $0.body.plannedOn > today && $0.body.status == "planned" }).map(\.body.plannedOn).min() else { return nil }
+        return (day, toDo(on: day))
+    }
+
+    /// Klift's plan reaches past today.
+    public func hasRunPlan(now: Date) -> Bool {
+        planned.contains { $0.body.source != "self" && $0.body.status == "planned" && $0.body.plannedOn > calendarDay(now) }
+    }
+
+    /// Nil when there is no race in the plan, or it is within reach. A long run you did in the last four weeks counts too, so a plan
+    /// for the last week before a race doesn't warn someone who is ready. Before any run is logged, your own answer counts.
+    public func raceGap(in plan: [PlannedBody], now: Date) -> RaceGap? {
+        guard let race = plan.first(where: { $0.runKind == .race })?.distanceM else { return nil }
+        let since = calendarDay(now, addingDays: -28)
+        let done = runs.filter { $0.performedOn >= since }.map(\.distanceM).max() ?? (runs.isEmpty ? profile?.longestRunM : nil) ?? 0
+        let longest = max(done, plan.filter { $0.runKind != .race }.compactMap(\.distanceM).max() ?? 0)
+        return longest * 100 < race * 60 ? RaceGap(longest: longest, race: race) : nil
+    }
+}
+
+/// The Monday of the week a day is in.
+public func monday(of day: String) -> String { calendarDate(day).map { thisWeek($0)[0] } ?? day }

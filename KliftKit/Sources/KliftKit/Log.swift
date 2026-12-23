@@ -152,6 +152,11 @@ public struct Log: Codable, Equatable, Sendable {
     public private(set) var bodyweight: [WeighIn]
     public private(set) var bests: [Int: Bests]
     public var settings: Settings
+    /// Hybrid training (klift ADR 0033). No profile: the first questions are not answered yet.
+    public var profile: TrainingProfile?
+    public internal(set) var runs: [Run]
+    /// The schedule. Never training: nothing here counts.
+    public internal(set) var planned: [PlannedWorkout]
 
     public func exercise(_ id: Int) -> Exercise? { exercises.first { $0.id == id } }
     public func wod(_ id: Int) -> Wod? { wods.first { $0.id == id } }

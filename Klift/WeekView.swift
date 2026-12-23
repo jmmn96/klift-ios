@@ -23,7 +23,7 @@ struct WeekCard: View {
 }
 
 /// A calendar of a few weeks, Monday to Sunday. Only days you trained get a mark: a circle, fuller with more work, and
-/// under it what it was. Today has its own ring. Rest days stay quiet.
+/// under it what it was. A dashed ring is only planned. Today has its own ring. Rest days stay quiet.
 private struct WeekCalendar: View {
     let weeks: [[TrainingWeek.Day]]
 
@@ -57,10 +57,12 @@ private struct DayMark: View {
                 .foregroundStyle(day.level >= 2 ? AnyShapeStyle(.white) : day.isTrained || isToday ? AnyShapeStyle(.primary) : isAhead ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
                 .frame(width: size, height: size)
                 .background { if day.isTrained { Circle().fill(Color.level(day.level)) } }
+                .overlay { if !day.isTrained, !day.planned.isEmpty, day.day >= calendarDay(.now) { Circle().strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])).padding(isToday ? 4 : 0) } }
                 .overlay { if isToday { Circle().strokeBorder(.primary, lineWidth: 2).padding(day.isTrained ? -3 : 0) } }
             HStack(spacing: 2) {
                 if day.sets > 0 { Image(systemName: "dumbbell.fill") }
                 if day.wods > 0 { Image(systemName: "stopwatch.fill") }
+                if !day.runs.isEmpty { Image(systemName: "figure.run") }
             }
             .font(.system(size: 9)).foregroundStyle(.secondary).frame(height: 11)
         }
@@ -102,10 +104,11 @@ private struct GroupChips: View {
     }
 }
 
-/// A week, and the weeks before it. Runs will join it here.
+/// A week, the weeks before it, and with a schedule the weeks ahead.
 struct WeekView: View {
     @Environment(AppModel.self) private var model
     @State private var number = 0
+    @State private var isPlanning = false
 
     var body: some View {
         if let log = model.log {
@@ -113,19 +116,26 @@ struct WeekView: View {
             List {
                 Section { picker(log, week) }
                 Section {
+                    let planned = week.days.flatMap(\.planned), toRun = planned.compactMap(\.body.distanceM).reduce(0, +)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(week.trainedDays)").font(.system(size: 64, weight: .semibold).width(.condensed)).monospacedDigit()
-                        Text(week.trainedDays == 1 ? "day trained" : "days trained").font(.headline)
+                        Text("\(number > 0 ? planned.count : week.trainedDays)").font(.system(size: 64, weight: .semibold).width(.condensed)).monospacedDigit()
+                        Text(number > 0 ? "planned" : week.trainedDays == 1 ? "day trained" : "days trained").font(.headline)
                         Spacer()
-                        Text("\(before.trainedDays) the week before").font(.subheadline).foregroundStyle(.secondary)
+                        if number > 0 { Text(toRun > 0 ? "\(kilometres(toRun)) to run" : "").font(.subheadline).foregroundStyle(.secondary) }
+                        else { Text("\(before.trainedDays) the week before").font(.subheadline).foregroundStyle(.secondary) }
                     }
-                    Figures(items: [("Sessions", "\(week.sessions)"), ("Sets", "\(week.sets)"), ("WODs", "\(week.wods)"), ("Time", week.minutes > 0 ? duration(week.minutes) : "–")])
-                    if number == 0 { Text("This week is still going. The week before had \(counted(before.sets, "set")).").font(.footnote).foregroundStyle(.secondary) }
-                    else { Text("The week before had \(counted(before.sets, "set")).").font(.footnote).foregroundStyle(.secondary) }
+                    if number <= 0 {
+                        Figures(items: [("Sessions", "\(week.sessions)"), ("Sets", "\(week.sets)"), ("WODs", "\(week.wods)"), ("Time", week.minutes > 0 ? duration(week.minutes) : "–")])
+                        if week.runs > 0 || toRun > 0 { Figures(items: [("Runs", "\(week.runs)"), ("Distance", kilometres(week.runM)), ("Still planned", toRun > 0 ? kilometres(toRun) : "–")]) }
+                        Text((number == 0 ? "This week is still going. " : "") + "The week before had \(counted(before.sets, "set")).").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
-                Section("Days") { ForEach(week.days) { day in row(day) } }
-                groups(week)
-                if log.settings.bodyType != nil {
+                Section("Days") {
+                    ForEach(week.days) { day in row(day, log) }
+                    if log.showsRuns, number >= 0 { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
+                }
+                if number <= 0 { groups(week) }
+                if log.settings.bodyType != nil, number <= 0 {
                     Section("On the body") {
                         HStack(spacing: 24) {
                             ForEach([true, false], id: \.self) { isFront in
@@ -136,15 +146,16 @@ struct WeekView: View {
                     }
                 }
                 Section {
-                    WeekGrid(log: log, upTo: number) { number = $0 }
+                    WeekGrid(log: log, upTo: min(0, number)) { number = $0 }
                 } header: {
                     Text("Eight weeks")
                 } footer: {
-                    Text("A stronger red means more work: ten sets or a WOD are one step.")
+                    Text("A stronger red means more work: ten sets, a WOD or 10 km are one step.")
                 }
             }
             .navigationTitle("Your week")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: max(week.days[0].day, calendarDay(.now)), .run), title: "Add to schedule") { await model.save($0) } }
         }
     }
 
@@ -153,19 +164,19 @@ struct WeekView: View {
             Button("Earlier week", systemImage: "chevron.left") { number -= 1 }.disabled(number <= log.firstWeek(now: .now))
             Spacer()
             VStack(spacing: 2) {
-                Text(number == 0 ? "This week" : number == -1 ? "Last week" : "\(-number) weeks ago").font(.headline)
+                Text(number == 0 ? "This week" : number == -1 ? "Last week" : number == 1 ? "Next week" : number > 1 ? "In \(number) weeks" : "\(-number) weeks ago").font(.headline)
                 Text("\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))").font(.subheadline).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            Button("Later week", systemImage: "chevron.right") { number += 1 }.disabled(number >= 0)
+            Button("Later week", systemImage: "chevron.right") { number += 1 }.disabled(number >= (log.showsRuns ? log.lastWeek(now: .now) : 0))
         }
         .labelStyle(.iconOnly).font(.title3.weight(.semibold)).buttonStyle(.borderless)
     }
 
-    @ViewBuilder private func row(_ day: TrainingWeek.Day) -> some View {
+    @ViewBuilder private func row(_ day: TrainingWeek.Day, _ log: Log) -> some View {
         let name = calendarDate(day.day)?.formatted(.dateTime.weekday(.wide)) ?? day.day
-        if day.sessions.isEmpty {
+        if day.sessions.isEmpty, day.runs.isEmpty, day.planned.isEmpty {
             LabeledContent(name) { Text(day.day > calendarDay(.now) ? "" : "Rest") }.foregroundStyle(.secondary)
         } else {
             ForEach(day.sessions) { session in
@@ -174,6 +185,8 @@ struct WeekView: View {
                             value: session.minutes.map(duration) ?? "")
                 }
             }
+            ForEach(day.runs) { RunRow(run: $0, title: name) }
+            ForEach(day.planned) { PlannedRow(workout: $0, log: log, day: name) }
         }
     }
 

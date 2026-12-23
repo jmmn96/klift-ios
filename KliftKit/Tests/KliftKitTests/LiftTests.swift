@@ -23,7 +23,7 @@ func session(_ id: String, _ day: String, started: String = "null", ended: Strin
 let squat = exercise(1, "Back squat", "barbell", ["squat"]), pullUp = exercise(3, "Pull-up", "bodyweight")
 let mondaySquat = entry(1, in: monday, on: "2026-12-21", squat, [set(60, 5, warmup: true), set(100, 5, rpe: "8.5"), set(100, 5), set(110, 3)])
 let mondayBests = #"{"1":{"rep_maxes":[{"reps":3,"weight_kg":110,"performed_on":"2026-12-21","rpe":null},{"reps":5,"weight_kg":100,"performed_on":"2026-12-21","rpe":8.5}],"best_reps_bodyweight":null}}"#
-let rest = #""wods":[{"id":7,"name":"Fran","category":"girl","score_type":"time","description":"21-15-9","time_cap_s":null,"custom":false}],"routines":[],"bodyweight":[],"settings":{"body_type":null,"rest_s":120,"exercise_rest":{"1":180}}"#
+let rest = #""wods":[{"id":7,"name":"Fran","category":"girl","score_type":"time","description":"21-15-9","time_cap_s":null,"custom":false}],"routines":[],"bodyweight":[],"settings":{"body_type":null,"rest_s":120,"exercise_rest":{"1":180}},"profile":null,"runs":[],"planned":[]"#
 func logJSON(_ entries: [String] = [mondaySquat], results: [String] = []) -> String {
     #"{"me":{},"bests":\#(mondayBests),\#(rest),"exercises":[\#(exercise(2, "Front squat")),\#(squat),\#(pullUp)],"sessions":[\#(session(monday, "2026-12-21")),\#(session(today, "2026-12-25", started: "\"2026-12-25T11:00:00+00:00\""))],"entries":[\#(entries.joined(separator: ","))],"results":[\#(results.joined(separator: ","))]}"#
 }
