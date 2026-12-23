@@ -133,6 +133,65 @@ public actor API {
         }
     }
 
+    // MARK: Runs and the schedule (klift ADR 0033)
+
+    public func save(_ profile: TrainingProfile) async throws -> TrainingProfile { try decode(try await write("PUT", "profile", profile)) }
+
+    /// Saves a run, and never twice: the same way as `save(_:in:keep:)` for a lift.
+    public func save(_ draft: RunDraft, in log: Log, keep: @Sendable (RunDraft) async throws -> Void) async throws -> Run {
+        let body = try draft.body()
+        func replace(_ id: UUID) async throws -> Run { try decode(try await write("PUT", "runs/\(id.uuidString.lowercased())", body)) }
+        if let id = draft.runId { return try await replace(id) }
+        let before = draft.before ?? Set(log.runs.map(\.id))
+        func arrived(_ log: Log) -> Run? { log.runs.first { !before.contains($0.id) && $0.source == "manual" } }
+        if draft.before != nil {
+            if let made = arrived(try await self.log()) { return try await replace(made.id) }
+        } else {
+            var marked = draft
+            marked.before = before
+            try await keep(marked)
+        }
+        do {
+            return try decode(try await write("POST", "runs", body))
+        } catch KliftError.notConfirmed {
+            guard let fresh = try? await self.log(), let made = arrived(fresh) else { throw KliftError.notConfirmed }
+            return try await replace(made.id)
+        }
+    }
+
+    /// A run from Apple Health. The server stores it once, so sending it again is safe.
+    public func add(_ run: RunBody) async throws -> Run { try decode(try await write("POST", "runs", run)) }
+
+    public func deleteRun(_ id: UUID) async throws { try await delete("runs/\(id.uuidString.lowercased())") }
+
+    /// Klift's proposal from `day` on. The server saves nothing.
+    public func proposal(from day: String) async throws -> [PlannedBody] {
+        var request = try await request("plan/runs")
+        request.url?.append(queryItems: [.init(name: "start", value: day)])
+        return try decode(try await read(request))
+    }
+
+    /// Saves an accepted proposal, all or nothing. It replaces what Klift planned from `day` on, so sending it again is safe.
+    public func accept(_ plan: [PlannedBody], from day: String) async throws -> [PlannedWorkout] {
+        struct Body: Encodable { let workouts: [PlannedBody]; let replaceFrom: String }
+        return try decode(try await write("POST", "planned/batch", Body(workouts: try plan.map { try $0.checked() }, replaceFrom: day)))
+    }
+
+    /// Adds to the schedule, but never twice, or changes what is on it.
+    public func save(_ workout: PlannedBody, id: UUID?, in log: Log) async throws -> PlannedWorkout {
+        let body = try workout.checked()
+        if let id { return try decode(try await write("PUT", "planned/\(id.uuidString.lowercased())", body)) }
+        let before = Set(log.planned.map(\.id))
+        do {
+            return try decode(try await write("POST", "planned", body))
+        } catch KliftError.notConfirmed {
+            guard let made = try? await self.log().planned.first(where: { !before.contains($0.id) && $0.body == body }) else { throw KliftError.notConfirmed }
+            return made
+        }
+    }
+
+    public func deletePlanned(_ id: UUID) async throws { try await delete("planned/\(id.uuidString.lowercased())") }
+
     public func deleteResult(_ id: UUID) async throws { try await delete("wod-results/\(id.uuidString.lowercased())") }
 
     /// One that was made before, but whose answer got lost, is found by its name.

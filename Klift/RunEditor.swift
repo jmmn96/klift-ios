@@ -1,0 +1,98 @@
+import KliftKit
+import SwiftUI
+
+/// Logs a run, or changes one. The rules are in `RunDraft`.
+struct RunEditor: View {
+    @Environment(AppModel.self) private var model
+    @State private var isDiscarding = false
+    @State private var isDeleting = false
+
+    var body: some View {
+        NavigationStack {
+            if let draft = model.runDraft {
+                form(draft)
+                    .disabled(model.isBusy)
+                    .scrollDismissesKeyboard(.interactively)
+                    .navigationTitle(draft.runId == nil ? "Log a run" : "Change run")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { if draft.isDirty, draft.runId == nil { isDiscarding = true } else { model.runDraft = nil } }
+                                .confirmationDialog("Throw away this run?", isPresented: $isDiscarding, titleVisibility: .visible) {
+                                    Button("Throw away", role: .destructive) { model.runDraft = nil }
+                                    Button("Keep editing", role: .cancel) {}
+                                }
+                        }
+                        ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await model.saveRun() } }.disabled(model.isBusy) }
+                    }
+            }
+        }
+        .interactiveDismissDisabled(model.isBusy || model.runDraft?.isDirty == true)
+        .onAppear { model.problem = nil }
+    }
+
+    private func form(_ draft: RunDraft) -> some View {
+        Form {
+            if let problem = model.problem { Text(problem).foregroundStyle(.red) }
+            Section {
+                DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.runDraft?.day = calendarDay($0) }, in: ...Date.now, displayedComponents: .date)
+                Picker("Kind", selection: Binding { draft.kind } set: { model.runDraft?.kind = $0 }) { ForEach(RunKind.allCases) { Text($0 == .other ? "Other" : $0.name).tag($0) } }
+            }
+            Section {
+                number("Distance in km", "8.2", \.distance, decimal: true)
+                LabeledContent("Time") {
+                    HStack(spacing: 4) {
+                        part("h", "Hours", \.hours)
+                        Text(":").foregroundStyle(.secondary)
+                        part("min", "Minutes", \.minutes)
+                        Text(":").foregroundStyle(.secondary)
+                        part("sec", "Seconds", \.seconds)
+                    }
+                }
+            }
+            Section("Optional") {
+                number("Average heart rate", "150", \.heartRate)
+                number("RPE", "1–10", \.rpe, decimal: true)
+                TextField("Notes", text: text(\.notes), axis: .vertical)
+            }
+            if draft.runId != nil {
+                Section {
+                    Button("Delete run", role: .destructive) { isDeleting = true }
+                        .confirmationDialog("Delete this run?", isPresented: $isDeleting, titleVisibility: .visible) {
+                            Button("Delete run", role: .destructive) { Task { await model.deleteRun() } }
+                        }
+                }
+            }
+        }
+    }
+
+    private func part(_ hint: String, _ label: String, _ field: WritableKeyPath<RunDraft, String>) -> some View {
+        TextField(hint, text: text(field)).keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit().frame(width: 44).accessibilityLabel(label)
+    }
+
+    private func number(_ label: String, _ hint: String, _ field: WritableKeyPath<RunDraft, String>, decimal: Bool = false) -> some View {
+        LabeledContent(label) {
+            TextField(hint, text: text(field)).keyboardType(decimal ? .decimalPad : .numberPad).multilineTextAlignment(.trailing).monospacedDigit()
+        }
+    }
+
+    private func text(_ field: WritableKeyPath<RunDraft, String>) -> Binding<String> {
+        Binding { model.runDraft?[keyPath: field] ?? "" } set: { model.runDraft?[keyPath: field] = $0 }
+    }
+}
+
+/// A run in a list. A tap opens it.
+struct RunRow: View {
+    @Environment(AppModel.self) private var model
+    let run: Run
+    var title: String?
+
+    var body: some View {
+        Button { model.runDraft = RunDraft(editing: run) } label: {
+            InfoRow(title: title ?? run.kind.name, detail: ([title == nil ? dayText(run.performedOn) : run.kind.name, clock(run.durationS), run.pace] + (run.avgHr.map { ["\($0) bpm"] } ?? []) + [run.notes])
+                .filter { !$0.isEmpty }.joined(separator: " · "), value: kilometres(run.distanceM))
+        }
+        .tint(.primary)
+        .accessibilityHint("Opens the run to change it")
+    }
+}

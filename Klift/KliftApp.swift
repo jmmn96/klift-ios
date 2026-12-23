@@ -14,7 +14,10 @@ struct KliftApp: App {
             Gate().environment(model).modifier(RestTaps())
         }
         .onChange(of: phase, initial: true) {
-            if phase == .active { model.readSignIn() }
+            if phase == .active {
+                model.readSignIn()
+                Task { await model.readHealth() }
+            }
             RestClock.shared.setOnScreen(phase == .active)
         }
     }
@@ -46,7 +49,7 @@ private struct RestTaps: ViewModifier {
 enum AppTab: Hashable { case train, exercises, history, records, body }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle), week }
+enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle), week, runPlan }
 
 /// The tabs of the web app (klift ADR 0028). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -74,6 +77,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         .sheet(isPresented: Binding { model.routineDraft != nil } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
+        .sheet(isPresented: Binding { model.runDraft != nil } set: { if !$0 { model.runDraft = nil } }) { RunEditor() }
         .modifier(Celebrations())
         .task(id: model.log == nil || model.isCopy) { if let log = model.log, !model.isCopy { Drawings.shared.update(log.exercises, from: model.web) } }
         .task { if model.log == nil { await model.load() } }
@@ -140,6 +144,7 @@ private struct Routes: ViewModifier {
                 case .records(let id): LiftRecordsView(id: id)
                 case .muscle(let muscle): MuscleView(muscle: muscle)
                 case .week: WeekView()
+                case .runPlan: RunPlanView()
                 }
             }
     }

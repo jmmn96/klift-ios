@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("bar") private var bar = 20.0
     @State private var isSigningOut = false
+    @State private var isChangingHelp = false
 
     var body: some View {
         NavigationStack {
@@ -13,6 +14,14 @@ struct SettingsView: View {
                     Picker("Bar", selection: $bar) { ForEach([20.0, 15, 10], id: \.self) { Text("\(Int($0)) kg").tag($0) } }
                 } footer: {
                     Text("Used to work out the plates on each side.")
+                }
+                if let log = model.log {
+                    Section {
+                        Button { isChangingHelp = true } label: { LabeledContent("Your training", value: log.profile?.level.name ?? "Not set up").foregroundStyle(Color.primary) }
+                    } footer: {
+                        Text("Weights only, weights and runs, or runs planned for you.")
+                    }
+                    if log.showsRuns { HealthSection() }
                 }
                 Section { NavigationLink("Export and import lifts") { CSVView() } }
                 Section {
@@ -33,6 +42,7 @@ struct SettingsView: View {
                         .font(.footnote)
                 }
             }
+            .sheet(isPresented: $isChangingHelp) { HelpForm(model.log?.profile) }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

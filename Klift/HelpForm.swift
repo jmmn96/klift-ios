@@ -1,0 +1,192 @@
+import KliftKit
+import SwiftUI
+
+extension HelpLevel {
+    var name: String {
+        switch self {
+        case .lifts: "Weights only"
+        case .journal: "Weights and runs"
+        case .runs, .coach: "Klift plans my runs"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .lifts: "A journal for lifting and WODs, as now."
+        case .journal: "Log runs too, and plan your own week."
+        case .runs, .coach: "Runs that fit around your gym and CrossFit days. You see every plan before it is saved."
+        }
+    }
+}
+
+/// The first questions: how much help you want, and what to plan around. Only a run plan needs more than the first one.
+struct HelpForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var profile: TrainingProfile
+    @State private var weekly: String
+    @State private var longest: String
+    @State private var raceDay: Date?
+    @State private var problem: String?
+    private let onSaved: (TrainingProfile) -> Void
+
+    init(_ known: TrainingProfile?, onSaved: @escaping (TrainingProfile) -> Void = { _ in }) {
+        var profile = known ?? TrainingProfile(level: .journal)
+        if profile.level == .coach { profile.level = .runs }
+        if profile.runsPerWeek == 0 { profile.runsPerWeek = 3 }
+        _profile = State(initialValue: profile)
+        _weekly = State(initialValue: profile.weeklyRunM.map { plain(Double($0) / 1000) } ?? "")
+        _longest = State(initialValue: profile.longestRunM.map { plain(Double($0) / 1000) } ?? "")
+        _raceDay = State(initialValue: profile.goalOn.flatMap(calendarDate))
+        self.onSaved = onSaved
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("How much help do you want?") {
+                    ForEach(HelpLevel.offered) { level in
+                        Button { profile.level = level } label: {
+                            HStack {
+                                InfoRow(title: level.name, detail: level.detail)
+                                Image(systemName: profile.level == level ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3).foregroundStyle(profile.level == level ? AnyShapeStyle(Color.kliftRed) : AnyShapeStyle(.tertiary))
+                            }
+                        }
+                        .tint(.primary)
+                        .accessibilityAddTraits(profile.level == level ? .isSelected : [])
+                    }
+                }
+                if profile.level == .runs { questions }
+            }
+            .disabled(model.isBusy)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Your training")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save() } }.disabled(model.isBusy) }
+            }
+        }
+        .onAppear { model.problem = nil }
+        // an alert, because the form is longer than the screen: a line at its top would not be seen
+        .alert("Not saved", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { Text(problem ?? "") }
+    }
+
+    @ViewBuilder private var questions: some View {
+        Section {
+            DayPicker(name: "Gym", days: $profile.gymDays)
+            DayPicker(name: "CrossFit", days: $profile.crossfitDays)
+        } header: {
+            Text("Your days")
+        } footer: {
+            Text("Runs go on your free days first.")
+        }
+        Section {
+            Stepper("\(counted(profile.runsPerWeek, "run")) a week", value: $profile.runsPerWeek, in: 1...6)
+            number("Km a week now", "20", $weekly)
+            number("Longest run now, km", "8", $longest)
+        } header: {
+            Text("Running")
+        } footer: {
+            Text("The plan starts at what you run now. You get fewer runs if the distance is too short for them. After three weeks of logging, Klift uses your real runs instead.")
+        }
+        Section("Goal") {
+            Picker("Goal", selection: $profile.goal) { ForEach(RunGoal.allCases) { Text($0.name).tag($0) } }
+            if profile.goal.isRace {
+                Toggle("There is a race date", isOn: Binding { raceDay != nil } set: { raceDay = $0 ? Calendar.current.date(byAdding: .weekOfYear, value: 12, to: .now) : nil })
+                if let day = raceDay { DatePicker("Race", selection: Binding { day } set: { raceDay = $0 }, displayedComponents: .date) }
+            }
+        }
+    }
+
+    private func number(_ label: String, _ hint: String, _ text: Binding<String>) -> some View {
+        LabeledContent(label) { TextField(hint, text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
+    }
+
+    private func save() async {
+        var answers = profile
+        problem = nil
+        if answers.level == .runs {
+            func metres(_ text: String, _ most: Double) -> Int?? {
+                if text.trimmingCharacters(in: .whitespaces).isEmpty { return .some(nil) }
+                return parseNumber(text).flatMap { (0...most).contains($0) ? .some(Int(($0 * 1000).rounded())) : nil }
+            }
+            guard let a = metres(weekly, 300), let b = metres(longest, 100) else { problem = "Check the distances. A week goes up to 300 km and one run up to 100 km."; return }
+            (answers.weeklyRunM, answers.longestRunM) = (a, b)
+            answers.goalOn = answers.goal.isRace ? raceDay.map(calendarDay) : nil
+        }
+        if await model.save(answers) {
+            dismiss()
+            onSaved(answers)
+        } else {
+            problem = model.problem
+        }
+    }
+}
+
+/// Seven days to switch on and off, Monday first.
+private struct DayPicker: View {
+    let name: String
+    @Binding var days: [Int]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(name)
+            HStack(spacing: 6) {
+                ForEach(1...7, id: \.self) { day in
+                    let isOn = days.contains(day), date = calendarDate(thisWeek(.now)[day - 1]) ?? .now
+                    Button { days = isOn ? days.filter { $0 != day } : (days + [day]).sorted() } label: {
+                        Text(date.formatted(.dateTime.weekday(.narrow))).fontWeight(.semibold)
+                            .foregroundStyle(isOn ? .white : .primary)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(isOn ? AnyShapeStyle(Color.kliftRed) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .rect(cornerRadius: 10))
+                    }
+                    .accessibilityLabel("\(name) on \(date.formatted(.dateTime.weekday(.wide)))")
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// The card at the top of Train until the questions are answered, or closed on this iPhone. It never blocks a session.
+struct HelpCard: View {
+    @AppStorage("helpCardClosed") private var isClosed = false
+    let onOpen: () -> Void
+
+    var body: some View {
+        if !isClosed {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Do you run too?").font(.headline)
+                    Text("Klift can log your runs, or plan them around your gym and CrossFit days.").foregroundStyle(.secondary)
+                    HStack {
+                        Button("Set up", action: onOpen).buttonStyle(.borderedProminent)
+                        Button("Not now") { isClosed = true }.buttonStyle(.bordered)
+                    }
+                }
+                .padding(.vertical, 4)
+            } footer: {
+                Text("You can change this later in Settings.")
+            }
+        }
+    }
+}
+
+struct HealthSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if Health.isAvailable {
+            Section {
+                Toggle("Read runs from Apple Health", isOn: Binding { model.readsHealth } set: { on in Task { await model.setReadsHealth(on) } })
+                    .disabled(model.isReadingHealth)
+                if let note = model.healthNote { Text(note).foregroundStyle(.secondary) }
+            } footer: {
+                Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. It writes nothing to Apple Health.")
+            }
+        }
+    }
+}
