@@ -133,7 +133,20 @@ public enum RunGoal: String, Codable, CaseIterable, Identifiable, Sendable {
         case .marathon: "Marathon"
         }
     }
-    public var isRace: Bool { self != .none && self != .fitness }
+    public var isRace: Bool { metres != nil }
+    public var metres: Double? {
+        switch self {
+        case .none, .fitness: nil
+        case .five: 5_000
+        case .ten: 10_000
+        case .half: 21_097.5
+        case .marathon: 42_195
+        }
+    }
+
+    /// The race at an even pace, and the pace of a race time. Both in seconds; the pace is per kilometre.
+    public func time(atPace pace: Int) -> Int? { metres.map { Int((Double(pace) * $0 / 1000).rounded()) } }
+    public func pace(forTime seconds: Int) -> Int? { metres.map { Int((Double(seconds) * 1000 / $0).rounded()) } }
     public init(from decoder: any Decoder) throws {
         self = RunGoal(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .none
     }
@@ -166,6 +179,9 @@ public struct GoalCheck: Decodable, Equatable, Sendable {
     public let goalTimeS, estimateS: Int?
     public let tooFast: Bool
     public let paces: Paces
+    /// What week 1 starts from: your runs of the last four weeks, or your answers. Nil from an older server.
+    public let weeklyM, longestM: Int?
+    public let fromLog: Bool?
 
     /// The estimate in whole minutes, rounded up: a time to suggest.
     public var suggestedS: Int? { estimateS.map { ($0 + 59) / 60 * 60 } }

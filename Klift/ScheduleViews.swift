@@ -137,6 +137,17 @@ struct RunPlanView: View {
                     }
                 }
                 if let goal { paces(goal, log) }
+                if let goal, let weekly = goal.weeklyM {
+                    Section("How this plan is made") {
+                        LabeledContent("Starts from", value: "\(kilometres(weekly)) a week")
+                        if let longest = goal.longestM { LabeledContent("Longest run", value: kilometres(longest)) }
+                        Text(goal.fromLog == true ? "The distance is the average of your two biggest weeks of the last four. Your longest run is from those weeks too."
+                            : "These are your own answers. Once your log goes back three weeks, Klift uses your real runs.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Text("Klift uses fixed rules, not AI: a week grows by 10% at most, a long run from 10 km on by 7%, every fourth week is lighter, and hard runs stay away from CrossFit when they can.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
                 if items.isEmpty { ContentUnavailableView("No runs to plan", systemImage: "figure.run", description: Text("There is no room for a run before your race. Change your goal or the number of runs.")) }
                 ForEach(weeks(items), id: \.monday) { week in
                     Section {
@@ -184,7 +195,7 @@ struct RunPlanView: View {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Your goal looks fast for now", systemImage: "exclamationmark.triangle.fill").font(.headline)
-                    Text("Your goal is \(raceTime(time)). Your runs of the last six weeks point to about \(raceTime(suggested)). With the faster goal, every run in this plan is faster too. You can still use it.")
+                    Text("Your goal is \(raceTime(time))\(log.profile?.goal.pace(forTime: time).map { ", \(clock($0)) per km" } ?? ""). Your runs of the last six weeks point to about \(raceTime(suggested)). With the faster goal, every run in this plan is faster too. You can still use it.")
                     HStack {
                         Button("Use \(raceTime(suggested))") { Task { await use(suggested, log) } }.buttonStyle(.borderedProminent)
                         Button("Change goal") { isChangingGoal = true }.buttonStyle(.bordered)

@@ -192,7 +192,19 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.navigationBars["Your training"].waitForExistence(timeout: 5))
         scrollTo(app.textFields.matching(NSPredicate(format: "label CONTAINS 'Goal minutes'")).firstMatch)
         shot("V goal time")
-        app.navigationBars["Your training"].buttons["Cancel"].tap()
+        // The same goal as a pace, and then another one
+        scrollTo(app.buttons["Goal pace"])
+        app.buttons["Goal pace"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'That is a time of 1:5'")).firstMatch.waitForExistence(timeout: 5))
+        fill("Pace seconds", "20", isFilled: true)
+        XCTAssert(app.staticTexts["That is a time of 1:52:31."].waitForExistence(timeout: 5))
+        shot("X goal pace")
+        app.navigationBars["Your training"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Your training"].waitForNonExistence(timeout: 10))
+        let from = app.staticTexts["Starts from"] // above a long list of runs, and not a button: seeing it is enough
+        for _ in 0..<8 where !(from.exists && from.frame.minY > 100) { app.swipeDown() }
+        XCTAssert(from.exists)
+        shot("Y how it is made")
         button(startingWith: "Accept ").tap()
         XCTAssert(app.buttons["Later week"].waitForExistence(timeout: 15))
         app.buttons["Later week"].tap()
@@ -249,7 +261,15 @@ final class KliftTests: XCTestCase {
     private func fill(_ field: String, _ text: String, isFilled: Bool = false) {
         let element = app.textFields.matching(NSPredicate(format: "label CONTAINS %@", field)).firstMatch
         scrollTo(element)
-        if isFilled { element.tap(withNumberOfTaps: 3, numberOfTouches: 1) } else { element.tap() } // three taps select what is there
+        // Make room before the keyboard opens: scrolling with it open leaves XCTest with the old place of the field
+        if !app.keyboards.firstMatch.exists, element.frame.maxY > app.frame.maxY * 0.55 {
+            app.swipeUp(velocity: .slow)
+            scrollTo(element)
+        }
+        for _ in 0..<3 { // a tap on a list that still moves only stops it
+            if isFilled { element.tap(withNumberOfTaps: 3, numberOfTouches: 1) } else { element.tap() } // three taps select what is there
+            if element.wait(for: \.hasFocusForTyping, toEqual: true, timeout: 2) { break }
+        }
         element.typeText(text)
     }
 
@@ -622,4 +642,8 @@ final class KliftTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+}
+
+private extension XCUIElement {
+    var hasFocusForTyping: Bool { (value(forKey: "hasKeyboardFocus") as? Bool) ?? false }
 }

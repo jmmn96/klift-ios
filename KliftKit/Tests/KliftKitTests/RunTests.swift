@@ -83,10 +83,18 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
         #expect(try API.decoder.decode(PlannedWorkout.self, from: Data(planned(1, "2026-12-29").utf8)).body.pace == nil) // an older server
     }
 
+    @Test func aGoalPaceIsATimeAndBack() {
+        #expect(RunGoal.half.time(atPace: 312) == 6582 && RunGoal.half.pace(forTime: 6582) == 312 && RunGoal.half.pace(forTime: 6600) == 313)
+        for goal in RunGoal.allCases where goal.isRace {
+            for pace in 180...600 { #expect(goal.time(atPace: pace).flatMap(goal.pace) == pace) } // typed as a pace, it opens as that pace
+        }
+        #expect(RunGoal.fitness.time(atPace: 300) == nil && !RunGoal.none.isRace)
+    }
+
     @Test func readsTheGoalCheck() async throws {
-        let answer = #"{"based_on":"goal","goal_time_s":5400,"estimate_s":6661,"too_fast":true,"paces":{"easy":{"fast_s":300,"slow_s":330},"tempo":{"fast_s":250,"slow_s":260},"intervals":{"fast_s":230,"slow_s":240}}}"#
+        let answer = #"{"based_on":"goal","goal_time_s":5400,"estimate_s":6661,"too_fast":true,"paces":{"easy":{"fast_s":300,"slow_s":330},"tempo":{"fast_s":250,"slow_s":260},"intervals":{"fast_s":230,"slow_s":240}},"weekly_m":27000,"longest_m":16000,"from_log":true}"#
         let check = try #require(try await SaveTests().api(FakeHTTP([(answer, 200)])).goalCheck(from: "2026-12-25"))
-        #expect(check.tooFast && check.suggestedS == 6720 && check.paces.easy?.text == "5:00–5:30 /km" && check.paces.race == nil)
+        #expect(check.tooFast && check.suggestedS == 6720 && check.paces.easy?.text == "5:00–5:30 /km" && check.paces.race == nil && check.weeklyM == 27_000 && check.fromLog == true)
         #expect(try await SaveTests().api(FakeHTTP([("{}", 404)])).goalCheck(from: "2026-12-25") == nil)
     }
 
