@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026 and 0029 to 0035 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035 and 0037 first.
 
 ## Rules
 
@@ -18,6 +18,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - The app does what the web app does, by the same rules (klift ADR 0029). When a rule changes there, change it here:
   `Records.swift` (`web/record.js`), `Plates.swift` (`plates.js`), `Muscles.swift` (`app/muscles.py`, `app.js`),
   `Plan.swift` (`routine.js`, `app.js`), `BodyMap.swift` (`body.js`).
+- Red means: do this now, or work done on the body (klift ADR 0037). `mainAction()` is the one red button of a screen; a filled button
+  that isn't it uses `filledAction()`, because the accent colour is white in dark mode. A list row that is a button needs a symbol.
+- Weights and other results are shown with `board("115 kg × 5")`, and errors with `Problem`. Plate colours are for weights only.
 - A new lift is logged in `SetFocus` (one set, then its rest; klift ADR 0031). `LiftEditor`'s list is "All sets", and the screen for
   changing a saved lift. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),

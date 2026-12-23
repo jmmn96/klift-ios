@@ -39,6 +39,7 @@ struct SettingsView: View {
                 }
                 Section("Credits") {
                     Text("Klift draws the Olympic lifts and the deadlift itself. The other moving drawings are adapted from [Everkinetic](https://github.com/everkinetic/data) by Greg Priday (one through [Zekt](https://github.com/SalvadorRomeroB/zekt-exercise-illustrations)): background removed, figure filled, two poses combined. They are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).")
+                        .tint(.blue) // the accent colour is that of the text: a link must look like one
                         .font(.footnote)
                 }
             }
