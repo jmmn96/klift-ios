@@ -4,6 +4,8 @@ import Foundation
 public enum FirstCard: Sendable {
     /// A session is open: go on with it.
     case open(TrainingSession)
+    /// A session is open, but nothing was logged for hours: ask if it is over (klift ADR 0042).
+    case forgotten(TrainingSession, Forgotten)
     /// Planned for today and still to do, a gym session or a run.
     case planned(PlannedWorkout)
     /// Nothing planned and nothing done today: Klift's suggestion.
@@ -16,9 +18,12 @@ public enum FirstCard: Sendable {
 
 extension Log {
     /// An open session, then the plan in the order of the schedule. A suggestion is only for a day without a plan and without training.
-    public func firstCard(_ due: DueMuscles, now: Date) -> FirstCard {
+    /// `wentOn`: when you said that you are still training.
+    public func firstCard(_ due: DueMuscles, now: Date, wentOn: [UUID: Date] = [:]) -> FirstCard {
         let today = calendarDay(now)
-        if let open = latestSessions.first(where: { $0.isOpen(at: now) }) { return .open(open) }
+        if let open = latestSessions.first(where: { $0.isOpen(at: now) }) {
+            return forgotten(open, now: now, wentOn: wentOn[open.id]).map { .forgotten(open, $0) } ?? .open(open)
+        }
         if let next = toDoToday(now: now).first { return .planned(next) }
         // A session without anything in it is not training
         let sessions = latestSessions.filter { $0.performedOn == today && (!entries(in: $0.id).isEmpty || !results(in: $0.id).isEmpty) }

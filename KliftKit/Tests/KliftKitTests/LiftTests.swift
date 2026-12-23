@@ -232,7 +232,7 @@ actor Kept { private(set) var drafts: [LiftDraft] = []; func add(_ draft: LiftDr
     @Test func finishKeepsTheOtherFields() async throws {
         let done = session(today, "2026-12-25", started: "\"2026-12-25T11:00:00Z\"", ended: "\"2026-12-25T12:00:00Z\"")
         let http = FakeHTTP([("{}", 200), (done, 200)])
-        #expect(try await api(http).finish(try log().session(UUID(uuidString: today)!)!).minutes == 60)
+        #expect(try await api(http).finish(try log().session(UUID(uuidString: today)!)!, at: noon).minutes == 60)
         let body = try #require(try JSONSerialization.jsonObject(with: await http.asked[1].httpBody!) as? NSDictionary)
         #expect(body == ["performed_on": "2026-12-25", "title": "", "notes": "", "started_at": "2026-12-25T11:00:00.000Z",
                          "ended_at": "2026-12-25T12:00:00.000Z"] as NSDictionary)

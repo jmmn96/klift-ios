@@ -12,9 +12,9 @@ struct SessionView: View {
 
     var body: some View {
         if let log = model.log, let session = log.session(id) {
-            let entries = log.entries(in: id), results = log.results(in: id), isOpen = session.isOpen(at: .now)
+            let entries = log.entries(in: id), results = log.results(in: id), isOpen = session.isOpen(at: model.now)
             Group {
-                if isOpen { LiveSession(session: session, log: log) { finish(session) } } else { closed(session, entries, results) }
+                if isOpen { LiveSession(session: session, log: log, onFinish: { finish(session, at: $0) }, onEdit: { isEditing = true }, onDelete: { isDeleting = true }) } else { closed(session, entries, results) }
             }
             .disabled(model.isBusy)
             .refreshable { await model.load() }
@@ -25,7 +25,7 @@ struct SessionView: View {
                 Button("Timer", systemImage: "timer") { isShowingTimer = true }
                 Menu("More", systemImage: "ellipsis") {
                     Button("Edit session", systemImage: "pencil") { isEditing = true }
-                    if !entries.isEmpty, !session.isOpen(at: .now) {
+                    if !entries.isEmpty, !isOpen {
                         Button("Repeat today", systemImage: "arrow.clockwise") { Task { await model.repeatSession(session) } }
                     }
                     if !entries.isEmpty || results.contains(where: { $0.wodId != nil }) {
@@ -37,29 +37,27 @@ struct SessionView: View {
                 }
                 if isOpen, model.canFinishInBar(session) {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-                    ToolbarItem(placement: .topBarTrailing) { Button("Finish") { finish(session) }.disabled(model.isBusy).accessibilityLabel("Finish session") }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Finish") { finish(session, at: .now) }.disabled(model.isBusy).accessibilityLabel("Finish session") }
                 }
             }
             .sheet(isPresented: $isEditing) { SessionForm(session: session) }
             .sheet(isPresented: $isShowingTimer) { TimerView() }
-            .alert("Delete \(session.name)?", isPresented: $isDeleting) {
-                Button("Cancel", role: .cancel) {}
-                Button("Delete", role: .destructive) { Task { if await model.delete(id) { dismiss() } } }
-            } message: {
-                Text(entries.isEmpty && results.isEmpty ? "Nothing is logged in it."
-                    : "This also deletes \([entries.isEmpty ? nil : counted(entries.count, "lift"), results.isEmpty ? nil : counted(results.count, "WOD")].compactMap(\.self).joined(separator: " and ")). It can't be undone.")
-            }
+            .modifier(DeleteSessionAlert(session: session, isPresented: $isDeleting) { dismiss() })
         } else {
             ContentUnavailableView("This session is gone", systemImage: "calendar.badge.exclamationmark", description: Text("It was deleted."))
         }
     }
 
-    private func finish(_ session: TrainingSession) { Task { if await model.finish(session) { dismiss() } } }
+    private func finish(_ session: TrainingSession, at end: Date) {
+        model.finish(session, at: end)
+        dismiss()
+    }
 
     private func closed(_ session: TrainingSession, _ entries: [Entry], _ results: [WodResult]) -> some View {
         List {
             Section {
                 Text(session.when)
+                UnsentNote(session: id)
                 if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                 if let problem = model.problem, model.draft == nil { Problem(problem) }
             }
