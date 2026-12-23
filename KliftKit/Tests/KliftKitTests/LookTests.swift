@@ -1,0 +1,109 @@
+import Foundation
+import KliftKit
+import Testing
+
+/// The rules of the redesign (klift ADR 0037): scoreboard numbers, one meaning for red, and text you can read.
+@Suite struct LookTests {
+    @Test(arguments: [
+        ("115 kg × 5", ["115", " 5"]), ("8 reps", ["8"]), ("2 h 6 min", ["2", " 6"]), ("4:32", ["4:32"]), ("−1.5 kg", ["−1.5"]), ("+2,5 kg", ["+2,5"]),
+        ("15 rounds + 4 reps", ["15", " 4"]), ("Best single 90 kg", [" 90"]), ("–", []), ("", []),
+    ])
+    func numbersAreLarge(value: String, large: [String]) {
+        #expect(boardParts(value).filter(\.isNumber).map(\.text) == large)
+    }
+
+    @Test(arguments: ["115 kg × 5", "Best 100 kg × 5", "2 h 6 min", " spaces  stay ", "–", ""])
+    func theTextStaysTheSame(value: String) {
+        #expect(boardParts(value).map(\.text).joined() == value)
+    }
+
+    // MARK: Contrast. At least 4.5:1, Apple's minimum for text up to 17 pt
+
+    @Test func accentIsReadable() throws {
+        let accent = try accents()
+        #expect(accent.count == 4) // light, dark, and both with increased contrast
+        for (name, color) in accent {
+            let grounds = name.hasPrefix("dark") ? [0x000000, 0x1c1c1e, 0x2c2c2e] : [0xffffff, 0xf2f2f7] // the system's grouped backgrounds
+            for ground in grounds { #expect(contrast(color, ground) >= 4.5, "\(name) on \(String(ground, radix: 16))") }
+        }
+        for name in ["light", "dark"] { #expect(accent[name + " high"] != accent[name]) }
+    }
+
+    @Test func filledButtonsAreReadable() throws {
+        let accent = try accents()
+        let found = try #require(try source("Klift/Style.swift").firstMatch(of: /onAccent = Color\(light: 0x(\w{6}), dark: 0x(\w{6})\)/))
+        for look in ["light", "light high"] { #expect(contrast(try #require(accent[look]), Int(found.1, radix: 16)!) >= 4.5) }
+        for look in ["dark", "dark high"] { #expect(contrast(try #require(accent[look]), Int(found.2, radix: 16)!) >= 4.5) }
+    }
+
+    @Test func mainButtonIsReadable() throws {
+        let found = try #require(try source("Shared/RestTime.swift").firstMatch(of: /kliftRed = Color\(red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)\)/))
+        let red = [found.1, found.2, found.3].reduce(0) { $0 << 8 | Int((Double($1)! * 255).rounded()) }
+        #expect(red == 0xd7261e)
+        #expect(contrast(red, 0xffffff) >= 4.5)
+    }
+
+    // MARK: The shared helpers. A screen that goes around them brings back the old red
+
+    @Test func screensUseTheHelpers() throws {
+        let rules: [(what: String, pattern: String, allowed: Set<String>)] = [
+            ("a filled button: use mainAction() or filledAction()", "borderedProminent|glassProminent", ["Style.swift"]),
+            ("red text: use Problem(text) for errors", #"foregroundStyle\((Color)?\.red\)"#, ["Style.swift"]),
+            ("Klift's red as text or symbol: it is too dark on a dark card", #"foregroundStyle\((Color)?\.kliftRed\)"#, []),
+            ("orange or green for a state: filled is done", #"Color\.(orange|green)|foregroundStyle\(\.(orange|green)\)"#, []),
+        ]
+        let folder = root.appending(path: "Klift"), files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".swift") }
+        #expect(files.count > 20)
+        for file in files {
+            for (number, line) in try source("Klift/" + file).split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                for rule in rules where !rule.allowed.contains(file) {
+                    #expect(line.range(of: rule.pattern, options: .regularExpression) == nil, "\(file):\(number + 1) has \(rule.what)")
+                }
+            }
+        }
+    }
+
+    // MARK: Reading the app's files
+
+    private let root = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../..").standardized
+
+    private func source(_ path: String) throws -> String { try String(contentsOf: root.appending(path: path), encoding: .utf8) }
+
+    /// "light", "dark", "light high" and "dark high" of the accent colour, as 0xRRGGBB.
+    private func accents() throws -> [String: Int] {
+        struct File: Decodable {
+            struct Item: Decodable {
+                struct Look: Decodable { let appearance, value: String }
+                struct Value: Decodable { let components: [String: String] }
+                let appearances: [Look]?
+                let color: Value
+            }
+            let colors: [Item]
+        }
+        let data = try Data(contentsOf: root.appending(path: "Klift/Assets.xcassets/AccentColor.colorset/Contents.json"))
+        return try JSONDecoder().decode(File.self, from: data).colors.reduce(into: [:]) { all, item in
+            let looks = Set((item.appearances ?? []).map(\.value))
+            let parts = ["red", "green", "blue"].compactMap { item.color.components[$0].flatMap { Int($0.dropFirst(2), radix: 16) } }
+            try #require(parts.count == 3) // written as 0xD7
+            let color = parts.reduce(0) { $0 << 8 | $1 }
+            all[(looks.contains("dark") ? "dark" : "light") + (looks.contains("high") ? " high" : "")] = color
+        }
+    }
+
+    /// The contrast of WCAG 2: 1 is none, 21 is black on white.
+    private func contrast(_ a: Int, _ b: Int) -> Double {
+        func light(_ color: Int) -> Double {
+            zip([16, 8, 0], [0.2126, 0.7152, 0.0722]).reduce(0) { sum, part in
+                let value = Double(color >> part.0 & 255) / 255
+                return sum + part.1 * (value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4))
+            }
+        }
+        let both = [light(a), light(b)].sorted()
+        return (both[1] + 0.05) / (both[0] + 0.05)
+    }
+
+    @Test func contrastIsRight() {
+        #expect(abs(contrast(0x000000, 0xffffff) - 21) < 0.01)
+        #expect(contrast(0xd7261e, 0x1c1c1e) < 4.5) // the old red text on a dark card: why the accent colour changed
+    }
+}

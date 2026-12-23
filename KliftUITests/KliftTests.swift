@@ -91,6 +91,37 @@ final class KliftTests: XCTestCase {
         shot("z csv")
     }
 
+    /// Apple's own check for text that is hard to read, on the first view of every tab and on a set (klift ADR 0037). Run it in both looks.
+    @MainActor
+    func testContrast() throws {
+        try launch()
+        sleep(4) // the pictures of the lifts are made once, on the first launch
+        try checkContrast("Train")
+        for tab in ["Exercises", "History", "Records", "Body"] {
+            openTab(tab)
+            sleep(1)
+            try checkContrast(tab)
+        }
+        app.navigationBars.buttons["Settings"].tap()
+        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        try checkContrast("Settings")
+        app.buttons["Done"].firstMatch.tap()
+        openTab("Train")
+        startEmptySession("Contrast")
+        XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
+        try checkContrast("Session")
+    }
+
+    @MainActor
+    private func checkContrast(_ screen: String) throws {
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            found.append("\(issue.element?.elementType.rawValue ?? 0) “\(issue.element?.label.prefix(60) ?? "no element")” \(issue.detailedDescription.prefix(120))")
+            return true // collected here, so that one run shows every problem
+        }
+        XCTAssert(found.isEmpty, "\(screen): \(found.joined(separator: "\n"))")
+    }
+
     /// From the first questions to an accepted plan and a logged run (klift ADR 0033).
     @MainActor
     func testRunsAndPlan() throws {
