@@ -14,7 +14,7 @@ struct LiveSession: View {
         List {
             Section {
                 header(steps)
-                if !session.notes.isEmpty { Text(session.notes).foregroundStyle(.secondary) }
+                if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                 if let problem = model.problem, model.draft == nil { Problem(problem) }
             }
             .listRowBackground(Color.clear)
@@ -64,14 +64,14 @@ struct LiveSession: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let started = session.startedAt {
                     SessionClock(started: started).font(.system(size: clockSize, weight: .semibold).width(.condensed))
-                    Text("Started \(started.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Started \(started.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(Color.quiet)
                 }
             }
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 0) {
                 Text(progress.planned > progress.done ? "\(progress.done)/\(progress.planned)" : "\(progress.done)")
                     .font(.system(size: clockSize * 0.6, weight: .semibold).width(.condensed)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                Text(progress.planned == 1 ? "set" : "sets").font(.subheadline).foregroundStyle(.secondary)
+                Text(progress.planned == 1 ? "set" : "sets").font(.subheadline).foregroundStyle(Color.quiet)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(progress.planned > progress.done ? "\(progress.done) of \(progress.planned) sets done" : "\(counted(progress.done, "set")) done")
@@ -171,7 +171,7 @@ struct LiveBar: View {
                     Text(session.name).fontWeight(.semibold).lineLimit(1)
                     Spacer(minLength: 0)
                     Text(started, style: .timer).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 84, alignment: .trailing)
-                    Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet)
                 }
                 .font(.subheadline)
                 .padding(.horizontal, 16).padding(.vertical, 8)

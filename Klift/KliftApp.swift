@@ -74,7 +74,7 @@ struct RootView: View {
                 .modifier(RestAccessory())
             }
         }
-        .modifier(ReadableGrey())
+        .foregroundStyle(Color.primary) // headings of lists too; a note under a list goes in `Note`
         .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         .sheet(isPresented: Binding { model.routineDraft != nil } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
@@ -83,15 +83,6 @@ struct RootView: View {
         .modifier(Celebrations())
         .task(id: model.log == nil || model.isCopy) { if let log = model.log, !model.isCopy { Drawings.shared.update(log.exercises, from: model.web) } }
         .task { if model.log == nil { await model.load() } }
-    }
-}
-
-/// The system's grey for secondary text is about 3.4:1 on white, and Apple's minimum for text is 4.5:1. This one is 5.9:1 there, and 5.2:1 on
-/// the grey behind the cards. In dark mode it is about the system's own.
-struct ReadableGrey: ViewModifier {
-    func body(content: Content) -> some View {
-        content.foregroundStyle(Color.primary, Color(light: 0x646469, dark: 0xa3a3ab), Color(.tertiaryLabel))
-            .symbolRenderingMode(.monochrome) // or symbols take the three styles for their layers
     }
 }
 
@@ -120,7 +111,7 @@ private struct LoadingView: View {
                 ProgressView()
                 if isSlow {
                     Text("Waking the database. The first load after a break takes up to 20 seconds.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.callout).foregroundStyle(Color.quiet).multilineTextAlignment(.center)
                 }
             }
             .padding(32)

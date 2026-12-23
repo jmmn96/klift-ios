@@ -43,7 +43,7 @@ struct RecordsView: View {
                     }
                 }
             }
-            if log.bests.isEmpty { Text("Log a lift to see records here").foregroundStyle(.secondary) }
+            if log.bests.isEmpty { Text("Log a lift to see records here").foregroundStyle(Color.quiet) }
         }
     }
 
@@ -59,7 +59,7 @@ struct RecordsView: View {
                 .tint(.primary)
                 .accessibilityHint("Logs it again")
             }
-            if done.isEmpty { Text("Log a benchmark or a saved WOD to see your bests here").foregroundStyle(.secondary) }
+            if done.isEmpty { Text("Log a benchmark or a saved WOD to see your bests here").foregroundStyle(Color.quiet) }
         }
     }
 }
@@ -105,7 +105,7 @@ private struct Sparkline: View {
     var body: some View {
         if values.count > 1 {
             Chart(Array(values.enumerated()), id: \.offset) { index, value in
-                LineMark(x: .value("Day", index), y: .value("kg", value)).foregroundStyle(.secondary)
+                LineMark(x: .value("Day", index), y: .value("kg", value)).foregroundStyle(Color.quiet)
             }
             .chartXAxis(.hidden).chartYAxis(.hidden)
             .chartYScale(domain: .automatic(includesZero: false))
@@ -146,7 +146,7 @@ struct LiftRecordsView: View {
                             board("\(plain(best.weightKg)) kg")
                         }
                     }
-                    if bests?.repMaxes.isEmpty != false { Text("No weighted working sets yet").foregroundStyle(.secondary) }
+                    if bests?.repMaxes.isEmpty != false { Text("No weighted working sets yet").foregroundStyle(Color.quiet) }
                 } header: {
                     Text("Best weight by reps")
                 } footer: {
@@ -195,10 +195,10 @@ struct LiftRecordsView: View {
                 ForEach(Array(stride(from: 50, through: 105, by: 5)), id: \.self) { percent in
                     let weight = (base * Double(percent) / 100 / round).rounded() * round
                     HStack {
-                        Text("\(percent)%").foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                        Text("\(percent)%").foregroundStyle(Color.quiet).frame(width: 52, alignment: .leading)
                         board("\(plain(weight)) kg")
                         Spacer()
-                        if exercise.isBarbell { Text(load(weight)).font(.footnote).foregroundStyle(.secondary) }
+                        if exercise.isBarbell { Text(load(weight)).font(.footnote).foregroundStyle(Color.quiet) }
                     }
                     .monospacedDigit()
                     .accessibilityElement(children: .combine)

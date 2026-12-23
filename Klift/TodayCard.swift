@@ -92,7 +92,7 @@ struct TodayCard: View {
     private func heading(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.title.weight(.bold)).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
-            if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+            if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(Color.quiet) }
         }
     }
 
@@ -100,7 +100,7 @@ struct TodayCard: View {
         let parts = value.split(separator: " ", maxSplits: 1)
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(parts.first ?? "").font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit()
-            if parts.count > 1 { Text(parts[1]).font(.title3).foregroundStyle(.secondary) }
+            if parts.count > 1 { Text(parts[1]).font(.title3).foregroundStyle(Color.quiet) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -114,13 +114,13 @@ struct TodayCard: View {
                 layout {
                     Text(line.name).lineLimit(2)
                     if !isLarge { Spacer(minLength: 0) }
-                    Text(line.sets > 0 ? counted(line.sets, "set") : "WOD").font(.subheadline).foregroundStyle(.secondary)
+                    Text(line.sets > 0 ? counted(line.sets, "set") : "WOD").font(.subheadline).foregroundStyle(Color.quiet)
                     if !line.top.isEmpty { board(line.top).lineLimit(1).frame(minWidth: isLarge ? nil : 96, alignment: isLarge ? .leading : .trailing) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
             }
-            if all.count > shown.count { Text("and \(all.count - shown.count) more").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+            if all.count > shown.count { Text("and \(all.count - shown.count) more").font(.subheadline).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
 

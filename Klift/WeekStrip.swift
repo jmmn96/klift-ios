@@ -15,7 +15,7 @@ struct WeekStrip: View {
                 layout {
                     Text("\(counted(week.trainedDays, "day")) trained this week").fontWeight(.medium)
                     if !textSize.isAccessibilitySize { Spacer() }
-                    Text("\(last.trainedDays) last week").foregroundStyle(.secondary)
+                    Text("\(last.trainedDays) last week").foregroundStyle(Color.quiet)
                 }
                 if textSize.isAccessibilitySize { Spacer() }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
@@ -37,16 +37,16 @@ struct DayDot: View {
         let date = calendarDate(day.day) ?? .now, isToday = day.day == calendarDay(.now)
         let isPlanned = !day.isTrained && !day.planned.isEmpty && day.day >= calendarDay(.now)
         VStack(spacing: 5) {
-            Text(date.formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(.secondary)
+            Text(date.formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(Color.quiet)
             Text(date.formatted(.dateTime.day()))
                 .font(.callout.weight(day.isTrained || isToday ? .semibold : .regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                .foregroundStyle(day.isTrained ? AnyShapeStyle(Color.onAccent) : isToday || isPlanned ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .foregroundStyle(day.isTrained ? AnyShapeStyle(Color.onAccent) : isToday || isPlanned ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet))
                 .frame(width: min(size, 44), height: min(size, 44)) // seven of them fit the narrowest iPhone
                 .background { if day.isTrained { Circle().fill(Color.accentColor) } }
                 .overlay { if isPlanned, !isToday { Circle().strokeBorder(.secondary, lineWidth: 1.5) } }
                 .overlay { if isToday { Circle().strokeBorder(Color.kliftRed, lineWidth: 3).padding(day.isTrained ? -5 : 0) } }
             HStack(spacing: 1) { ForEach(symbols, id: \.self) { Image(systemName: $0) } }
-                .font(.system(size: 11)).foregroundStyle(.secondary).frame(height: 13)
+                .font(.system(size: 11)).foregroundStyle(Color.quiet).frame(height: 13)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge) // seven in a row: larger circles would touch
     }

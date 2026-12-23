@@ -74,11 +74,11 @@ struct CSVView: View {
         } else {
             Text("Nothing new to import").fontWeight(.medium)
         }
-        if report.duplicates > 0 { Text("\(counted(report.duplicates, "lift")) already in your log will be skipped").foregroundStyle(.secondary) }
+        if report.duplicates > 0 { Text("\(counted(report.duplicates, "lift")) already in your log will be skipped").foregroundStyle(Color.quiet) }
         if !report.errors.isEmpty {
             Problem("Fix these rows in the file, then choose it again. Nothing is imported until every row is right.")
             ForEach(report.errors, id: \.text) { Text($0.text).font(.subheadline) }
-            if report.moreErrors > 0 { Text("And \(report.moreErrors) more").foregroundStyle(.secondary) }
+            if report.moreErrors > 0 { Text("And \(report.moreErrors) more").foregroundStyle(Color.quiet) }
         }
         if !report.missingExercises.isEmpty {
             Text("Klift doesn't know: \(report.missingExercises.joined(separator: ", ")). Rename them in the file to Klift's names, or create them.")

@@ -14,7 +14,7 @@ struct SummaryView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(summary.session.name) done").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                    Text(summary.session.when).foregroundStyle(.secondary)
+                    Text(summary.session.when).foregroundStyle(Color.quiet)
                 }
                 figures
                 ForEach(Array(summary.records.enumerated()), id: \.element.id) { index, record in
@@ -50,7 +50,7 @@ struct SummaryView: View {
             ForEach(items.filter { $0.0 != nil }, id: \.1) { value, name in
                 VStack(alignment: .leading, spacing: 0) {
                     board(value ?? "", .largeTitle).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(name).font(.subheadline).foregroundStyle(.secondary)
+                    Text(name).font(.subheadline).foregroundStyle(Color.quiet)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -68,7 +68,7 @@ struct SummaryView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 if !names.isEmpty { Text(names.prefix(1).uppercased() + names.dropFirst()).font(.headline) }
-                Text(day).font(.subheadline).foregroundStyle(.secondary)
+                Text(day).font(.subheadline).foregroundStyle(Color.quiet)
             }
         }
     }

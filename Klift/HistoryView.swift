@@ -16,11 +16,11 @@ struct HistoryView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.session.name).font(.headline)
-                                Text(item.session.when).font(.subheadline).foregroundStyle(.secondary)
+                                Text(item.session.when).font(.subheadline).foregroundStyle(Color.quiet)
                             }
                             ForEach(item.entries) { EntryRow(entry: $0) }
                             ForEach(item.results) { ResultRow(result: $0) }
-                            if item.entries.isEmpty, item.results.isEmpty { Text("Nothing logged in this session").foregroundStyle(.secondary) }
+                            if item.entries.isEmpty, item.results.isEmpty { Text("Nothing logged in this session").foregroundStyle(Color.quiet) }
                         }
                     }
                 }

@@ -56,7 +56,7 @@ struct WodEditor: View {
                     if let cap = wod.timeCapS { LabeledContent("Time cap", value: "\(cap / 60) min") }
                     let best = log.bestResults(of: wod.id)
                     Text(best.isEmpty ? "First time logging this one" : "Your best: " + best.map { "\($0.scaleName) \($0.score) (\(shortDay($0.performedOn)))" }.joined(separator: ", "))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             } else {
                 Section {

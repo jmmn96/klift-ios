@@ -62,7 +62,7 @@ struct ExerciseView: View {
                 Section { MoveView(exercise: exercise) }.listRowBackground(Color.rubber).listRowInsets(EdgeInsets())
                 Section {
                     Text("\(exercise.category) · \(exercise.equipment.replacingOccurrences(of: "_", with: " ").capitalized)" + (exercise.unilateral ? " · One side at a time" : ""))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                     if exercise.primaryMuscles.isEmpty, exercise.secondaryMuscles.isEmpty { Text("No muscles set") }
                     if !exercise.primaryMuscles.isEmpty { LabeledContent("Primary", value: Muscle.names(exercise.primaryMuscles)) }
                     if !exercise.secondaryMuscles.isEmpty { LabeledContent("Secondary", value: Muscle.names(exercise.secondaryMuscles)) }
@@ -89,21 +89,21 @@ struct LiftDetails: View {
     var body: some View {
         Section("Last time") {
             if let last {
-                Text(dayText(last.performedOn)).foregroundStyle(.secondary)
+                Text(dayText(last.performedOn)).foregroundStyle(Color.quiet)
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
                     HStack {
-                        Text("\(index + 1)").foregroundStyle(.secondary).frame(width: 24, alignment: .leading)
+                        Text("\(index + 1)").foregroundStyle(Color.quiet).frame(width: 24, alignment: .leading)
                         board(set.weightKg > 0 ? "\(plain(set.weightKg)) kg × \(set.reps)" : "\(set.reps) reps")
                         if let side = set.side { Text(side.rawValue) }
-                        if let rpe = set.rpe { Text("@\(plain(rpe))").foregroundStyle(.secondary) }
+                        if let rpe = set.rpe { Text("@\(plain(rpe))").foregroundStyle(Color.quiet) }
                         Spacer()
-                        if set.isWarmup { Text("Warm-up").font(.footnote).foregroundStyle(.secondary) }
+                        if set.isWarmup { Text("Warm-up").font(.footnote).foregroundStyle(Color.quiet) }
                     }
                     .monospacedDigit()
                 }
-                if !last.notes.isEmpty { Text(last.notes).foregroundStyle(.secondary) }
+                if !last.notes.isEmpty { Text(last.notes).foregroundStyle(Color.quiet) }
             } else {
-                Text("Nothing logged before this").foregroundStyle(.secondary)
+                Text("Nothing logged before this").foregroundStyle(Color.quiet)
             }
         }
         Section {

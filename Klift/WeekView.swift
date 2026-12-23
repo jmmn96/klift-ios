@@ -29,13 +29,13 @@ struct WeekView: View {
                         Text("\(number > 0 ? planned.count : week.trainedDays)").font(.system(size: 64, weight: .semibold).width(.condensed)).monospacedDigit()
                         Text(number > 0 ? "planned" : week.trainedDays == 1 ? "day trained" : "days trained").font(.headline)
                         Spacer()
-                        if number > 0 { Text(toRun > 0 ? "\(kilometres(toRun)) to run" : "").font(.subheadline).foregroundStyle(.secondary) }
-                        else { Text("\(before.trainedDays) the week before").font(.subheadline).foregroundStyle(.secondary) }
+                        if number > 0 { Text(toRun > 0 ? "\(kilometres(toRun)) to run" : "").font(.subheadline).foregroundStyle(Color.quiet) }
+                        else { Text("\(before.trainedDays) the week before").font(.subheadline).foregroundStyle(Color.quiet) }
                     }
                     if number <= 0 {
                         Figures(items: [("Sessions", "\(week.sessions)"), ("Sets", "\(week.sets)"), ("WODs", "\(week.wods)"), ("Time", week.minutes > 0 ? duration(week.minutes) : "–")])
                         if week.runs > 0 || toRun > 0 { Figures(items: [("Runs", "\(week.runs)"), ("Distance", kilometres(week.runM)), ("Still planned", toRun > 0 ? kilometres(toRun) : "–")]) }
-                        Text((number == 0 ? "This week is still going. " : "") + "The week before had \(counted(before.sets, "set")).").font(.footnote).foregroundStyle(.secondary)
+                        Text((number == 0 ? "This week is still going. " : "") + "The week before had \(counted(before.sets, "set")).").font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
                 Section("Days") {
@@ -75,7 +75,7 @@ struct WeekView: View {
             Spacer()
             VStack(spacing: 2) {
                 Text(number == 0 ? "This week" : number == -1 ? "Last week" : number == 1 ? "Next week" : number > 1 ? "In \(number) weeks" : "\(-number) weeks ago").font(.headline)
-                Text("\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))").font(.subheadline).foregroundStyle(Color.quiet)
             }
             .accessibilityElement(children: .combine)
             Spacer()
@@ -87,7 +87,7 @@ struct WeekView: View {
     @ViewBuilder private func row(_ day: TrainingWeek.Day, _ log: Log) -> some View {
         let name = calendarDate(day.day)?.formatted(.dateTime.weekday(.wide)) ?? day.day
         if day.sessions.isEmpty, day.runs.isEmpty, day.planned.isEmpty {
-            LabeledContent(name) { Text(day.day > calendarDay(.now) ? "" : "Rest") }.foregroundStyle(.secondary)
+            LabeledContent(name) { Text(day.day > calendarDay(.now) ? "" : "Rest") }.foregroundStyle(Color.quiet)
         } else {
             ForEach(day.sessions) { session in
                 NavigationLink(value: Route.session(session.id)) {
@@ -108,12 +108,12 @@ struct WeekView: View {
                     Text(hit.group.name).frame(width: 88, alignment: .leading)
                     ProgressView(value: hit.sets / most).tint(.kliftRed)
                     Text("\(plain((hit.sets * 10).rounded() / 10)) sets").monospacedDigit().fontWeight(.medium)
-                    Text("\(hit.days)×").monospacedDigit().foregroundStyle(.secondary)
+                    Text("\(hit.days)×").monospacedDigit().foregroundStyle(Color.quiet)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(hit.group.name): \(plain(hit.sets)) sets on \(counted(hit.days, "day"))")
             }
-            if !week.missed.isEmpty { Text("Not hit: \(week.missed.map { $0.name.lowercased() }.joined(separator: ", "))").foregroundStyle(.secondary) }
+            if !week.missed.isEmpty { Text("Not hit: \(week.missed.map { $0.name.lowercased() }.joined(separator: ", "))").foregroundStyle(Color.quiet) }
         } header: {
             Text("Muscle groups")
         } footer: {
@@ -135,7 +135,7 @@ private struct WeekGrid: View {
             ForEach(log.trainedDays(upTo: upTo, now: .now), id: \.week) { week in
                 Button { onPick(week.week) } label: {
                     HStack(spacing: 5) {
-                        Text(shortDay(week.monday)).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                        Text(shortDay(week.monday)).font(.caption).monospacedDigit().foregroundStyle(Color.quiet).frame(width: 52, alignment: .leading)
                         ForEach(TrainingWeek(log, week: week.week, now: .now).days) { day in
                             Group {
                                 if day.isTrained { Circle().fill(Color.level(day.level)).frame(width: 24, height: 24) } else { Circle().fill(.tertiary).frame(width: 5, height: 5) }

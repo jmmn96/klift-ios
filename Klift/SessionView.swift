@@ -60,7 +60,7 @@ struct SessionView: View {
         List {
             Section {
                 Text(session.when)
-                if !session.notes.isEmpty { Text(session.notes).foregroundStyle(.secondary) }
+                if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                 if let problem = model.problem, model.draft == nil { Problem(problem) }
             }
             if !entries.isEmpty { Section("Lifts") { ForEach(entries) { DoneLift(entry: $0) } } }

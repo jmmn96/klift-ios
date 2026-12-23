@@ -19,7 +19,7 @@ struct TrainView: View {
                 if model.isCopy {
                     Section {
                         if model.isRefreshing {
-                            HStack(spacing: 12) { ProgressView(); Text("Getting your latest log…").foregroundStyle(.secondary) }
+                            HStack(spacing: 12) { ProgressView(); Text("Getting your latest log…").foregroundStyle(Color.quiet) }
                         } else {
                             Text("This is your last saved log. You can log sets; saving needs a connection.")
                             if let problem = model.problem { Problem(problem) }
@@ -107,7 +107,7 @@ struct TrainView: View {
     /// The last 7 days on the body, next to the muscles that had little work.
     @ViewBuilder private func body(_ due: DueMuscles, _ log: Log) -> some View {
         if log.settings.bodyType == nil {
-            Text("Which body should the map show? It is saved to your account.").foregroundStyle(.secondary)
+            Text("Which body should the map show? It is saved to your account.").foregroundStyle(Color.quiet)
             HStack {
                 Button("Male") { Task { await model.setBodyType("male") } }
                 Button("Female") { Task { await model.setBodyType("female") } }
@@ -130,7 +130,7 @@ struct TrainView: View {
                     Button { model.trainPath.append(.muscle(muscle)) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(muscle.name).font(.headline)
-                            Text("\(plain(((due.week.sets[muscle] ?? 0) * 10).rounded() / 10)) of \(Int(due.week.target)) sets").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                            Text("\(plain(((due.week.sets[muscle] ?? 0) * 10).rounded() / 10)) of \(Int(due.week.target)) sets").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
                         }
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                         .contentShape(.rect)

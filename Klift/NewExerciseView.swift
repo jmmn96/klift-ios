@@ -45,7 +45,7 @@ private struct MuscleRows: View {
             ForEach(Muscle.allCases) { muscle in
                 let role = new.isPrimary(muscle) ? "Primary" : new.isSecondary(muscle) ? "Secondary" : ""
                 Button { new.next(muscle) } label: {
-                    LabeledContent(muscle.name) { Text(role).fontWeight(new.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(new.isPrimary(muscle) ? Color.primary : .secondary) }
+                    LabeledContent(muscle.name) { Text(role).fontWeight(new.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(new.isPrimary(muscle) ? Color.primary : Color.quiet) }
                 }
                 .tint(.primary)
             }

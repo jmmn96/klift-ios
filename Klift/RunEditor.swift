@@ -43,9 +43,9 @@ struct RunEditor: View {
                 LabeledContent("Time") {
                     HStack(spacing: 4) {
                         part("h", "Hours", \.hours)
-                        Text(":").foregroundStyle(.secondary)
+                        Text(":").foregroundStyle(Color.quiet)
                         part("min", "Minutes", \.minutes)
-                        Text(":").foregroundStyle(.secondary)
+                        Text(":").foregroundStyle(Color.quiet)
                         part("sec", "Seconds", \.seconds)
                     }
                 }

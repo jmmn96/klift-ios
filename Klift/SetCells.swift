@@ -17,7 +17,7 @@ struct SetCell: View {
             Text("× \(reps.isEmpty ? "–" : reps)\(isWarmup ? " W" : "")").font(.caption2).monospacedDigit()
         }
         .lineLimit(1).minimumScaleFactor(0.6)
-        .foregroundStyle(state == .done ? AnyShapeStyle(.background) : state == .current ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+        .foregroundStyle(state == .done ? AnyShapeStyle(.background) : state == .current ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet))
         .frame(maxWidth: .infinity).frame(height: height)
         .background(state == .done ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10))
         .overlay {
@@ -48,7 +48,7 @@ struct LiftBoard<Trailing: View>: View {
                 LiftPicture(exercise: exercise)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.name).font(.headline)
-                    if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                    if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.quiet).lineLimit(2) }
                 }
                 Spacer(minLength: 0)
                 trailing

@@ -26,7 +26,7 @@ struct CheckInView: View {
                             HStack { Label("Fill in from my words", systemImage: "text.badge.checkmark"); if isReading { Spacer(); ProgressView() } }
                         }
                         .disabled(isReading || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        if let note { Text(note).foregroundStyle(.secondary) }
+                        if let note { Text(note).foregroundStyle(Color.quiet) }
                     } header: {
                         Text("How do you feel?")
                     } footer: {
@@ -49,7 +49,7 @@ struct CheckInView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(name(advice.change)).font(.title2.weight(.semibold))
-                        ForEach(advice.why, id: \.self) { Text($0).foregroundStyle(.secondary) }
+                        ForEach(advice.why, id: \.self) { Text($0).foregroundStyle(Color.quiet) }
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)

@@ -92,12 +92,12 @@ struct RoutineEditor: View {
             ForEach(item.lines) { line in
                 HStack(spacing: 8) {
                     field("Sets", "3", item, line, \.sets)
-                    Text("×").foregroundStyle(.secondary)
+                    Text("×").foregroundStyle(Color.quiet)
                     field("Reps", "5", item, line, \.reps)
-                    Text("at").foregroundStyle(.secondary)
+                    Text("at").foregroundStyle(Color.quiet)
                     field("Weight in kg", "last kg", item, line, \.weight)
                     Button { change(item, line) { $0.isWarmup.toggle() } } label: {
-                        Text("W").fontWeight(.semibold).foregroundStyle(line.isWarmup ? Color.onAccent : Color.secondary).frame(width: 30, height: 30)
+                        Text("W").fontWeight(.semibold).foregroundStyle(line.isWarmup ? Color.onAccent : Color.quiet).frame(width: 30, height: 30)
                             .background(line.isWarmup ? Color.accentColor : Color(.tertiarySystemFill), in: .circle)
                     }
                     .buttonStyle(.borderless)
@@ -112,7 +112,7 @@ struct RoutineEditor: View {
             }
             Button("Add sets", systemImage: "plus") { model.routineDraft?.addLine(to: item.id) }
         } else {
-            Text(firstLines(item.wodId.flatMap { model.log?.wod($0) }?.description ?? "")).foregroundStyle(.secondary)
+            Text(firstLines(item.wodId.flatMap { model.log?.wod($0) }?.description ?? "")).foregroundStyle(Color.quiet)
         }
     }
 

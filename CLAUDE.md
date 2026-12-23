@@ -30,7 +30,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
 - An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
   timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
-- `ReadableGrey` sets the style of the whole app: a darker grey for `.secondary`. A note under a list goes in `Note { }`, or it is as loud as a row.
+- Text that matters less has `Color.quiet`, never `.secondary`: the system's grey is too light on white. A note under a list goes in `Note { }`, or it is as loud as a row.
 - `WeekView` shows `TrainingWeek`: Monday to Sunday, six muscle groups, a set counts once per group.
   In the calendar only trained days get a mark, and never by colour alone. A run makes a trained day.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Train asks. `HelpLevel.coach`

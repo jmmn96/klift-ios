@@ -17,7 +17,7 @@ struct RestBar: View {
                         } else {
                             RestTime(timer: timer).font(.title3.weight(.semibold)).frame(minWidth: 52, alignment: .leading)
                         }
-                        Text(timer.isPaused ? "Paused" : timer.label).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text(timer.isPaused ? "Paused" : timer.label).font(.footnote).foregroundStyle(Color.quiet).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)

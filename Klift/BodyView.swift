@@ -46,7 +46,7 @@ private struct WeightSections: View {
                 Figures(items: [("Latest", "\(one(last.weighIn.weightKg)) kg"), ("7-day average", "\(one(last.average)) kg"),
                                 ("4-week change", change.map { "\($0 > 0 ? "+" : $0 < 0 ? "−" : "±")\(one(abs($0))) kg" } ?? "Needs 4 wk")])
                 Chart(trend.points) { point in
-                    PointMark(x: .value("Day", point.date), y: .value("kg", point.weighIn.weightKg)).foregroundStyle(.secondary).symbolSize(24)
+                    PointMark(x: .value("Day", point.date), y: .value("kg", point.weighIn.weightKg)).foregroundStyle(Color.quiet).symbolSize(24)
                     LineMark(x: .value("Day", point.date), y: .value("Average", point.average)).foregroundStyle(Color.accentColor)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
@@ -68,7 +68,7 @@ private struct WeightSections: View {
                 Button("Delete", role: .destructive) { Task { await model.deleteWeighIn(weighIn.measuredOn) } }
             } message: { Text("\(dayText($0.measuredOn)): \(one($0.weightKg)) kg") }
         } else {
-            Section { Text("Weigh in at the same time each morning for a clean trend.").foregroundStyle(.secondary) }
+            Section { Text("Weigh in at the same time each morning for a clean trend.").foregroundStyle(Color.quiet) }
         }
     }
 
@@ -116,7 +116,7 @@ private struct MusclesSections: View {
                         LinearGradient(colors: [.heat(0), .heat(1)], startPoint: .leading, endPoint: .trailing).frame(height: 8).clipShape(.capsule)
                         Text("\(Int(work.target.rounded()))+ sets")
                     }
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
                 }
             } header: {
@@ -130,7 +130,7 @@ private struct MusclesSections: View {
             if let selected {
                 Section("\(selected.name): \(sets(work.sets[selected])) of \(Int(work.target.rounded())) sets") {
                     ForEach(work.sources[selected] ?? []) { InfoRow(title: $0.name, detail: $0.isPrimary ? "Primary" : "Secondary", value: sets($0.sets)) }
-                    if work.sources[selected] == nil { Text("No logged lift worked this muscle in the last \(days) days").foregroundStyle(.secondary) }
+                    if work.sources[selected] == nil { Text("No logged lift worked this muscle in the last \(days) days").foregroundStyle(Color.quiet) }
                 }
             }
             Section("Sets per muscle") {
@@ -149,7 +149,7 @@ private struct MusclesSections: View {
                     .accessibilityAddTraits(selected == muscle ? [.isButton, .isSelected] : .isButton)
                 }
                 if !work.unmapped.isEmpty {
-                    Text("Not counted, because no muscles are set: \(work.unmapped.joined(separator: ", "))").font(.footnote).foregroundStyle(.secondary)
+                    Text("Not counted, because no muscles are set: \(work.unmapped.joined(separator: ", "))").font(.footnote).foregroundStyle(Color.quiet)
                 }
             }
             if log.settings.bodyType != nil {

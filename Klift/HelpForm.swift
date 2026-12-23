@@ -123,7 +123,7 @@ struct HelpForm: View {
                     pair("Time", ("h", "Goal hours", $goalHours), ("min", "Goal minutes", $goalMinutes))
                 }
                 if case .some(.some(let time)) = goalTime, let pace = profile.goal.pace(forTime: time) {
-                    Text(isPace ? "That is a time of \(clock(time))." : "That is \(clock(pace)) per km.").foregroundStyle(.secondary)
+                    Text(isPace ? "That is a time of \(clock(time))." : "That is \(clock(pace)) per km.").foregroundStyle(Color.quiet)
                 }
             }
         } header: {
@@ -143,7 +143,7 @@ struct HelpForm: View {
         LabeledContent(name) {
             HStack(spacing: 4) {
                 TextField(first.hint, text: first.text).frame(width: 44).accessibilityLabel(first.label)
-                Text(":").foregroundStyle(.secondary)
+                Text(":").foregroundStyle(Color.quiet)
                 TextField(second.hint, text: second.text).frame(width: 44).accessibilityLabel(second.label)
             }
             .keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit()
@@ -229,7 +229,7 @@ struct HelpCard: View {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Do you run too?").font(.headline)
-                    Text("Klift can log your runs, or plan them around your gym and CrossFit days.").foregroundStyle(.secondary)
+                    Text("Klift can log your runs, or plan them around your gym and CrossFit days.").foregroundStyle(Color.quiet)
                     HStack {
                         Button("Set up", action: onOpen).filledAction()
                         Button("Not now") { isClosed = true }.buttonStyle(.bordered)
@@ -254,7 +254,7 @@ struct HealthSection: View {
                 Toggle("Read runs from Apple Health", isOn: Binding { model.readsHealth } set: { on in Task { await model.setReadsHealth(on) } })
                     .disabled(model.isReadingHealth)
                 Toggle("Use my sleep in the check-in", isOn: Binding { model.readsSleep } set: { on in Task { await model.setReadsSleep(on) } })
-                if let note = model.healthNote { Text(note).foregroundStyle(.secondary) }
+                if let note = model.healthNote { Text(note).foregroundStyle(Color.quiet) }
             } footer: {
                 Note {
                     Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept. Klift writes nothing to Apple Health.")
