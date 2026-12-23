@@ -16,7 +16,6 @@ final class KliftTests: XCTestCase {
     @MainActor
     func testEveryTab() throws {
         try launch()
-        // The body comes first: the muscles that are due, and a session for them
         sleep(4) // the pictures of the lifts are made once, on the first launch
         shot("a train")
         // The week comes first: days trained and muscle groups. Then the one before it
@@ -30,9 +29,10 @@ final class KliftTests: XCTestCase {
         app.swipeUp()
         shot("7 week below")
         app.navigationBars.buttons.firstMatch.tap()
-        // Then the body: the muscles that are due, and a session for them
+        // Then the suggestion, because nothing is planned, and the muscles that are due
+        XCTAssert(button(startingWith: "Start Pull day").isHittable)
         scrollTo(button(containing: "of 15 sets"))
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Time for '")).firstMatch.exists)
+        XCTAssert(app.staticTexts["Due"].exists)
         button(containing: "of 15 sets").tap()
         XCTAssert(app.staticTexts["Sets a week"].waitForExistence(timeout: 5))
         shot("s muscle")
@@ -129,6 +129,86 @@ final class KliftTests: XCTestCase {
         add(report)
         print("CONTRAST \(failed.count) failed, \(faint.count) only for larger text, \(hidden.count) under the tab bar, \(unknown.count) without an element")
         XCTAssert(failed.isEmpty, failed.joined(separator: "\n"))
+    }
+
+    /// What is planned comes first; an open session has its own screen, a card and a bar; finishing it shows a summary (klift ADR 0037).
+    @MainActor
+    func testASession() async throws {
+        let today = Date.now.formatted(.iso8601.year().month().day())
+        try await send("PUT", "profile", ["level": "journal"])
+        try await send("POST", "planned", ["planned_on": today, "kind": "run", "run_kind": "easy", "distance_m": 8_000])
+        try launch()
+        // A run counts as much as a gym session: no suggestion on a planned day
+        XCTAssert(app.buttons["Log this run"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Log this run"].isHittable) // without scrolling
+        XCTAssertFalse(button(startingWith: "Start Pull day").exists)
+        shot("1 planned run")
+        app.buttons["Start something else"].tap()
+        app.buttons["Skip"].tap()
+        XCTAssert(button(startingWith: "Start Pull day").waitForExistence(timeout: 10))
+        XCTAssert(button(startingWith: "Start Pull day").isHittable)
+        shot("2 suggestion")
+
+        // The plan of the session: the main button opens the next lift
+        button(startingWith: "Start Pull day").tap()
+        XCTAssert(app.staticTexts["0 of 4 sets done"].waitForExistence(timeout: 10) || app.otherElements["0 of 4 sets done"].exists)
+        shot("3 open session")
+        app.buttons["Log Deadlift"].tap()
+        for set in 1...3 {
+            XCTAssert(app.buttons["Set \(set) done"].waitForExistence(timeout: 5))
+            if set == 2 { app.buttons["2.5 kg more"].tap() }
+            app.buttons["Set \(set) done"].tap()
+            if set < 3 {
+                XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 5))
+                sleep(1) // a double tap must not skip it
+                app.buttons["skip-rest"].tap()
+            }
+        }
+        button(startingWith: "Save 3").tap()
+        dismissRecord("+2.5 kg")
+        // The rest goes on here, with its controls
+        XCTAssert(app.buttons["Skip the rest"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Skip the rest"].firstMatch.tap()
+        XCTAssert(app.buttons["Log Pull-up"].waitForExistence(timeout: 5))
+        shot("4 one lift done")
+
+        // Elsewhere a bar leads back, and Today has a card
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.buttons["Continue Pull day"].waitForExistence(timeout: 5))
+        shot("5 card")
+        openTab("Records")
+        XCTAssert(button(startingWith: "Back to Pull day").waitForExistence(timeout: 5))
+        shot("6 bar")
+        button(startingWith: "Back to Pull day").tap()
+
+        app.buttons["Finish session"].tap()
+        XCTAssert(app.staticTexts["New record: Deadlift"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Share Deadlift"].exists)
+        shot("7 summary")
+        closeSummary()
+        // Trained, and nothing left: no suggestion
+        XCTAssert(app.staticTexts["Pull day done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(button(startingWith: "Start Pull day").exists)
+        shot("8 done")
+    }
+
+    @MainActor
+    private func closeSummary() {
+        XCTAssert(app.buttons["Done"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        XCTAssert(app.tabBars.buttons["Train"].waitForExistence(timeout: 10))
+    }
+
+    /// Straight to the test server, for what is set up before the app opens.
+    @MainActor
+    private func send(_ method: String, _ path: String, _ body: [String: Any]) async throws {
+        guard let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].flatMap(URL.init(string:)) else { throw XCTSkip("no local server") }
+        var request = URLRequest(url: server.appending(path: "api/v1/" + path))
+        request.httpMethod = method
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (_, answer) = try await URLSession.shared.data(for: request)
+        XCTAssertLessThan((answer as? HTTPURLResponse)?.statusCode ?? 500, 300)
     }
 
     /// From the first questions to an accepted plan and a logged run (klift ADR 0033).
@@ -255,15 +335,6 @@ final class KliftTests: XCTestCase {
     /// Sore after a heavy day: today's hard run becomes an easy one, and only after you accept it (klift ADR 0038).
     @MainActor
     func testCheckIn() async throws {
-        guard let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].flatMap(URL.init(string:)) else { throw XCTSkip("no local server") }
-        func send(_ method: String, _ path: String, _ body: [String: Any]) async throws {
-            var request = URLRequest(url: server.appending(path: "api/v1/" + path))
-            request.httpMethod = method
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            let (_, answer) = try await URLSession.shared.data(for: request)
-            XCTAssertLessThan((answer as? HTTPURLResponse)?.statusCode ?? 500, 300)
-        }
         let today = Date.now.formatted(.iso8601.year().month().day())
         try await send("PUT", "profile", ["level": "runs", "crossfit_days": [1, 2, 3, 4, 5, 6, 7], "runs_per_week": 3]) // no free day to move it to
         try await send("POST", "planned", ["planned_on": today, "kind": "run", "run_kind": "tempo", "title": "Tempo 4.5 km", "distance_m": 7_000, "source": "klift", "steps": [
@@ -297,7 +368,10 @@ final class KliftTests: XCTestCase {
         scrollTo(app.buttons["Change it"])
         app.buttons["Change it"].tap()
         XCTAssert(app.navigationBars["How are you today?"].waitForNonExistence(timeout: 10))
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Today: Easy run 7 km'")).firstMatch.waitForExistence(timeout: 5) || button(containing: "Today: Easy run 7 km").exists)
+        // The first card has the changed run
+        scrollUpTo(app.buttons["Log this run"])
+        XCTAssert(app.staticTexts["Easy run"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '7' AND label CONTAINS 'km'")).firstMatch.exists)
         shot("4 changed")
     }
 
@@ -468,7 +542,7 @@ final class KliftTests: XCTestCase {
         app.buttons["Save changes"].tap()
         XCTAssert(button(startingWith: "Back squat, set 3: 102.5 kg times 5").waitForExistence(timeout: 10))
         app.buttons["Finish session"].tap()
-        XCTAssert(app.tabBars.buttons["Train"].waitForExistence(timeout: 10))
+        closeSummary()
 
         // Repeat an older session: its lifts are a plan. Then delete it
         scrollTo(app.buttons["Start something else"])
@@ -491,6 +565,7 @@ final class KliftTests: XCTestCase {
     /// After scrolling, the tab bar is one icon, the open tab. A tap on it brings the others back.
     @MainActor
     private func openTab(_ name: String) {
+        if !app.tabBars.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
         let tab = app.tabBars.buttons[name]
         if !tab.exists { app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch.tap() }
         XCTAssert(tab.waitForExistence(timeout: 5))

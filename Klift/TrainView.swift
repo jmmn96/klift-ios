@@ -53,7 +53,7 @@ struct TrainView: View {
         }
         .listSectionSpacing(20)
         .contentMargins(.top, 4, for: .scrollContent)
-        .onGeometryChange(for: Bool.self) { $0.size.height < 620 } action: { isShort = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom < 760 } action: { isShort = $0 } // an iPhone SE
         .navigationTitle(Date.now.formatted(.dateTime.weekday(.wide)))
         .modifier(Subtitle(text: Date.now.formatted(.dateTime.day().month(.wide))))
         .alert("Start session", isPresented: $isNaming) {
