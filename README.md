@@ -14,7 +14,14 @@ Why it is native, and what the first version covers: ADR 0026 in the `klift` rep
 The app reads runs from Apple Health, so the first build for an iPhone needs your Apple Account in Xcode → Settings → Accounts.
 Apple lists Health for free accounts too.
 
-With a free Apple ID the app stops opening after 7 days. Run it again from Xcode to renew it.
+With a free Apple ID an app installed from Xcode stops opening after 7 days. Run it again from Xcode to renew it.
+
+## TestFlight
+
+`Scripts/testflight.sh` makes an archive and uploads it, with the time as its build number. It needs a paid Apple Developer membership, your
+account in Xcode → Settings → Accounts, and once an app with this bundle ID in App Store Connect. A build works for 90 days.
+
+When the app stores something new or uses another system API, change `Klift/PrivacyInfo.xcprivacy` too.
 
 ## Tests
 
