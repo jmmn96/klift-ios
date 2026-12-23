@@ -227,7 +227,7 @@ struct RunPlanView: View {
             } footer: {
                 Note {
                     if goal.basedOn == "goal" { Text("From your goal time.") }
-                    else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, open it in History and set its kind to Race." + (goal.estimateS != nil ? " A goal time makes these paces fit your goal." : "")) }
+                    else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, open it in Calendar and set its kind to Race." + (goal.estimateS != nil ? " A goal time makes these paces fit your goal." : "")) }
                 }
             }
         } else {

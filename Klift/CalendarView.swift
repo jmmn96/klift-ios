@@ -11,9 +11,16 @@ struct CalendarView: View {
     @State private var isAddingPast = false
 
     var body: some View {
-        List {
-            if let log = model.log {
-                if filter.trimmingCharacters(in: .whitespaces).isEmpty { calendar(log) } else { FoundTraining(log: log, filter: filter) }
+        ScrollViewReader { scroll in
+            List {
+                if let log = model.log {
+                    if filter.trimmingCharacters(in: .whitespaces).isEmpty { calendar(log) } else { FoundTraining(log: log, filter: filter) }
+                }
+            }
+            // On a small screen the day you tap is under the tab bar: bring it in view. Where it is in view already, nothing moves
+            .onChange(of: picked) {
+                guard let picked, let log = model.log, let row = firstRow(of: picked, log) else { return }
+                Task { withAnimation { scroll.scrollTo(row) } }
             }
         }
         .listSectionSpacing(20)
@@ -43,13 +50,21 @@ struct CalendarView: View {
         if let picked, let day = days.first(where: { $0.day == picked }) {
             Section(dayText(day.day)) {
                 TrainingRows(day: day, log: log)
-                if day.sessions.isEmpty, day.runs.isEmpty, day.planned.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet) }
+                if day.sessions.isEmpty, day.runs.isEmpty, day.planned.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet).id(Self.nothing) }
                 if log.showsRuns, day.day >= calendarDay(.now) { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
             }
         } else {
             if month == 0, log.showsRuns { comingUp(log) }
             weeks(shown, log)
         }
+    }
+
+    /// The row of a day without anything.
+    private static let nothing = UUID()
+
+    private func firstRow(of picked: String, _ log: Log) -> UUID? {
+        guard let day = TrainingMonth(log, month: month, now: .now).weeks.flatMap(\.days).first(where: { $0.day == picked }) else { return nil }
+        return day.sessions.first?.id ?? day.runs.first?.id ?? day.planned.first?.id ?? Self.nothing
     }
 
     private func comingUp(_ log: Log) -> some View {
@@ -158,6 +173,7 @@ private struct MonthGrid: View {
 
 /// The sessions, runs and plans of one day, a line each.
 struct TrainingRows: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let day: TrainingWeek.Day
     let log: Log
     var showsPlans = true
@@ -176,7 +192,7 @@ struct TrainingRows: View {
                             Spacer(minLength: 8)
                             Text(name).font(.subheadline).foregroundStyle(Color.quiet)
                         }
-                        Text(line.isEmpty ? "Nothing logged in this session" : line).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(2)
+                        Text(line.isEmpty ? "Nothing logged in this session" : line).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 2)
                     }
                 }
                 .accessibilityElement(children: .combine)

@@ -123,12 +123,42 @@ struct InfoRow: View {
     }
 }
 
+/// Rows of two, of the same width.
+struct TwoColumns: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320, rows = heights(width, subviews)
+        return CGSize(width: width, height: rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = (bounds.width - spacing) / 2
+        var y = bounds.minY
+        for (row, height) in heights(bounds.width, subviews).enumerated() {
+            for (index, view) in subviews.dropFirst(row * 2).prefix(2).enumerated() {
+                view.place(at: CGPoint(x: bounds.minX + CGFloat(index) * (column + spacing), y: y), proposal: ProposedViewSize(width: column, height: height))
+            }
+            y += height + spacing
+        }
+    }
+
+    private func heights(_ width: CGFloat, _ subviews: Subviews) -> [CGFloat] {
+        stride(from: 0, to: subviews.count, by: 2).map { first in
+            subviews.dropFirst(first).prefix(2).map { $0.sizeThatFits(ProposedViewSize(width: (width - spacing) / 2, height: nil)).height }.max() ?? 0
+        }
+    }
+}
+
 /// Three numbers side by side.
 struct Figures: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let items: [(String, String)]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // With the largest text sizes two next to each other: four would break the words
+        let layout = textSize.isAccessibilitySize ? AnyLayout(TwoColumns(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
             ForEach(items, id: \.0) { name, value in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name).font(.footnote).foregroundStyle(Color.quiet)
