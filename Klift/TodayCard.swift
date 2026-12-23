@@ -9,6 +9,8 @@ struct TodayCard: View {
     @ScaledMetric(relativeTo: .largeTitle) private var bigSize = 56.0
     @State private var changing: PlannedWorkout?
     @State private var checking: PlannedWorkout?
+    @State private var isEnding = false
+    @State private var isDeleting = false
     let log: Log
     let due: DueMuscles
     /// A small screen: no bar, so the button stays in view.
@@ -18,8 +20,12 @@ struct TodayCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: isShort ? 12 : 16) {
-            switch log.firstCard(due, now: .now) {
+            switch log.firstCard(due, now: model.now, wentOn: model.wentOn) {
             case .open(let session): open(session)
+            case .forgotten(let session, let forgotten):
+                let isEmpty = log.entries(in: session.id).isEmpty && log.results(in: session.id).isEmpty
+                heading("Still training?", forgotten.reason(session, isEmpty: isEmpty, now: model.now))
+                ForgottenButtons(session: session, forgotten: forgotten, isEmpty: isEmpty, onFinish: { model.finish(session, at: $0) }, onEdit: { isEnding = true }, onDelete: { isDeleting = true })
             case .planned(let plan): if plan.body.kind == .run { run(plan) } else { gym(plan) }
             case .suggestion(let suggestion):
                 heading(suggestion.name, "Works your \(list(suggestion.works).lowercased())")
@@ -37,6 +43,8 @@ struct TodayCard: View {
         .disabled(model.isBusy)
         // Here and not on the buttons: a sheet takes over the look of where it is opened, and the card is always dark
         .sheet(item: $checking) { CheckInView(workout: $0, log: log) }
+        .sheet(isPresented: $isEnding) { SessionForm(session: model.openSession) }
+        .modifier(DeleteSessionAlert(session: model.openSession, isPresented: $isDeleting))
         .sheet(item: $changing) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }
     }
 

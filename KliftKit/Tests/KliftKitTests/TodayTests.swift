@@ -24,6 +24,7 @@ private let push = session(early, "2026-12-10", title: "Push"), pushed = entry(1
     private func name(_ log: Log) -> String {
         switch log.firstCard(DueMuscles(log, now: noon), now: noon) {
         case .open(let session): "open \(session.title)"
+        case .forgotten(let session, _): "forgotten \(session.title)"
         case .planned(let plan): "planned \(plan.body.kind.rawValue)"
         case .suggestion(let suggestion): "suggestion \(suggestion.name)"
         case .done(let sessions, let runs): "done \(sessions.count) \(runs.count)"

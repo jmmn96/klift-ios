@@ -15,6 +15,7 @@ struct SummaryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(summary.session.name) done").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
                     Text(summary.session.when).foregroundStyle(Color.quiet)
+                    if model.isWaiting { Text("Not saved yet. Klift keeps trying.").foregroundStyle(Color.quiet) }
                 }
                 figures
                 ForEach(Array(summary.records.enumerated()), id: \.element.id) { index, record in

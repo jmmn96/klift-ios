@@ -5,15 +5,19 @@ import SwiftUI
 struct LiveSession: View {
     @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize = 64.0
+    @State private var isShown = false
     let session: TrainingSession
     let log: Log
-    let onFinish: () -> Void
+    let onFinish: (Date) -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
 
     var body: some View {
         let entries = log.entries(in: session.id), results = log.results(in: session.id), steps = model.steps(of: session.id)
+        let forgotten = model.forgotten(session), isEmpty = entries.isEmpty && results.isEmpty
         List {
             Section {
-                header(steps)
+                if let forgotten { question(forgotten.reason(session, isEmpty: isEmpty, now: model.now)) } else { header(steps) }
                 if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                 if let problem = model.problem, model.draft == nil { Problem(problem) }
             }
@@ -27,20 +31,22 @@ struct LiveSession: View {
                         ForEach(results) { DoneWod(result: $0) }
                     }
                 }
-                if !steps.isEmpty {
+                if !steps.isEmpty, forgotten == nil {
                     Section("Still to do") { ForEach(steps) { StepRow(step: $0, session: session, log: log, isNext: $0.id == steps.first?.id) } }
                 }
             }
             .listRowBackground(Color.white.opacity(0.08))
-            Section {
-                HStack(spacing: 10) {
-                    if !model.isAdding(to: session) { Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: session.id) } }
-                    Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }
+            if forgotten == nil {
+                Section {
+                    HStack(spacing: 10) {
+                        if !model.isAdding(to: session) { Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: session.id) } }
+                        Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }
+                    }
+                    .buttonStyle(QuietButton())
                 }
-                .buttonStyle(QuietButton())
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
         }
         .listSectionSpacing(16)
         .scrollContentBackground(.hidden)
@@ -48,14 +54,27 @@ struct LiveSession: View {
         .modifier(BottomControls {
             VStack(spacing: 10) {
                 if RestClock.shared.timer != nil { RestBar().background(.white.opacity(0.14), in: .capsule) }
-                main(steps)
+                if let forgotten {
+                    ForgottenButtons(session: session, forgotten: forgotten, isEmpty: isEmpty, onFinish: onFinish, onEdit: onEdit, onDelete: onDelete)
+                } else {
+                    main(steps)
+                }
             }
             .padding(.horizontal, 20).padding(.vertical, 8)
         })
         .background(Color.rubber.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarColorScheme(isShown ? .dark : nil, for: .navigationBar) // set after it shows: iOS ignores it for the status bar when the app opens here
+        .onAppear { isShown = true }
         .toolbar(.hidden, for: .tabBar) // nothing here but the session, as in logging a set; Back leads to the tabs
+    }
+
+    private func question(_ reason: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Still training?").font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
+            Text(reason).foregroundStyle(Color.quiet)
+        }
+        .foregroundStyle(.white)
     }
 
     private func header(_ steps: [Plan.Step]) -> some View {
@@ -64,7 +83,7 @@ struct LiveSession: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let started = session.startedAt {
                     SessionClock(started: started).font(.system(size: clockSize, weight: .semibold).width(.condensed))
-                    Text("Started \(started.formatted(date: .omitted, time: .shortened))").font(.subheadline).foregroundStyle(Color.quiet)
+                    Text("Started \(clockTime(started))").font(.subheadline).foregroundStyle(Color.quiet)
                 }
             }
             Spacer(minLength: 12)
@@ -86,7 +105,7 @@ struct LiveSession: View {
         } else if model.isAdding(to: session) {
             button("Add lift", "Add lift") { model.draft = LiftDraft(sessionId: session.id) }
         } else {
-            button("Finish session", "Finish session", onFinish)
+            button("Finish session", "Finish session") { onFinish(.now) }
         }
     }
 
@@ -109,7 +128,7 @@ extension AppModel {
     func isAdding(to session: TrainingSession) -> Bool { plan?.sessionId != session.id || plan?.items.isEmpty != false }
 
     /// The plan is done, or there is none.
-    func canFinishInBar(_ session: TrainingSession) -> Bool { isAdding(to: session) || !steps(of: session.id).isEmpty }
+    func canFinishInBar(_ session: TrainingSession) -> Bool { forgotten(session) == nil && (isAdding(to: session) || !steps(of: session.id).isEmpty) }
 
     /// Opens logging for a step of the plan, on the set that was tapped. That does not mark it as done.
     func begin(_ step: Plan.Step, in session: TrainingSession, at set: Int? = nil) {
@@ -170,7 +189,11 @@ struct LiveBar: View {
                     Circle().fill(Color.kliftRed).frame(width: 10, height: 10)
                     Text(session.name).fontWeight(.semibold).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(started, style: .timer).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 84, alignment: .trailing)
+                    if model.forgotten(session) != nil {
+                        Text("Still training?").foregroundStyle(Color.quiet)
+                    } else {
+                        Text(started, style: .timer).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 84, alignment: .trailing)
+                    }
                     Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet)
                 }
                 .font(.subheadline)

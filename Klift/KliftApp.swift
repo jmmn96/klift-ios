@@ -14,10 +14,7 @@ struct KliftApp: App {
             Gate().environment(model).modifier(RestTaps())
         }
         .onChange(of: phase, initial: true) {
-            if phase == .active {
-                model.readSignIn()
-                Task { await model.readHealth() }
-            }
+            if phase == .active { model.cameToFront() }
             RestClock.shared.setOnScreen(phase == .active)
         }
     }

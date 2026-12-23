@@ -15,7 +15,7 @@ struct TrainView: View {
     var body: some View {
         List {
             if let log = model.log {
-                let due = DueMuscles(log, now: .now)
+                let due = DueMuscles(log, now: model.now)
                 if model.isCopy {
                     Section {
                         if model.isRefreshing {
@@ -27,6 +27,7 @@ struct TrainView: View {
                         }
                     }
                 }
+                UnsentNote()
                 if let problem = model.problem, !model.isCopy { Problem(problem) }
                 if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
                 Section { Button { model.trainPath.append(.week) } label: { WeekStrip(log: log) }.buttonStyle(.plain) }
@@ -66,9 +67,10 @@ struct TrainView: View {
         .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: calendarDay(.now), .run), title: "Add to schedule") { await model.save($0) } }
     }
 
-    /// What is planned for today besides the first card. While a session is open, the gym plan is what you are doing.
+    /// What is planned for today besides the first card. While a session is going on, the gym plan is what you are doing.
     @ViewBuilder private func alsoToday(_ log: Log) -> some View {
-        let plans = model.openSession == nil ? Array(log.toDoToday(now: .now).dropFirst()) : log.toDoToday(now: .now).filter { $0.body.kind == .run }
+        let toDo = log.toDoToday(now: model.now), open = model.openSession
+        let plans = open.map { model.forgotten($0) == nil ? toDo.filter { $0.body.kind == .run } : toDo } ?? Array(toDo.dropFirst())
         if !plans.isEmpty {
             Section("Also today") {
                 ForEach(plans) { plan in
