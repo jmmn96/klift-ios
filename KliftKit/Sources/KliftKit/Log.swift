@@ -27,6 +27,9 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
 
     public var isBarbell: Bool { equipment == "barbell" }
 
+    /// Without a weight, a planned set of it is not finished: someone has to choose one. Not for pull-ups, and not for "other".
+    public var hasWeight: Bool { !["bodyweight", "other"].contains(equipment) }
+
     /// The usual jump in weight. Nil for lifts that are often done without weight.
     public var step: Double? { ["barbell": 2.5, "dumbbell": 2, "kettlebell": 4][equipment] }
 }

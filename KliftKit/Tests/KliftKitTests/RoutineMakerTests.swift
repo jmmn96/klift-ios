@@ -160,6 +160,11 @@ import Testing
         #expect([PlannedSets(sets: 1, reps: planned, weightKg: 80, isWarmup: false)].sets(for: squat, lastTime: last).map(\.weight) == ["80"])
     }
 
+    @Test func whatNeedsAWeight() throws {
+        let needs = try log().exercises.filter(\.hasWeight).map(\.name)
+        #expect(["DB bench press", "Leg press", "Triceps pushdown", "Goblet squat"].allSatisfy(needs.contains) && !needs.contains("Push-up") && !needs.contains("Back extension"))
+    }
+
     @Test func anOlderCopyOrServerHasNoGroups() throws {
         #expect(try KliftKitTests.log().routineGroups.isEmpty)
     }
