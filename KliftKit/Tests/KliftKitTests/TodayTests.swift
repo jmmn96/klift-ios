@@ -27,7 +27,7 @@ private let push = session(early, "2026-12-10", title: "Push"), pushed = entry(1
         case .forgotten(let session, _): "forgotten \(session.title)"
         case .planned(let plan): "planned \(plan.body.kind.rawValue)"
         case .suggestion(let suggestion): "suggestion \(suggestion.name)"
-        case .done(let sessions, let runs): "done \(sessions.count) \(runs.count)"
+        case .done(let sessions, let runs, let others): "done \(sessions.count) \(runs.count)" + (others.isEmpty ? "" : " \(others.count)")
         case .empty: "empty"
         }
     }

@@ -71,6 +71,7 @@ struct WeekView: View {
             ("Working sets", "\(week.sets)", "\(before.sets)", week.sets + before.sets > 0),
             ("WODs", "\(week.wods)", "\(before.wods)", week.wods + before.wods > 0),
             ("Running", kilometres(week.runM), kilometres(before.runM), week.runM + before.runM > 0),
+            ("Other activities", "\(week.activities)", "\(before.activities)", week.activities + before.activities > 0),
             ("Time", week.minutes > 0 ? duration(week.minutes) : "–", before.minutes > 0 ? duration(before.minutes) : "–", week.minutes + before.minutes > 0),
         ]
         return Section {

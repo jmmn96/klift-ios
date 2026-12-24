@@ -46,7 +46,7 @@ extension Log {
     public func months(now: Date) -> ClosedRange<Int> {
         func offset(_ day: String?) -> Int { day.map { TrainingMonth.offset(of: $0, now: now) } ?? 0 }
         let ahead = showsRuns ? planned.filter { $0.body.status == "planned" }.map(\.body.plannedOn).max() : nil
-        return min(0, offset((sessions.map(\.performedOn) + runs.map(\.performedOn)).min()))...max(0, offset(ahead))
+        return min(0, offset(trainedOn.min()))...max(0, offset(ahead))
     }
 
     /// What is planned from today on and still to do, the first day first. Nothing with "Weights only".

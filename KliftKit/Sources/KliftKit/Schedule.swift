@@ -163,6 +163,8 @@ public struct TrainingProfile: Codable, Equatable, Sendable {
     public var goalOn: String?
     public var goalTimeS: Int?
     public var watch = "none"
+    /// Nil from a server that doesn't know them, and then they are not sent either (klift ADR 0046).
+    public var otherDays: [OtherDay]?
 
     public init(level: HelpLevel) { self.level = level }
 }
@@ -206,7 +208,7 @@ extension Log {
         planned += new
     }
 
-    /// Marked as done, or simply done: a run, a lift or a WOD that day.
+    /// Marked as done, or simply done: a run, a lift, a WOD or the same activity that day.
     public func isDone(_ workout: PlannedWorkout) -> Bool {
         let body = workout.body
         if body.status != "planned" { return body.status == "done" }
@@ -214,7 +216,7 @@ extension Log {
         case .run: return runs.contains { $0.performedOn == body.plannedOn }
         case .gym: return entries.contains { $0.performedOn == body.plannedOn }
         case .crossfit: return results.contains { $0.performedOn == body.plannedOn }
-        case .other: return false
+        case .other: return activities.contains { $0.performedOn == body.plannedOn && Self.normal($0.name) == Self.normal(body.title) }
         }
     }
 

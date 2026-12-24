@@ -294,6 +294,10 @@ public actor API {
 
     struct EntryBody: Encodable { let sessionId: UUID; let exerciseId: Int; let notes: String; let sets: [LiftSet] }
 
+    /// For the requests in other files.
+    func put<T: Decodable>(_ path: String, _ body: some Encodable) async throws -> T { try decode(try await write("PUT", path, body)) }
+    func remove(_ path: String) async throws { try await delete(path) }
+
     private func update(_ id: UUID, _ body: EntryBody) async throws -> Entry {
         try decode(try await write("PUT", "entries/\(id.uuidString.lowercased())", body))
     }

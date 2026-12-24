@@ -560,6 +560,84 @@ final class KliftTests: XCTestCase {
         shot("5 search")
     }
 
+    /// Picks what someone does on a day. The menu stays open for more than one.
+    @MainActor
+    private func choose(_ activities: [String], on day: String) {
+        scrollTo(app.buttons[day])
+        app.buttons[day].tap()
+        for activity in activities {
+            XCTAssert(app.buttons[activity].waitForExistence(timeout: 5))
+            app.buttons[activity].tap()
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.07)).tap() // next to the menu: it closes
+        XCTAssert(app.buttons[activities[0]].waitForNonExistence(timeout: 5))
+    }
+
+    /// Pilates, yoga and others: in the week, in the schedule and in the log (klift ADR 0046).
+    @MainActor
+    func testActivities() async throws {
+        let today = Date.now.formatted(.iso8601.year().month().day())
+        try await send("PUT", "profile", ["level": "journal", "other_days": []])
+        try await send("POST", "planned", ["planned_on": today, "kind": "other", "title": "Yoga"])
+        try launch()
+        // Planned for today: logging it is one tap, and the plan is done with it
+        XCTAssert(app.buttons["Log Yoga"].waitForExistence(timeout: 5))
+        shot("1 planned yoga")
+        app.buttons["Log Yoga"].tap()
+        XCTAssert(app.navigationBars["Log an activity"].waitForExistence(timeout: 5))
+        app.textFields["Time, Minutes"].tap()
+        app.textFields["Time, Minutes"].typeText("50")
+        shot("2 log yoga")
+        app.navigationBars["Log an activity"].buttons["Save"].tap()
+        XCTAssert(app.staticTexts["Yoga done"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Log Yoga"].exists)
+        shot("3 today")
+
+        // In the Calendar, with something that has its own name
+        openTab("Calendar")
+        app.navigationBars.buttons["Add"].tap()
+        app.buttons["Log an activity"].tap()
+        XCTAssert(app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Activity'")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Activity'")).firstMatch.tap()
+        app.buttons["Something else"].tap()
+        app.navigationBars["Log an activity"].buttons["Save"].tap()
+        XCTAssert(app.staticTexts["Give it a name"].waitForExistence(timeout: 5))
+        app.textFields["Name, such as Climbing"].tap()
+        app.textFields["Name, such as Climbing"].typeText("Climbing")
+        app.navigationBars["Log an activity"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Log an activity"].waitForNonExistence(timeout: 10))
+        button(containing: "today, done: ").tap()
+        let climbing = button(startingWith: "Climbing")
+        XCTAssert(climbing.waitForExistence(timeout: 5) && button(startingWith: "Yoga").exists)
+        shot("4 calendar")
+        scrollTo(climbing)
+        climbing.tap()
+        scrollTo(app.buttons["Delete activity"].firstMatch)
+        app.buttons["Delete activity"].firstMatch.tap()
+        sleep(1) // it asks first, with a button of the same name on top
+        try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == 'Delete activity'")).allElementsBoundByIndex.last { $0.isHittable }).tap()
+        XCTAssert(climbing.waitForNonExistence(timeout: 10))
+
+        // Which day, for the run plan: more than one a day, and a question Klift can't answer itself
+        openTab("Today")
+        app.navigationBars.buttons["Settings"].tap()
+        button(startingWith: "Your training").tap()
+        button(startingWith: "Klift plans my runs").tap()
+        choose(["Lifting", "Yoga"], on: "Tuesday")
+        choose(["HYROX"], on: "Saturday")
+        choose(["Cycling"], on: "Sunday")
+        XCTAssertEqual(app.buttons["Tuesday"].value as? String, "Lifting and Yoga")
+        let legs = app.switches["Tired legs after cycling?"]
+        scrollTo(legs)
+        legs.switches.firstMatch.tap()
+        shot("5 which day")
+        app.navigationBars["Your training"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Your training"].waitForNonExistence(timeout: 10))
+        let profile = try await send("GET", "profile"), days = try XCTUnwrap(profile["other_days"] as? [[String: Any]])
+        XCTAssertEqual(days.map { "\($0["day"] ?? "") \($0["kind"] ?? "") \($0["tired_legs"] ?? "")" }, ["2 yoga 0", "6 hyrox 1", "7 cycling 1"])
+        XCTAssertEqual(profile["gym_days"] as? [Int], [2])
+    }
+
     /// From the first questions to an accepted plan and a logged run (klift ADR 0033).
     @MainActor
     func testRunsAndPlan() throws {
@@ -576,10 +654,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(button(startingWith: "Weights only").waitForExistence(timeout: 5))
         XCTAssert(!app.steppers.firstMatch.exists) // only a run plan needs the other questions
         button(startingWith: "Klift plans my runs").tap()
-        for day in ["CrossFit on Monday", "CrossFit on Wednesday", "CrossFit on Friday"] {
-            scrollTo(app.buttons[day])
-            app.buttons[day].tap()
-        }
+        for day in ["Monday", "Wednesday", "Friday"] { choose(["CrossFit"], on: day) }
         fill("Km a week now", "3")
         fill("Longest run now, km", "3")
         shot("B questions")
@@ -599,7 +674,8 @@ final class KliftTests: XCTestCase {
         XCTAssert(button(startingWith: "Accept ").exists)
         shot("D race too far")
         app.buttons["Change goal or date"].tap()
-        XCTAssert(app.buttons["CrossFit on Monday"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Monday"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Monday"].value as? String, "CrossFit")
         fill("Km a week now", "24", isFilled: true)
         fill("Longest run now, km", "120", isFilled: true)
         app.navigationBars["Your training"].buttons["Save"].tap()

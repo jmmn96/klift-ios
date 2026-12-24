@@ -28,10 +28,11 @@ public struct TrainingWeek: Sendable {
         public let sets: Int
         public let wods: Int
         public let runs: [Run]
+        public let activities: [Activity]
         /// On the schedule and still to do. It never counts as training.
         public let planned: [PlannedWorkout]
         public var id: String { day }
-        public var isTrained: Bool { !sessions.isEmpty || !runs.isEmpty }
+        public var isTrained: Bool { !sessions.isEmpty || !runs.isEmpty || !activities.isEmpty }
         public var runM: Int { runs.reduce(0) { $0 + $1.distanceM } }
     }
 
@@ -52,7 +53,8 @@ public struct TrainingWeek: Sendable {
     public let sessions: Int
     public let runs: Int
     public let runM: Int
-    /// Of the sessions that were started and finished, and of the runs.
+    public let activities: Int
+    /// Of the sessions that were started and finished, of the runs, and of the activities with a time.
     public let minutes: Int
 
     public var trainedDays: Int { days.count(where: \.isTrained) }
@@ -79,7 +81,8 @@ public struct TrainingWeek: Sendable {
         days = dates.map { day in
             Day(day: day, sessions: sessions.filter { $0.performedOn == day }.reversed(), groups: ranked(perDay[day] ?? [:]),
                 sets: entries.filter { $0.performedOn == day }.reduce(0) { $0 + $1.sets.count { !$0.isWarmup } }, wods: log.results.count { $0.performedOn == day },
-                runs: log.latestRuns.filter { $0.performedOn == day }.reversed(), planned: log.toDo(on: day))
+                runs: log.latestRuns.filter { $0.performedOn == day }.reversed(),
+                activities: log.latestActivities.filter { $0.performedOn == day }.reversed(), planned: log.toDo(on: day))
         }
         let total = perDay.values.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: +) }
         groups = ranked(total).map { group in Group(group: group, sets: total[group]!, days: perDay.values.count { $0[group] != nil }) }
@@ -89,14 +92,16 @@ public struct TrainingWeek: Sendable {
         self.sessions = sessions.count
         let ran = log.runs.filter { dates.contains($0.performedOn) }
         (runs, runM) = (ran.count, ran.reduce(0) { $0 + $1.distanceM })
-        minutes = sessions.compactMap(\.minutes).reduce(0, +) + ran.reduce(0) { $0 + $1.durationS } / 60
+        let others = log.activities.filter { dates.contains($0.performedOn) }
+        activities = others.count
+        minutes = sessions.compactMap(\.minutes).reduce(0, +) + ran.reduce(0) { $0 + $1.durationS } / 60 + others.reduce(0) { $0 + ($1.durationS ?? 0) } / 60
     }
 }
 
 extension Log {
     /// The oldest week there is anything in, as a number: 0 is this week.
     public func firstWeek(now: Date) -> Int {
-        guard let first = (sessions.map(\.performedOn) + runs.map(\.performedOn)).min(), let date = calendarDate(first), let monday = calendarDate(thisWeek(now)[0]) else { return 0 }
+        guard let first = trainedOn.min(), let date = calendarDate(first), let monday = calendarDate(thisWeek(now)[0]) else { return 0 }
         let days = gregorian.dateComponents([.day], from: monday, to: date).day ?? 0
         return min(0, Int((Double(days) / 7).rounded(.down)))
     }

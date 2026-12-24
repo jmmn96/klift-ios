@@ -13,7 +13,7 @@ extension HelpLevel {
         switch self {
         case .lifts: "A journal for lifting and WODs, as now."
         case .journal: "Log runs too, and plan your own week."
-        case .runs, .coach: "Runs that fit around your gym and CrossFit days. You see every plan before it is saved."
+        case .runs, .coach: "Runs that fit around the rest of your training. You see every plan before it is saved."
         }
     }
 }
@@ -86,13 +86,18 @@ struct HelpForm: View {
 
     @ViewBuilder private var questions: some View {
         Section {
-            DayPicker(name: "Gym", days: $profile.gymDays)
-            DayPicker(name: "CrossFit", days: $profile.crossfitDays)
+            ForEach(1...7, id: \.self) { DayRow(day: $0, profile: $profile) }
+            if profile.does(.other) {
+                TextField("What is \u{201C}Something else\u{201D}?", text: Binding { profile.otherDays?.first { $0.kind == .other }?.title ?? "" } set: { profile.setTitle($0) })
+            }
+            ForEach(ActivityKind.allCases.filter { $0.asksAboutLegs && profile.does($0) }) { kind in
+                Toggle("Tired legs after \(kind == .other ? "it" : kind.name.lowercased())?", isOn: Binding { profile.otherDays?.first { $0.kind == kind }?.tiredLegs == true } set: { profile.setTiredLegs($0, after: kind) })
+            }
         } header: {
-            Text("Your days")
+            Text("What do you do on which day?")
         } footer: {
             Note {
-                Text("Runs go on your free days first.")
+                Text("Runs go on your free days first. Long and hard runs stay away from days that make your legs tired, such as CrossFit and HYROX.")
             }
         }
         Section {
@@ -173,6 +178,7 @@ struct HelpForm: View {
         var answers = profile
         problem = nil
         if answers.level == .runs {
+            if answers.otherDays?.contains(where: { $0.kind == .other && $0.title.trimmingCharacters(in: .whitespaces).isEmpty }) == true { problem = "Say what \u{201C}Something else\u{201D} is, or take it off."; return }
             func metres(_ text: String, _ most: Double) -> Int?? {
                 if text.trimmingCharacters(in: .whitespaces).isEmpty { return .some(nil) }
                 return parseNumber(text).flatMap { (0...most).contains($0) ? .some(Int(($0 * 1000).rounded())) : nil }
@@ -192,30 +198,34 @@ struct HelpForm: View {
     }
 }
 
-/// Seven days to switch on and off, Monday first.
-private struct DayPicker: View {
-    let name: String
-    @Binding var days: [Int]
+/// One day of the week, with everything someone does on it. The menu stays open, because a day can have more than one.
+private struct DayRow: View {
+    let day: Int
+    @Binding var profile: TrainingProfile
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(name)
-            HStack(spacing: 6) {
-                ForEach(1...7, id: \.self) { day in
-                    let isOn = days.contains(day), date = calendarDate(thisWeek(.now)[day - 1]) ?? .now
-                    Button { days = isOn ? days.filter { $0 != day } : (days + [day]).sorted() } label: {
-                        Text(date.formatted(.dateTime.weekday(.narrow))).fontWeight(.semibold)
-                            .foregroundStyle(isOn ? Color.onAccent : .primary)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .rect(cornerRadius: 10))
-                    }
-                    .accessibilityLabel("\(name) on \(date.formatted(.dateTime.weekday(.wide)))")
-                    .accessibilityAddTraits(isOn ? .isSelected : [])
-                }
+        let name = (calendarDate(thisWeek(.now)[day - 1]) ?? .now).formatted(.dateTime.weekday(.wide)), chosen = profile.training(on: day)
+        Menu {
+            Toggle("Lifting", isOn: isOn(\.gymDays))
+            Toggle("CrossFit", isOn: isOn(\.crossfitDays))
+            ForEach(ActivityKind.allCases) { kind in Toggle(kind.name, isOn: Binding { profile.does(kind, on: day) } set: { _ in profile.toggle(kind, on: day) }) }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(name)
+                Spacer(minLength: 0)
+                Text(chosen.isEmpty ? "Free" : chosen.formatted(.list(type: .and))).multilineTextAlignment(.trailing).foregroundStyle(chosen.isEmpty ? AnyShapeStyle(Color.quiet) : AnyShapeStyle(.primary))
+                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.quiet)
             }
-            .buttonStyle(.plain)
+            .contentShape(.rect)
         }
-        .padding(.vertical, 4)
+        .menuActionDismissBehavior(.disabled)
+        .tint(.primary)
+        .accessibilityLabel(name)
+        .accessibilityValue(chosen.isEmpty ? "Free" : chosen.formatted(.list(type: .and)))
+    }
+
+    private func isOn(_ days: WritableKeyPath<TrainingProfile, [Int]>) -> Binding<Bool> {
+        Binding { profile[keyPath: days].contains(day) } set: { on in profile[keyPath: days] = on ? (profile[keyPath: days] + [day]).sorted() : profile[keyPath: days].filter { $0 != day } }
     }
 }
 
@@ -229,7 +239,7 @@ struct HelpCard: View {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Do you run too?").font(.headline)
-                    Text("Klift can log your runs, or plan them around your gym and CrossFit days.").foregroundStyle(Color.quiet)
+                    Text("Klift can log your runs, or plan them around the rest of your training.").foregroundStyle(Color.quiet)
                     HStack {
                         Button("Set up", action: onOpen).filledAction()
                         Button("Not now") { isClosed = true }.buttonStyle(.bordered)
