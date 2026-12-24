@@ -255,6 +255,6 @@ struct RunPlanView: View {
     }
 
     private func accept(_ items: [Item]) async {
-        if await model.accept(items.map(\.body), from: start) { model.trainPath = [.week(0)] }
+        if await model.accept(items.map(\.body), from: start) { model.todayPath = [.week(0)] }
     }
 }

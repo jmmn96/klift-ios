@@ -2,25 +2,16 @@ import Charts
 import KliftKit
 import SwiftUI
 
-struct BodyView: View {
-    @AppStorage("bodyShowsMuscles") private var isShowingMuscles = true
-
+/// Body weight: weigh in, the 7-day average and the last weigh-ins.
+struct WeightView: View {
     var body: some View {
-        List {
-            Section {
-                Picker("Body", selection: $isShowingMuscles) {
-                    Text("Muscles").tag(true)
-                    Text("Weight").tag(false)
-                }
-                .pickerStyle(.segmented)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            if isShowingMuscles { MusclesSections() } else { WeightSections() }
-        }
-        .navigationTitle("Body")
-        .scrollDismissesKeyboard(.interactively)
+        List { WeightSections() }.navigationTitle("Body weight").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
     }
+}
+
+/// The body with the work of 7, 30 or 90 days, and the sets for each muscle.
+struct MuscleMapView: View {
+    var body: some View { List { MusclesSections() }.navigationTitle("Muscles").navigationBarTitleDisplayMode(.inline) }
 }
 
 private struct WeightSections: View {
@@ -43,8 +34,8 @@ private struct WeightSections: View {
         if let last = trend.points.last {
             let change = trend.fourWeekChange
             Section {
-                Figures(items: [("Latest", "\(one(last.weighIn.weightKg)) kg"), ("7-day average", "\(one(last.average)) kg"),
-                                ("4-week change", change.map { "\($0 > 0 ? "+" : $0 < 0 ? "−" : "±")\(one(abs($0))) kg" } ?? "Needs 4 wk")])
+                Figures(items: [("Latest", "\(oneDecimal(last.weighIn.weightKg)) kg"), ("7-day average", "\(oneDecimal(last.average)) kg"),
+                                ("4-week change", change.map { "\(signed($0)) kg" } ?? "Needs 4 wk")])
                 Chart(trend.points) { point in
                     PointMark(x: .value("Day", point.date), y: .value("kg", point.weighIn.weightKg)).foregroundStyle(Color.quiet).symbolSize(24)
                     LineMark(x: .value("Day", point.date), y: .value("Average", point.average)).foregroundStyle(Color.accentColor)
@@ -59,21 +50,20 @@ private struct WeightSections: View {
             }
             Section("Recent weigh-ins") {
                 ForEach(trend.points.suffix(14).reversed()) { point in
-                    LabeledContent(dayText(point.weighIn.measuredOn)) { board("\(one(point.weighIn.weightKg)) kg").foregroundStyle(Color.primary) }
+                    LabeledContent(dayText(point.weighIn.measuredOn)) { board("\(oneDecimal(point.weighIn.weightKg)) kg").foregroundStyle(Color.primary) }
                         .swipeActions(allowsFullSwipe: false) { Button("Delete") { toDelete = point.weighIn }.tint(.red) }
                 }
             }
             .alert("Delete this weigh-in?", isPresented: Binding { toDelete != nil } set: { if !$0 { toDelete = nil } }, presenting: toDelete) { weighIn in
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) { Task { await model.deleteWeighIn(weighIn.measuredOn) } }
-            } message: { Text("\(dayText($0.measuredOn)): \(one($0.weightKg)) kg") }
+            } message: { Text("\(dayText($0.measuredOn)): \(oneDecimal($0.weightKg)) kg") }
         } else {
             Section { Text("Weigh in at the same time each morning for a clean trend.").foregroundStyle(Color.quiet) }
         }
     }
 
     private var kilos: Double? { parseNumber(weight).flatMap { (20...400).contains($0) ? $0 : nil } }
-    private func one(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) }
 
     private func save() async {
         guard let kilos else { return }

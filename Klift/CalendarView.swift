@@ -95,7 +95,7 @@ struct CalendarView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty ? "Nothing logged yet. Start a session on the Train tab." : "No training in this month").foregroundStyle(Color.quiet) } }
+        if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty ? "Nothing logged yet. Start a session on Today." : "No training in this month").foregroundStyle(Color.quiet) } }
     }
 
     private func totals(_ week: TrainingWeek) -> String {
@@ -120,7 +120,11 @@ private struct MonthGrid: View {
                 }
             }
             HStack(spacing: 0) {
-                ForEach(month.weeks[0].days) { Text((calendarDate($0.day) ?? .now).formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(Color.quiet).frame(maxWidth: .infinity) }
+                let isNow = month.month == calendarDay(.now).prefix(7), today = Calendar.current.component(.weekday, from: .now)
+                ForEach(month.weeks[0].days) { day in
+                    let date = calendarDate(day.day) ?? .now
+                    WeekdayLetter(date: date, isToday: isNow && Calendar.current.component(.weekday, from: date) == today).frame(maxWidth: .infinity)
+                }
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityHidden(true)
@@ -130,7 +134,7 @@ private struct MonthGrid: View {
             HStack(spacing: 16) {
                 key("Done") { Circle().fill(Color.accentColor) }
                 key("Planned") { Circle().strokeBorder(Color.quiet, lineWidth: 1.5) }
-                key("Today") { Circle().strokeBorder(Color.kliftRed, lineWidth: 2.5) }
+                key("Today") { Circle().fill(Color.kliftRed.opacity(0.16)).strokeBorder(Color.kliftRed, lineWidth: 2.5) }
             }
             .padding(.top, 6)
             .accessibilityHidden(true)

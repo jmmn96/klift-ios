@@ -34,8 +34,8 @@ final class AppModel: LiftActions {
     var celebration: Celebration?
     /// Shown once, right after a session is finished.
     var summary: SessionSummary?
-    var tab = AppTab.train
-    var trainPath: [Route] = []
+    var tab = AppTab.today
+    var todayPath: [Route] = []
     /// What the Calendar shows: a month, 0 is this one, and the day that was tapped.
     var calendar = CalendarSpot()
     var calendarPath: [Route] = []
@@ -182,7 +182,7 @@ final class AppModel: LiftActions {
     }
 
     private func showSignIn() {
-        (log, trainPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .train, false, false, nil)
+        (log, todayPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .today, false, false, nil)
         (calendar, calendarPath) = (CalendarSpot(), [])
         try? copies.clear()
         UserDefaults.standard.removeObject(forKey: "lastImport")
@@ -240,13 +240,13 @@ final class AppModel: LiftActions {
         self.plan = plan.flatMap { log.session($0.sessionId) == nil ? nil : $0 }
         if let kept {
             if log.session(kept.sessionId) != nil {
-                trainPath = [.session(kept.sessionId)]
+                todayPath = [.session(kept.sessionId)]
                 draft = kept
             } else {
                 try drafts.save(nil)
             }
         } else if let open = openSession {
-            trainPath = [.session(open.id)]
+            todayPath = [.session(open.id)]
         }
         if draft == nil {
             RestClock.shared.show(nil)
@@ -281,11 +281,11 @@ final class AppModel: LiftActions {
     }
 
     /// A session is open, and this is neither its screen nor the first one, which has a card for it.
-    var isAwayFromSession: Bool { openSession != nil && !(tab == .train && (trainPath.isEmpty || trainPath.last == openSession.map { .session($0.id) })) }
+    var isAwayFromSession: Bool { openSession != nil && !(tab == .today && (todayPath.isEmpty || todayPath.last == openSession.map { .session($0.id) })) }
 
     func show(_ session: UUID) {
-        tab = .train
-        trainPath = [.session(session)]
+        tab = .today
+        todayPath = [.session(session)]
     }
 
     /// Opens the Calendar on a day.

@@ -18,7 +18,7 @@ struct WeekStrip: View {
                         .accessibilityHint("Opens the day in the Calendar")
                 }
             }
-            Button { model.trainPath.append(.week(0)) } label: {
+            Button { model.todayPath.append(.week(0)) } label: {
                 HStack {
                     let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
                     layout {
@@ -60,12 +60,12 @@ struct DayDot: View {
         let date = calendarDate(day.day) ?? .now, isToday = day.day == calendarDay(.now)
         let isPlanned = !day.isTrained && !day.planned.isEmpty && day.day >= calendarDay(.now)
         VStack(spacing: showsWeekday ? 5 : 3) {
-            if showsWeekday { Text(date.formatted(.dateTime.weekday(.narrow))).font(.footnote).foregroundStyle(Color.quiet) }
+            if showsWeekday { WeekdayLetter(date: date, isToday: isToday) }
             Text(date.formatted(.dateTime.day()))
                 .font(.callout.weight(day.isTrained || isToday ? .semibold : .regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(day.isTrained ? AnyShapeStyle(Color.onAccent) : isToday || isPlanned ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet))
                 .frame(width: min(size, 44), height: min(size, 44)) // seven of them fit the narrowest iPhone
-                .background { if day.isTrained { Circle().fill(Color.accentColor) } }
+                .background { if day.isTrained { Circle().fill(Color.accentColor) } else if isToday { Circle().fill(Color.kliftRed.opacity(0.16)) } }
                 .overlay { if isPlanned, !isToday { Circle().strokeBorder(.secondary, lineWidth: 1.5) } }
                 .overlay { if isToday { Circle().strokeBorder(Color.kliftRed, lineWidth: 3).padding(day.isTrained ? -5 : 0) } }
             HStack(spacing: 1) { ForEach(symbols, id: \.self) { Image(systemName: $0) } }
@@ -81,6 +81,13 @@ struct DayDot: View {
         }
         return day.day < calendarDay(.now) ? [] : day.planned.map(\.body.kind.symbol).uniqued()
     }
+}
+
+/// Above a day, or above a column of the month. Today's is bold.
+struct WeekdayLetter: View {
+    let date: Date
+    let isToday: Bool
+    var body: some View { Text(date.formatted(.dateTime.weekday(.narrow))).font(.footnote.weight(isToday ? .bold : .regular)).foregroundStyle(isToday ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet)) }
 }
 
 /// What kind of training a row is: filled when it is done, outlined when it is planned.
