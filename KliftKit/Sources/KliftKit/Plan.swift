@@ -15,6 +15,7 @@ public struct PlannedSets: Codable, Equatable, Sendable {
 extension [PlannedSets] {
     /// The same rules as `planSets` in `web/routine.js`. A line without a weight takes it from last time: the first
     /// working set from the first working set, and so on; past the end, from the last one. Warm-ups the same way.
+    /// A working set only when it had about as many reps: no more than 2 fewer.
     /// One-sided lifts get a left and a right set, unless last time was logged without sides.
     func sets(for exercise: Exercise, lastTime: [LiftSet]) -> [DraftSet] {
         let hasSides = exercise.unilateral && (lastTime.isEmpty || lastTime.contains { $0.side != nil })
@@ -24,7 +25,10 @@ extension [PlannedSets] {
             for _ in 0..<line.sets {
                 let n = seen[line.isWarmup]!
                 seen[line.isWarmup] = n + 1
-                let weight = line.weightKg ?? (from.isEmpty ? 0 : from[Swift.min(n, from.count - 1)].weightKg)
+                let last = from.isEmpty ? nil : from[Swift.min(n, from.count - 1)]
+                // 120 kg × 3 says nothing about 10 reps: then the weight stays empty (klift ADR 0047)
+                let follows = last.map { line.isWarmup || $0.reps >= line.reps - 2 } ?? false
+                let weight = line.weightKg ?? (follows ? last!.weightKg : 0)
                 for side in hasSides ? [Side.left, .right] : [nil] {
                     var set = DraftSet(LiftSet(weightKg: weight, reps: line.reps, rpe: nil, side: side, isWarmup: line.isWarmup))
                     set.isSuggested = true

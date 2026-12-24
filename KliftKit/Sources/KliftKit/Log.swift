@@ -149,6 +149,8 @@ public struct Log: Codable, Equatable, Sendable {
     public private(set) var results: [WodResult]
     public private(set) var wods: [Wod]
     public private(set) var routines: [Routine]
+    /// What "Make me a routine" chooses from (klift ADR 0047).
+    public private(set) var routineGroups: [RoutineGroup]
     public private(set) var bodyweight: [WeighIn]
     public private(set) var bests: [Int: Bests]
     public var settings: Settings

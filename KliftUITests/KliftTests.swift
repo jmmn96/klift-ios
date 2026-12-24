@@ -94,6 +94,40 @@ final class KliftTests: XCTestCase {
     /// Apple's own check for text that is hard to read, on the first view of every tab and on a session (klift ADR 0037). Run it in both
     /// looks. "Failed" means too faint at any size, and fails this test. "Not high enough unless font size is larger" is often the system's own grey
     /// for secondary text (about 3.4:1 on white): those are kept in the attachment.
+    /// "Make me a routine": taps only, the routine shows at once, and it is saved only in the editor
+    @MainActor
+    func testMakeARoutine() throws {
+        try launch()
+        openTab("Library")
+        app.segmentedControls.buttons["Routines"].tap()
+        button(startingWith: "Make me a routine").tap()
+        XCTAssert(app.buttons["Glutes"].waitForExistence(timeout: 5))
+        let use = button(startingWith: "Use this routine")
+        XCTAssertFalse(use.exists) // nothing chosen yet
+        shot("m maker")
+        app.buttons["Glutes"].tap()
+        XCTAssert(use.waitForExistence(timeout: 5))
+        XCTAssert(use.label.contains("exercises"))
+        app.swipeUp() // below the screen on an iPhone SE
+        XCTAssert(any(containing: "Hip thrust").waitForExistence(timeout: 5))
+        shot("n glutes")
+        app.swipeDown()
+        app.buttons["Glutes"].tap()
+        app.buttons["Arms"].tap()
+        app.switches["One arm or leg at a time"].switches.firstMatch.tap()
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssert(any(containing: "each side").waitForExistence(timeout: 5))
+        shot("o one arm")
+        use.tap()
+        XCTAssert(app.navigationBars["New routine"].waitForExistence(timeout: 5)) // the editor, with everything filled in
+        XCTAssertEqual(app.textFields["Name, such as Snatch day"].value as? String, "Arms")
+        shot("p editor")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(button(startingWith: "Start routine Arms").waitForExistence(timeout: 10))
+        shot("q saved")
+    }
+
     @MainActor
     func testContrast() throws {
         try launch()
