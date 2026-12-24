@@ -78,6 +78,13 @@ import Testing
         #expect(lines(make(rows, ["back"], noBarbell: true))[1] == "Single-arm DB row 3 × 10 each side" && lines(make(rows, ["back"]))[1] == "Seated cable row 3 × 10")
     }
 
+    @Test func legsWithMachines() throws {
+        let log = try log()
+        #expect(lines(make(log, ["legs"])) == ["Back squat 3 × 10", "Romanian deadlift 3 × 10", "Leg extension 2 × 12", "Leg curl 2 × 12", "Glute bridge 2 × 15"])
+        #expect(lines(make(log, ["legs"], isNew: true)).prefix(4) == ["Leg press 2 × 10", "DB Romanian deadlift 2 × 10", "Leg extension 2 × 12", "Leg curl 2 × 12"])
+        #expect(!lines(make(log, ["legs"], 60, .dumbbells)).contains { $0.hasPrefix("Leg ") })
+    }
+
     @Test func oneArmOrLegAtATime() throws {
         let log = try log(), arms = make(log, ["arms"], oneSided: true)
         #expect(lines(arms) == ["DB curl 3 × 10 each side", "Single-arm triceps pushdown 3 × 12 each side", "Hammer curl 2 × 12 each side", "1-arm overhead triceps extension 2 × 12 each side"] && arms.notOneSided.isEmpty)
