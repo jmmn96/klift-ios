@@ -36,7 +36,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `CalendarView` (klift ADR 0037) shows `TrainingMonth`: a month, what is coming up, then the weeks with training. A filled day is done, an outlined
   one is planned, a red ring is today; `KindIcon` says what it was, never the colour alone. A run makes a trained day. The day you tap must be
   in view without scrolling, on an iPhone SE too: `testCalendar` checks it. `Log.headline` is the one line of a session; the search shows the sets.
-- `WeekView` shows `TrainingWeek`: Monday to Sunday, six muscle groups, a set counts once per group.
+- `WeekView` shows `TrainingWeek`: Monday to Sunday, day by day, then next to the week before, then six muscle groups; a set counts once per group.
+  A day of `WeekStrip` opens in the Calendar with `AppModel.show(day:)`, which also leaves a screen that was open there.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Train asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.

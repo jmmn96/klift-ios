@@ -33,9 +33,6 @@ public struct TrainingWeek: Sendable {
         public var id: String { day }
         public var isTrained: Bool { !sessions.isEmpty || !runs.isEmpty }
         public var runM: Int { runs.reduce(0) { $0 + $1.distanceM } }
-
-        /// How full the day is, for the calendar: 0 for rest, then 1 to 3. Ten sets, a WOD or 10 km are one step more.
-        public var level: Int { isTrained ? min(3, 1 + sets / 10 + wods + runM / 10_000) : 0 }
     }
 
     public struct Group: Identifiable, Sendable {
@@ -97,15 +94,6 @@ public struct TrainingWeek: Sendable {
 }
 
 extension Log {
-    /// Training days of the last weeks, oldest first, up to and including `week`.
-    public func trainedDays(weeks: Int = 8, upTo week: Int = 0, now: Date) -> [(week: Int, monday: String, days: Int)] {
-        let trained = Set(sessions.map(\.performedOn) + runs.map(\.performedOn))
-        return ((week - weeks + 1)...week).map { number in
-            let dates = thisWeek(now, addingWeeks: number)
-            return (number, dates[0], dates.count(where: trained.contains))
-        }
-    }
-
     /// The oldest week there is anything in, as a number: 0 is this week.
     public func firstWeek(now: Date) -> Int {
         guard let first = (sessions.map(\.performedOn) + runs.map(\.performedOn)).min(), let date = calendarDate(first), let monday = calendarDate(thisWeek(now)[0]) else { return 0 }

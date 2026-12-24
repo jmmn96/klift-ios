@@ -23,7 +23,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.staticTexts["This week, 21 Dec – 27 Dec"].exists || app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'This week'")).firstMatch.waitForExistence(timeout: 5))
         app.buttons["Earlier week"].tap()
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Last week'")).firstMatch.waitForExistence(timeout: 5))
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'days trained'")).firstMatch.exists)
+        XCTAssert(any(containing: "Days trained, last week").waitForExistence(timeout: 5)) // next to the week before it
         shot("6 week")
         app.swipeUp()
         app.swipeUp()
@@ -317,6 +317,50 @@ final class KliftTests: XCTestCase {
         }
         XCTAssertFalse(ids.contains(id))
         XCTAssertEqual(ids.count, 5) // only that one
+    }
+
+    /// A day in the week on Today opens in the Calendar, whatever that was showing (klift-ios #43).
+    @MainActor
+    func testTapADay() async throws {
+        let today = Date.now, monday = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: today)?.start ?? today
+        let other = Calendar.current.date(byAdding: .day, value: Calendar.current.isDate(today, inSameDayAs: monday) ? 1 : 0, to: monday) ?? today // a day of this week that is not today
+        func name(_ date: Date) -> String { date.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+        try await send("PUT", "profile", ["level": "journal"])
+        try await send("POST", "planned", ["planned_on": today.formatted(.iso8601.year().month().day()), "kind": "run", "run_kind": "long", "distance_m": 15_000])
+        try launch()
+        button(startingWith: "\(name(today)), today, planned: Long run").tap()
+        XCTAssert(app.navigationBars["Calendar"].waitForExistence(timeout: 5))
+        XCTAssert(button(startingWith: "\(name(today)), today").isSelected)
+        let plan = button(startingWith: "Options for Long run")
+        XCTAssert(plan.waitForExistence(timeout: 5) && plan.isHittable)
+        shot("1 day from today")
+
+        // Another month, and a screen deeper: the next tap still ends on the day
+        app.swipeDown() // with large text the month has moved up for the day, under the bar at the top
+        app.buttons["Earlier month"].tap()
+        scrollTo(button(startingWith: "Details of the week"))
+        button(startingWith: "Details of the week").tap()
+        XCTAssert(app.navigationBars["Your week"].waitForExistence(timeout: 5))
+        openTab("Train")
+        button(startingWith: name(other)).tap()
+        XCTAssert(app.navigationBars["Calendar"].waitForExistence(timeout: 5))
+        XCTAssert(button(startingWith: name(other)).isSelected)
+        XCTAssertFalse(button(startingWith: "\(name(today)), today").isSelected)
+        XCTAssert(plan.waitForNonExistence(timeout: 5)) // only that day
+        shot("2 another day")
+
+        openTab("Train")
+        button(containing: "trained this week").tap()
+        XCTAssert(app.staticTexts["Day by day"].waitForExistence(timeout: 5))
+        shot("3 week")
+        scrollTo(any(containing: "Days trained, this week"))
+        scrollUpTo(app.buttons["Earlier week"])
+        app.buttons["Earlier week"].tap()
+        XCTAssert(app.staticTexts["What you did"].waitForExistence(timeout: 5))
+        scrollTo(any(containing: "Working sets, last week"))
+        shot("4 last week")
+        app.swipeUp()
+        shot("5 last week below")
     }
 
     /// Nothing new for three hours: Klift asks, and never saves the time in between (klift ADR 0042).
@@ -995,6 +1039,10 @@ final class KliftTests: XCTestCase {
 
     @MainActor private func button(startingWith text: String) -> XCUIElement {
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+    }
+
+    @MainActor private func any(containing text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
     @MainActor private func button(containing text: String) -> XCUIElement {

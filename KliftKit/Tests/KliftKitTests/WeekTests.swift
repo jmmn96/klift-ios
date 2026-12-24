@@ -25,13 +25,9 @@ import Testing
         #expect(week.trainedDays == 2 && week.sessions == 2 && week.sets == 5 && week.wods == 1 && week.minutes == 70)
     }
 
-    @Test func aFullerDayHasAHigherLevel() throws {
+    @Test func aDayHasItsOwnSets() throws {
         let week = TrainingWeek(try log(), now: noon)
-        #expect(week.days.map(\.level) == [2, 0, 1, 0, 0, 0, 0]) // 2 sets and a WOD; rest; 3 sets
         #expect(week.days[0].sets == 2 && week.days[0].wods == 1 && week.days[2].sets == 3)
-        let many = Array(repeating: set(80, 2), count: 24), id = "6F9619FF-8B86-4011-B42D-00CF4FC964D1"
-        let json = #"{"bests":{},\#(rest),"exercises":[\#(clean)],"sessions":[\#(session(id, "2026-12-21"))],"entries":[\#(entry(1, in: id, on: "2026-12-21", clean, many))],"results":[]}"#
-        #expect(TrainingWeek(try API.decoder.decode(Log.self, from: Data(json.utf8)), now: noon).days[0].level == 3)
     }
 
     @Test func aSetCountsOnceForAGroup() throws {
@@ -51,8 +47,8 @@ import Testing
     }
 
     @Test func comparesTheWeeks() throws {
-        let weeks = try log().trainedDays(weeks: 3, now: noon)
-        #expect(weeks.map(\.days) == [0, 1, 2] && weeks.map(\.monday) == ["2026-12-07", "2026-12-14", "2026-12-21"])
+        let known = try log(), weeks = (-2...0).map { TrainingWeek(known, week: $0, now: noon) }
+        #expect(weeks.map(\.trainedDays) == [0, 1, 2] && weeks.map(\.days[0].day) == ["2026-12-07", "2026-12-14", "2026-12-21"])
         #expect(try log().firstWeek(now: noon) == -1)
     }
 

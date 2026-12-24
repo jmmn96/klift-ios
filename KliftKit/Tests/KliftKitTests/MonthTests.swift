@@ -25,6 +25,9 @@ import Testing
         #expect(month.month == name && month.weeks.count == weeks && month.weeks.first?.days.first?.day == monday)
     }
 
+    @Test(arguments: [("2026-12-01", 0), ("2026-12-31", 0), ("2026-11-30", -1), ("2027-01-03", 1), ("2025-12-25", -12), ("nonsense", 0)])
+    func aDayKnowsItsMonth(day: String, offset: Int) { #expect(TrainingMonth.offset(of: day, now: noon) == offset) }
+
     @Test func theLastDayOfAMonthStaysInIt() throws {
         let last = try #require(calendarDate("2026-12-31")), first = try #require(calendarDate("2026-03-31"))
         #expect(TrainingMonth(try made([]), now: last).month == "2026-12")

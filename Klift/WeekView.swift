@@ -1,9 +1,11 @@
 import KliftKit
 import SwiftUI
 
-/// A week, the weeks before it, and with a schedule the weeks ahead.
+/// One week: what you did or plan on which day, how it compares with the week before, and which muscles worked.
 struct WeekView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric private var column = 88.0
     @State private var number: Int
     @State private var isPlanning = false
 
@@ -12,47 +14,13 @@ struct WeekView: View {
 
     var body: some View {
         if let log = model.log {
-            let week = TrainingWeek(log, week: number, now: .now), before = TrainingWeek(log, week: number - 1, now: .now)
+            let week = TrainingWeek(log, week: number, now: .now)
             List {
                 Section { picker(log, week) }
-                Section {
-                    let planned = week.days.flatMap(\.planned), toRun = planned.compactMap(\.body.distanceM).reduce(0, +)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(number > 0 ? planned.count : week.trainedDays)").font(.system(size: 64, weight: .semibold).width(.condensed)).monospacedDigit()
-                        Text(number > 0 ? "planned" : week.trainedDays == 1 ? "day trained" : "days trained").font(.headline)
-                        Spacer()
-                        if number > 0 { Text(toRun > 0 ? "\(kilometres(toRun)) to run" : "").font(.subheadline).foregroundStyle(Color.quiet) }
-                        else { Text("\(before.trainedDays) the week before").font(.subheadline).foregroundStyle(Color.quiet) }
-                    }
-                    if number <= 0 {
-                        Figures(items: [("Sessions", "\(week.sessions)"), ("Sets", "\(week.sets)"), ("WODs", "\(week.wods)"), ("Time", week.minutes > 0 ? duration(week.minutes) : "–")])
-                        if week.runs > 0 || toRun > 0 { Figures(items: [("Runs", "\(week.runs)"), ("Distance", kilometres(week.runM)), ("Still planned", toRun > 0 ? kilometres(toRun) : "–")]) }
-                        Text((number == 0 ? "This week is still going. " : "") + "The week before had \(counted(before.sets, "set")).").font(.footnote).foregroundStyle(Color.quiet)
-                    }
-                }
-                Section("Days") {
-                    ForEach(week.days) { day in row(day, log) }
-                    if log.showsRuns, number >= 0 { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
-                }
-                if number <= 0 { groups(week) }
-                if log.settings.bodyType != nil, number <= 0 {
-                    Section("On the body") {
-                        HStack(spacing: 24) {
-                            ForEach([true, false], id: \.self) { isFront in
-                                BodyMap(isMale: log.settings.bodyType == "male", isFront: isFront, work: week.work) { _ in }.allowsHitTesting(false)
-                            }
-                        }
-                        .frame(height: 260).frame(maxWidth: .infinity)
-                    }
-                }
-                Section {
-                    WeekGrid(log: log, upTo: min(0, number)) { number = $0 }
-                } header: {
-                    Text("Eight weeks")
-                } footer: {
-                    Note {
-                        Text("A larger circle means more work: ten sets, a WOD or 10 km are one step.")
-                    }
+                days(week, log)
+                if number <= 0 {
+                    comparison(week, TrainingWeek(log, week: number - 1, now: .now))
+                    muscles(week, log)
                 }
             }
             .navigationTitle("Your week")
@@ -76,74 +44,97 @@ struct WeekView: View {
         .labelStyle(.iconOnly).font(.title3.weight(.semibold)).buttonStyle(.borderless)
     }
 
-    @ViewBuilder private func row(_ day: TrainingWeek.Day, _ log: Log) -> some View {
-        let name = calendarDate(day.day)?.formatted(.dateTime.weekday(.wide)) ?? day.day
-        if day.sessions.isEmpty, day.runs.isEmpty, day.planned.isEmpty {
-            LabeledContent(name) { Text(day.day > calendarDay(.now) ? "" : "Rest") }.foregroundStyle(Color.quiet)
-        } else {
-            ForEach(day.sessions) { session in
-                NavigationLink(value: Route.session(session.id)) {
-                    InfoRow(title: name, detail: [session.name, day.groups.map(\.name).joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " · "),
-                            value: session.minutes.map(duration) ?? "")
-                }
+    /// The days with something in them, as in the Calendar, then the rest days in one line.
+    private func days(_ week: TrainingWeek, _ log: Log) -> some View {
+        let today = calendarDay(.now), toRun = week.days.flatMap(\.planned).compactMap(\.body.distanceM).reduce(0, +)
+        let full = week.days.filter { $0.isTrained || !$0.planned.isEmpty }, rest = week.days.filter { !$0.isTrained && $0.planned.isEmpty && $0.day < today }
+        let names = rest.compactMap { calendarDate($0.day)?.formatted(.dateTime.weekday(.wide)) }
+        return Section {
+            ForEach(full) { TrainingRows(day: $0, log: log, showsDay: true) }
+            if full.isEmpty { Text(number > 0 ? "Nothing planned" : number == 0 ? "Nothing yet this week" : "No training this week").foregroundStyle(Color.quiet) }
+            else if !rest.isEmpty { Text("Rest on \(names.formatted(.list(type: .and)))").foregroundStyle(Color.quiet) }
+            if log.showsRuns, number >= 0 { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
+        } header: {
+            HStack(alignment: .firstTextBaseline) {
+                Text(number > 0 ? "Planned" : number == 0 ? "Day by day" : "What you did")
+                Spacer()
+                if toRun > 0, number >= 0 { Text("\(kilometres(toRun)) still to run").font(.subheadline.weight(.regular)).foregroundStyle(Color.quiet) }
             }
-            ForEach(day.runs) { RunRow(run: $0, title: name) }
-            ForEach(day.planned) { PlannedRow(workout: $0, log: log, day: name) }
         }
     }
 
-    private func groups(_ week: TrainingWeek) -> some View {
-        let most = max(1, week.groups.first?.sets ?? 1)
+    /// Two named columns, so no number has to say what it is compared with.
+    private func comparison(_ week: TrainingWeek, _ before: TrainingWeek) -> some View {
+        let names = number == 0 ? ("This week", "Last week") : number == -1 ? ("Last week", "Week before") : ("This one", "Week before")
+        let rows: [(name: String, now: String, before: String, shows: Bool)] = [
+            ("Days trained", "\(week.trainedDays)", "\(before.trainedDays)", true),
+            ("Working sets", "\(week.sets)", "\(before.sets)", week.sets + before.sets > 0),
+            ("WODs", "\(week.wods)", "\(before.wods)", week.wods + before.wods > 0),
+            ("Running", kilometres(week.runM), kilometres(before.runM), week.runM + before.runM > 0),
+            ("Time", week.minutes > 0 ? duration(week.minutes) : "–", before.minutes > 0 ? duration(before.minutes) : "–", week.minutes + before.minutes > 0),
+        ]
         return Section {
-            ForEach(week.groups) { hit in
-                HStack(spacing: 12) {
-                    Text(hit.group.name).frame(width: 88, alignment: .leading)
-                    ProgressView(value: hit.sets / most).tint(.kliftRed)
-                    Text("\(plain((hit.sets * 10).rounded() / 10)) sets").monospacedDigit().fontWeight(.medium)
-                    Text("\(hit.days)×").monospacedDigit().foregroundStyle(Color.quiet)
+            if !textSize.isAccessibilitySize {
+                line("", Text(names.0).fontWeight(.semibold), Text(names.1).foregroundStyle(Color.quiet)).font(.subheadline).accessibilityHidden(true)
+            }
+            ForEach(rows.filter(\.shows), id: \.name) { row in
+                Group {
+                    if textSize.isAccessibilitySize {
+                        InfoRow(title: row.name, detail: "\(names.1): \(row.before)", value: row.now)
+                    } else {
+                        line(row.name, board(row.now), board(row.before).foregroundStyle(Color.quiet))
+                    }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(hit.group.name): \(plain(hit.sets)) sets on \(counted(hit.days, "day"))")
+                .accessibilityLabel("\(row.name), \(names.0.lowercased()): \(row.now), \(names.1.lowercased()): \(row.before)")
             }
-            if !week.missed.isEmpty { Text("Not hit: \(week.missed.map { $0.name.lowercased() }.joined(separator: ", "))").foregroundStyle(Color.quiet) }
         } header: {
-            Text("Muscle groups")
+            Text("Compared with the week before")
         } footer: {
-            Note {
-                Text("Working sets, and the number of days. A secondary muscle counts half. WODs don't count, because Klift doesn't know which muscles they work.")
-            }
+            if number == 0 { Note { Text("This week is still going.") } }
         }
     }
-}
 
-/// Eight weeks, one row each: which days, and how many. Tap a week to open it.
-private struct WeekGrid: View {
-    let log: Log
-    let upTo: Int
-    let onPick: (Int) -> Void
-
-    var body: some View {
-        VStack(spacing: 5) {
-            ForEach(log.trainedDays(upTo: upTo, now: .now), id: \.week) { week in
-                Button { onPick(week.week) } label: {
-                    HStack(spacing: 5) {
-                        Text(shortDay(week.monday)).font(.caption).monospacedDigit().foregroundStyle(Color.quiet).frame(width: 52, alignment: .leading)
-                        ForEach(TrainingWeek(log, week: week.week, now: .now).days) { day in
-                            Group {
-                                if day.isTrained { let size = 9 + 5 * Double(day.level); Circle().fill(Color.accentColor).frame(width: size, height: size) } else { Circle().fill(.tertiary).frame(width: 5, height: 5) }
-                            }
-                            .frame(maxWidth: .infinity).frame(height: 28)
-                        }
-                        Text("\(week.days)").font(.subheadline.weight(.semibold)).monospacedDigit().frame(width: 24, alignment: .trailing)
-                    }
-                    .padding(.horizontal, 6)
-                    .background { if week.week == upTo { RoundedRectangle(cornerRadius: 10).fill(Color(.tertiarySystemFill)) } }
-                    .contentShape(.rect)
-                }
-                .accessibilityLabel("Week of \(shortDay(week.monday)): \(counted(week.days, "day"))")
-            }
+    private func line(_ name: String, _ now: some View, _ before: some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(name).frame(maxWidth: .infinity, alignment: .leading)
+            now.lineLimit(1).minimumScaleFactor(0.7).frame(width: column, alignment: .trailing)
+            before.lineLimit(1).minimumScaleFactor(0.7).frame(width: column, alignment: .trailing)
         }
-        .buttonStyle(.plain)
-        .padding(.vertical, 4)
+    }
+
+    private func muscles(_ week: TrainingWeek, _ log: Log) -> some View {
+        let most = max(1, week.groups.first?.sets ?? 1)
+        return Section {
+            if let type = log.settings.bodyType, !week.groups.isEmpty {
+                HStack(spacing: 24) {
+                    ForEach([true, false], id: \.self) { BodyMap(isMale: type == "male", isFront: $0, work: week.work) { _ in }.allowsHitTesting(false) }
+                }
+                .frame(height: 190).frame(maxWidth: .infinity).padding(.vertical, 4)
+                .accessibilityHidden(true) // the rows under it say the same
+            }
+            ForEach(week.groups) { hit in
+                let sets = "\(plain((hit.sets * 10).rounded() / 10)) \(hit.sets == 1 ? "set" : "sets")", days = "on \(counted(hit.days, "day"))"
+                VStack(alignment: .leading, spacing: 6) {
+                    let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                    layout {
+                        Text(hit.group.name).font(.headline)
+                        if !textSize.isAccessibilitySize { Spacer() }
+                        HStack(spacing: 6) {
+                            Text(sets).monospacedDigit().fontWeight(.medium)
+                            Text(days).monospacedDigit().foregroundStyle(Color.quiet)
+                        }
+                    }
+                    ProgressView(value: hit.sets / most).tint(.kliftRed)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(hit.group.name): \(sets) \(days)")
+            }
+            if !week.missed.isEmpty { Text("Not worked: \(week.missed.map { $0.name.lowercased() }.formatted(.list(type: .and)))").foregroundStyle(Color.quiet) }
+        } header: {
+            Text("Muscles")
+        } footer: {
+            Note { Text("Working sets. A muscle that only helps counts half. WODs don't count, because Klift doesn't know which muscles they work.") }
+        }
     }
 }

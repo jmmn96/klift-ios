@@ -36,6 +36,9 @@ final class AppModel: LiftActions {
     var summary: SessionSummary?
     var tab = AppTab.train
     var trainPath: [Route] = []
+    /// What the Calendar shows: a month, 0 is this one, and the day that was tapped.
+    var calendar = CalendarSpot()
+    var calendarPath: [Route] = []
     var problem: String?
 
     /// The set to open the editor on, when one was tapped.
@@ -180,6 +183,7 @@ final class AppModel: LiftActions {
 
     private func showSignIn() {
         (log, trainPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .train, false, false, nil)
+        (calendar, calendarPath) = (CalendarSpot(), [])
         try? copies.clear()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft) = (nil, nil, nil, nil)
@@ -282,6 +286,13 @@ final class AppModel: LiftActions {
     func show(_ session: UUID) {
         tab = .train
         trainPath = [.session(session)]
+    }
+
+    /// Opens the Calendar on a day.
+    func show(day: String) {
+        calendar = CalendarSpot(month: TrainingMonth.offset(of: day, now: .now), day: day)
+        calendarPath = []
+        tab = .calendar
     }
 
     /// Starts a session now, or adds one for an earlier day. A plan lists what to do in it.
