@@ -6,13 +6,14 @@ struct LibraryView: View {
     private enum Shelf: String, CaseIterable, Identifiable {
         case exercises = "Exercises", routines = "Routines", wods = "WODs"
         var id: String { rawValue }
-        var prompt: String { switch self { case .exercises: "Snatch, OHS, row…"; case .routines: "Find a routine"; case .wods: "Find a WOD" } }
+        var prompt: String { switch self { case .exercises: "Snatch, row, hamstrings…"; case .routines: "Find a routine"; case .wods: "Find a WOD" } }
     }
 
     @Environment(AppModel.self) private var model
     @State private var shelf = Shelf.exercises
     @State private var query = ""
     @State private var group: String?
+    @State private var muscle: MuscleChoice?
     @State private var isCreating = false
     @State private var isSearching = false
     @State private var isMaking = false
@@ -28,7 +29,7 @@ struct LibraryView: View {
             .listRowInsets(EdgeInsets())
             if let log = model.log {
                 switch shelf {
-                case .exercises: ExerciseRows(log: log, query: query, group: group)
+                case .exercises: ExerciseRows(log: log, query: query, group: group, muscle: muscle)
                 case .routines: RoutineRows(log: log, query: query, isMaking: $isMaking)
                 case .wods: WodRows(log: log, query: query)
                 }
@@ -47,8 +48,9 @@ struct LibraryView: View {
                     Button("Log a class WOD", systemImage: "stopwatch") { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
                 }
                 if shelf == .exercises, let all = model.log?.exercises {
-                    Menu("Group", systemImage: group == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
-                        Picker("Group", selection: $group) {
+                    Menu("Filter", systemImage: group == nil && muscle == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+                        MusclePicker(choice: Binding { muscle } set: { (muscle, group) = ($0, nil) }).pickerStyle(.menu)
+                        Picker("Group", selection: Binding { group } set: { (group, muscle) = ($0, nil) }) {
                             Text("All").tag(String?.none)
                             ForEach(ExerciseRows.groups(all), id: \.self) { Text($0).tag(String?.some($0)) }
                         }
@@ -79,9 +81,10 @@ private struct ExerciseRows: View {
     let log: Log
     let query: String
     let group: String?
+    let muscle: MuscleChoice?
 
     var body: some View {
-        if query.trimmingCharacters(in: .whitespaces).isEmpty {
+        if query.trimmingCharacters(in: .whitespaces).isEmpty, muscle == nil {
             if group == nil, !log.entries.isEmpty { Section("Recent") { ForEach(log.recentExercises(5)) { row($0) } } }
             ForEach(Self.groups(log.exercises).filter { group == nil || $0 == group }, id: \.self) { name in
                 Section(name) {
@@ -89,8 +92,9 @@ private struct ExerciseRows: View {
                 }
             }
         } else {
-            let found = log.search(query, limit: .max)
-            ForEach(found) { row($0) }
+            let found = log.find(query, muscle: muscle)
+            ForEach(found.named) { row($0) }
+            MuscleSections(found: found) { row($0) }
             if found.isEmpty { ContentUnavailableView.search(text: query).listRowBackground(Color.clear) }
         }
     }
