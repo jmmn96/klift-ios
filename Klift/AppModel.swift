@@ -636,9 +636,16 @@ final class AppModel: LiftActions {
         return made
     }
 
-    func setMuscles(_ choice: NewExercise, of exercise: Int) async -> Bool {
+    func setMuscles(_ choice: WorkedMuscles, of exercise: Exercise) async -> Bool {
         await run {
             let saved = try await self.api.setMuscles(choice, of: exercise)
+            self.log?.put(saved)
+        }
+    }
+
+    func setMuscles(_ choice: WorkedMuscles, of wod: Wod) async -> Bool {
+        await run {
+            let saved = try await self.api.setMuscles(choice, of: wod)
             self.log?.put(saved)
         }
     }

@@ -36,6 +36,14 @@ import Testing
         #expect(log.plan(of: log.routines[0]) == [.lift(exercise: 4, lines: [PlannedSets(sets: 3, reps: 5, weightKg: nil, isWarmup: false)]), .lift(exercise: 5, lines: [])])
     }
 
+    @Test func aWodInARoutineWorksItsMuscles() throws {
+        let murph = #"[{"id":"6F9619FF-8B86-4011-B42D-00CF4FC964B1","name":"Hero","items":[{"exercise_id":null,"wod_id":7,"sets":[]}],"created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-01T10:00:00Z"}]"#
+        let json = String(decoding: try logData(routines: murph), as: UTF8.self)
+            .replacingOccurrences(of: #""time_cap_s":null"#, with: #""time_cap_s":null,"primary_muscles":["chest","triceps"],"secondary_muscles":["biceps"]"#)
+        let due = DueMuscles(try API.decoder.decode(Log.self, from: Data(json.utf8)), now: noon)
+        #expect(due.suggestion?.name == "Hero" && due.suggestion?.works == [.chest, .triceps, .biceps])
+    }
+
     @Test func moreOfTheDueMusclesBeatsMoreWorkForOne() throws {
         // "Little" works two of them by half; "Big" works one, but in full
         func routine(_ n: Int, _ name: String, _ ids: [Int]) -> String {

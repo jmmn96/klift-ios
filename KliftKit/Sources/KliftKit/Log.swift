@@ -25,6 +25,7 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
         custom = try c.decodeIfPresent(Bool.self, forKey: .custom) ?? false
     }
 
+    public var muscles: WorkedMuscles { WorkedMuscles(primary: primaryMuscles, secondary: secondaryMuscles) }
     public var isBarbell: Bool { equipment == "barbell" }
 
     /// The usual jump in weight. Nil for lifts that are often done without weight.
@@ -84,6 +85,9 @@ public struct WodResult: Codable, Identifiable, Equatable, Sendable {
     public let notes: String
     public let score: String
     public let createdAt: Date
+    /// Of a class WOD. A named one has its own: ask `Log.muscles(of:)`. Nil from a server or a copy that doesn't know them.
+    public let primaryMuscles: [String]?
+    public let secondaryMuscles: [String]?
 
     public var scaleName: String { ["rx": "Rx", "rx_plus": "Rx+", "scaled": "Scaled"][scale] ?? scale }
 }
@@ -95,6 +99,12 @@ public struct Wod: Codable, Identifiable, Hashable, Sendable {
     public let scoreType: String
     public let description: String
     public let timeCapS: Int?
+    /// What it works most (klift ADR 0048). Nil from a server or a copy that doesn't know them.
+    public let primaryMuscles: [String]?
+    public let secondaryMuscles: [String]?
+
+    public var isCustom: Bool { category == "custom" }
+    public var muscles: WorkedMuscles { WorkedMuscles(primary: primaryMuscles ?? [], secondary: secondaryMuscles ?? []) }
 }
 
 public struct Routine: Codable, Identifiable, Equatable, Sendable {
@@ -164,6 +174,11 @@ public struct Log: Codable, Equatable, Sendable {
 
     public func exercise(_ id: Int) -> Exercise? { exercises.first { $0.id == id } }
     public func wod(_ id: Int) -> Wod? { wods.first { $0.id == id } }
+
+    /// Those of the named WOD as it is now, else the ones chosen for this result.
+    public func muscles(of result: WodResult) -> WorkedMuscles {
+        result.wodId.flatMap(wod)?.muscles ?? WorkedMuscles(primary: result.primaryMuscles ?? [], secondary: result.secondaryMuscles ?? [])
+    }
 
     public func session(_ id: UUID) -> TrainingSession? { sessions.first { $0.id == id } }
 
@@ -237,7 +252,10 @@ public struct Log: Codable, Equatable, Sendable {
 
     public mutating func removeResult(_ id: UUID) { results.removeAll { $0.id == id } }
 
-    public mutating func put(_ wod: Wod) { if self.wod(wod.id) == nil { wods.append(wod) } }
+    public mutating func put(_ wod: Wod) {
+        if let i = wods.firstIndex(where: { $0.id == wod.id }) { wods[i] = wod } else { wods.append(wod) }
+    }
+
     public mutating func put(_ exercise: Exercise) {
         if let i = exercises.firstIndex(where: { $0.id == exercise.id }) { exercises[i] = exercise } else { exercises.append(exercise) }
     }

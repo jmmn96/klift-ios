@@ -41,6 +41,9 @@ public struct WodDraft: Codable, Equatable, Sendable {
     public var scale = Scale.rx
     public var rpe = ""
     public var notes = ""
+    /// Of a class WOD, or of the named one it is saved as. Kept as an optional, so a draft of an older version still opens.
+    public var muscles: WorkedMuscles { get { chosen ?? WorkedMuscles() } set { chosen = newValue } }
+    private var chosen: WorkedMuscles?
     /// The results there were before the first try to save this one, as in `LiftDraft`.
     var before: Set<UUID>?
 
@@ -59,6 +62,7 @@ public struct WodDraft: Codable, Equatable, Sendable {
         (load, amount) = (result.loadKg.map(plain) ?? "", result.amount.map(plain) ?? "")
         (isCapped, scale) = (result.capped, Scale(rawValue: result.scale) ?? .rx)
         (rpe, notes) = (result.rpe.map(plain) ?? "", result.notes)
+        chosen = WorkedMuscles(primary: result.primaryMuscles ?? [], secondary: result.secondaryMuscles ?? [])
     }
 
     /// Picks a named WOD, or nil for one typed in. The score fields are those of its score.
@@ -73,7 +77,7 @@ public struct WodDraft: Codable, Equatable, Sendable {
     mutating func named(_ id: Int) { (wodId, savesAsNamed) = (id, false) }
 
     public var isDirty: Bool {
-        resultId != nil || !(title + text + minutes + seconds + rounds + reps + load + amount + rpe + notes).trimmed.isEmpty
+        resultId != nil || !(title + text + minutes + seconds + rounds + reps + load + amount + rpe + notes).trimmed.isEmpty || !muscles.isEmpty
     }
 
     private mutating func clearScore() { (minutes, seconds, rounds, reps, load, amount, isCapped) = ("", "", "", "", "", "", false) }
@@ -93,6 +97,7 @@ public struct WodDraft: Codable, Equatable, Sendable {
         if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: "RPE runs from 1 to 10") }
         var body = ResultBody(sessionId: day == sessionDay ? sessionId : nil, performedOn: day, wodId: wodId, title: wodId == nil ? title.trimmed : nil,
                               description: wodId == nil ? text.trimmed : "", scoreType: wodId == nil ? type : nil, scale: scale, rpe: effort, notes: notes.trimmed)
+        if wodId == nil { (body.primaryMuscles, body.secondaryMuscles) = (muscles.primaryMuscles, muscles.secondaryMuscles) }
         switch type {
         case .time where isCapped:
             body.capped = true
@@ -126,4 +131,6 @@ struct ResultBody: Encodable, Equatable {
     var capped = false
     var timeS: Int?, rounds: Int?, reps: Int?
     var loadKg: Double?, amount: Double?
+    /// Not sent for a named WOD, which has its own.
+    var primaryMuscles: [String]?, secondaryMuscles: [String]?
 }
