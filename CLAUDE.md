@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042 and 0044 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044 and 0046 first.
 
 ## Rules
 
@@ -45,6 +45,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Today asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.
+- Pilates, yoga, HYROX and others are `Activity` (klift ADR 0046): a trained day, and nothing for records, muscles or kilometres. `ActivityDraft` makes the
+  id, so saving twice stores one. The question about training days (`HelpForm`) has a line for each day; `TrainingProfile.otherDays` is nil when the
+  server doesn't know it, and then it isn't sent. A log without `activities` still opens.
 - Paces (klift ADR 0035) come from the server with the plan: a range in s/km on a run, or on its steps. `GoalCheck` is what they are based
   on, and warns when the goal time is too fast. Its estimate is for planning only: never show it as a record.
 - The check-in ("How are you today?", klift ADR 0038): `CheckIn.swift` decides by fixed rules, and only for today's run. `FeelingReader` is Apple's

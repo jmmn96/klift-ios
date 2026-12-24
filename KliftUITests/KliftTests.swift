@@ -585,8 +585,8 @@ final class KliftTests: XCTestCase {
         shot("1 planned yoga")
         app.buttons["Log Yoga"].tap()
         XCTAssert(app.navigationBars["Log an activity"].waitForExistence(timeout: 5))
-        app.textFields["Minutes"].tap()
-        app.textFields["Minutes"].typeText("50")
+        app.textFields["Time, Minutes"].tap()
+        app.textFields["Time, Minutes"].typeText("50")
         shot("2 log yoga")
         app.navigationBars["Log an activity"].buttons["Save"].tap()
         XCTAssert(app.staticTexts["Yoga done"].waitForExistence(timeout: 10))
@@ -612,8 +612,9 @@ final class KliftTests: XCTestCase {
         shot("4 calendar")
         scrollTo(climbing)
         climbing.tap()
-        app.buttons["Delete activity"].tap()
-        app.buttons["Delete activity"].firstMatch.exists ? app.buttons.matching(identifier: "Delete activity").allElementsBoundByIndex.last?.tap() : ()
+        app.buttons["Delete activity"].firstMatch.tap()
+        sleep(1) // it asks first, with a button of the same name on top
+        try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == 'Delete activity'")).allElementsBoundByIndex.last { $0.isHittable }).tap()
         XCTAssert(climbing.waitForNonExistence(timeout: 10))
 
         // Which day, for the run plan: more than one a day, and a question Klift can't answer itself

@@ -49,7 +49,7 @@ struct ActivityEditor: View {
                         part("min", "Minutes", \.minutes)
                     }
                 }
-                LabeledContent("How hard, 1 to 10") { TextField("5", text: text(\.rpe)).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().accessibilityLabel("How hard, 1 to 10") }
+                LabeledContent("How hard, 1 to 10") { TextField("5", text: text(\.rpe)).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
                 TextField("Notes", text: text(\.notes), axis: .vertical)
             }
             if !draft.isNew {
