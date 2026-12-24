@@ -128,6 +128,35 @@ final class KliftTests: XCTestCase {
         shot("q saved")
     }
 
+    /// An exercise by the muscle it works: typed or chosen, in the Library and when adding one (klift #123)
+    @MainActor
+    func testFindByMuscle() throws {
+        try launch()
+        openTab("Library")
+        find("hamstrings")
+        XCTAssert(app.staticTexts["Mainly hamstrings"].waitForExistence(timeout: 5))
+        shot("r typed")
+        app.segmentedControls.buttons["WODs"].tap()
+        app.segmentedControls.buttons["Exercises"].tap() // the search is gone
+        app.navigationBars.buttons["Filter"].tap()
+        button(startingWith: "Muscle").tap()
+        app.buttons["Arms"].tap() // the parts of the body come first: a single muscle needs a scroll on an iPhone SE
+        XCTAssert(app.staticTexts["Mainly arms"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Recent"].exists)
+        shot("t chosen")
+        app.segmentedControls.buttons["Routines"].tap()
+        button(startingWith: "New routine").tap()
+        app.buttons["Add lift"].tap()
+        let menu = app.navigationBars["Pick an exercise"].buttons["Muscle"]
+        XCTAssert(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Mainly back"].waitForExistence(timeout: 5))
+        shot("u picker")
+        button(startingWith: "Lat pulldown").tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Lat pulldown'")).firstMatch.waitForExistence(timeout: 5)) // in the routine
+    }
+
     @MainActor
     func testContrast() throws {
         try launch()
