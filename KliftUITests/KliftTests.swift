@@ -102,12 +102,12 @@ final class KliftTests: XCTestCase {
         app.segmentedControls.buttons["Routines"].tap()
         button(startingWith: "Make me a routine").tap()
         XCTAssert(app.buttons["Glutes"].waitForExistence(timeout: 5))
-        let use = button(startingWith: "Use this routine")
-        XCTAssertFalse(use.exists) // nothing chosen yet
+        let start = button(startingWith: "Start now")
+        XCTAssertFalse(start.exists) // nothing chosen yet
         shot("m maker")
         app.buttons["Glutes"].tap()
-        XCTAssert(use.waitForExistence(timeout: 5))
-        XCTAssert(use.label.contains("exercises"))
+        XCTAssert(start.waitForExistence(timeout: 5))
+        XCTAssert(start.label.contains("exercises"))
         app.swipeUp() // below the screen on an iPhone SE
         XCTAssert(any(containing: "Hip thrust").waitForExistence(timeout: 5))
         shot("n glutes")
@@ -119,13 +119,27 @@ final class KliftTests: XCTestCase {
         app.swipeUp()
         XCTAssert(any(containing: "each side").waitForExistence(timeout: 5))
         shot("o one arm")
-        use.tap()
+        app.buttons["Edit"].tap()
         XCTAssert(app.navigationBars["New routine"].waitForExistence(timeout: 5)) // the editor, with everything filled in
         XCTAssertEqual(app.textFields["Name, such as Snatch day"].value as? String, "Arms")
         shot("p editor")
         app.navigationBars.buttons["Save"].tap()
         XCTAssert(button(startingWith: "Start routine Arms").waitForExistence(timeout: 10))
         shot("q saved")
+
+        // Start now: saved and started in one tap
+        button(startingWith: "Make me a routine").tap()
+        XCTAssert(app.buttons["Legs"].waitForExistence(timeout: 5))
+        app.buttons["Legs"].tap()
+        XCTAssert(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssert(app.navigationBars["Make me a routine"].waitForNonExistence(timeout: 10))
+        XCTAssert(any(containing: "Leg").waitForExistence(timeout: 10))
+        shot("w started")
+        openTab("Library")
+        app.segmentedControls.buttons["Routines"].tap()
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start routine Legs'")).count, 1)
+        shot("x in the list")
     }
 
     /// An exercise by the muscle it works: typed or chosen, in the Library and when adding one (klift #123)

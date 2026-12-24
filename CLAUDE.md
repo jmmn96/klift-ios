@@ -43,7 +43,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   heaviest set with the best of at least as many reps ten weeks ago; `Log.work` is weight × reps per seven days (klift ADR 0044). The first is
   about strength and the second about how much you did: never mix them, and never call work a record.
 - "Make me a routine" (klift ADR 0047): `RoutineMaker.swift` makes it by fixed rules from `log.routineGroups`, the server's list. `RoutineMakerView` only shows
-  it, and it opens in the routine editor: nothing is saved before that. `routine-groups.json` in the tests is that list: make it again when the list changes.
+  it: Edit opens it in the routine editor, Start now saves it and opens the session. Nothing is saved before that. `last` in the list are muscles that go at the end. `routine-groups.json` in the tests is that list: make it again when the list changes.
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.
 - `LibraryView` has the exercises, the routines and the WODs. Today starts a routine from the "…" menu of its card.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Today asks. `HelpLevel.coach`
