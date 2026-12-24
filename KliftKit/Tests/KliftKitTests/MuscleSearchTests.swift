@@ -18,7 +18,7 @@ import Testing
     @Test func aMuscleFindsWhatMainlyWorksItFirst() {
         let found = log.find("hamstrings")
         #expect(found.named.isEmpty && found.choice?.name == "Hamstrings")
-        #expect(found.main.map(\.name) == ["DB Romanian deadlift", "Romanian deadlift", "Single-leg RDL"])
+        #expect(found.main.map(\.name) == ["Leg curl", "DB Romanian deadlift", "Romanian deadlift", "Single-leg RDL"])
         #expect(found.also.map(\.name).contains("Hip thrust") && Set(found.also.map(\.id)).isDisjoint(with: found.main.map(\.id)))
         #expect(log.find("glutes").main.prefix(3).allSatisfy { $0.primaryMuscles == ["glutes"] }) // what works little else goes first
     }
@@ -39,7 +39,7 @@ import Testing
 
     @Test func whatYouDoMostGoesFirst() throws {
         let used = try RoutineMakerTests().log([("2026-12-20", "Romanian deadlift", [set(80, 8)])])
-        #expect(used.find("hamstrings").main.first?.name == "Romanian deadlift")
+        #expect(used.find("hamstrings").main.map(\.name).prefix(3) == ["Leg curl", "Romanian deadlift", "DB Romanian deadlift"]) // of those that work as much else
     }
 
     @Test func everyMuscleCanBeChosenOnce() {
