@@ -65,6 +65,10 @@ final class AppModel: LiftActions {
         didSet { if runDraft != oldValue { try? runDrafts.save(runDraft) } }
     }
 
+    var activityDraft: ActivityDraft? {
+        didSet { if activityDraft != oldValue { try? activityDrafts.save(activityDraft) } }
+    }
+
     /// Klift reads runs from Apple Health on this iPhone. Off until you turn it on.
     private(set) var readsHealth = UserDefaults.standard.bool(forKey: "readsHealth") {
         didSet { UserDefaults.standard.set(readsHealth, forKey: "readsHealth") }
@@ -95,6 +99,7 @@ final class AppModel: LiftActions {
     private let wodDrafts = KeptFile<WodDraft>("wod-draft")
     private let routineDrafts = KeptFile<RoutineDraft>("routine-draft")
     private let runDrafts = KeptFile<RunDraft>("run-draft")
+    private let activityDrafts = KeptFile<ActivityDraft>("activity-draft")
 
     init() {
         let http = LiveHTTP()
@@ -168,6 +173,7 @@ final class AppModel: LiftActions {
             try self.wodDrafts.save(nil)
             try self.routineDrafts.save(nil)
             try self.runDrafts.save(nil)
+            try self.activityDrafts.save(nil)
             try self.unsentFile.save(nil)
             (self.unsent, self.wentOn) = ([], [:])
             for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn"] { UserDefaults.standard.removeObject(forKey: key) }
@@ -186,7 +192,7 @@ final class AppModel: LiftActions {
         (calendar, calendarPath) = (CalendarSpot(), [])
         try? copies.clear()
         UserDefaults.standard.removeObject(forKey: "lastImport")
-        (draft, wodDraft, routineDraft, runDraft) = (nil, nil, nil, nil)
+        (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
     }
 
     // MARK: The log
@@ -231,7 +237,7 @@ final class AppModel: LiftActions {
     /// The first log after a launch: back to where you were at the gym, the open session and what was being written.
     /// False for a copy that misses that session: showing it would throw the lift away.
     private func open(_ log: Log, isCopy: Bool) throws -> Bool {
-        let (wod, routine, run) = (try wodDrafts.load(), try routineDrafts.load(), try runDrafts.load())
+        let (wod, routine, run, activity) = (try wodDrafts.load(), try routineDrafts.load(), try runDrafts.load(), try activityDrafts.load())
         let (kept, plan, waiting) = (try drafts.load(), try plans.load(), try unsentFile.load() ?? []) // before anything is shown: a try again reads them too
         if isCopy, [kept?.sessionId, plan?.sessionId, wod?.sessionId].compactMap(\.self).contains(where: { log.session($0) == nil }) { return false }
         let log = log.with(waiting)
@@ -252,7 +258,7 @@ final class AppModel: LiftActions {
             RestClock.shared.show(nil)
             // one sheet at a time: the others stay kept, and open the next time
             (wodDraft, routineDraft) = (wod, wod == nil ? routine : nil)
-            if wod == nil, routine == nil { runDraft = run }
+            if wod == nil, routine == nil { (runDraft, activityDraft) = (run, run == nil ? activity : nil) }
         }
         return true
     }
@@ -671,6 +677,26 @@ final class AppModel: LiftActions {
         }
     }
 
+    // MARK: Other activities (klift ADR 0046)
+
+    func saveActivity() async {
+        await run {
+            guard let draft = self.activityDraft else { return }
+            let saved = try await self.api.save(draft)
+            self.log?.put(saved)
+            self.activityDraft = nil
+        }
+    }
+
+    func deleteActivity() async {
+        await run {
+            guard let id = self.activityDraft?.id else { return }
+            try await self.api.deleteActivity(id)
+            self.log?.removeActivity(id)
+            self.activityDraft = nil
+        }
+    }
+
     func save(_ profile: TrainingProfile) async -> Bool {
         await run {
             let saved = try await self.api.save(profile)
@@ -828,12 +854,13 @@ final class AppModel: LiftActions {
         case let error as ASWebAuthenticationSessionError where error.code == .canceledLogin: break
         case KliftError.notSignedIn:
             // What is being written stays on the phone: it opens again after signing in.
-            let (kept, wod, routine, run) = (draft, wodDraft, routineDraft, runDraft)
+            let (kept, wod, routine, run, activity) = (draft, wodDraft, routineDraft, runDraft, activityDraft)
             showSignIn()
             if let kept { try? drafts.save(kept) }
             if let wod { try? wodDrafts.save(wod) }
             if let routine { try? routineDrafts.save(routine) }
             if let run { try? runDrafts.save(run) }
+            if let activity { try? activityDrafts.save(activity) }
             RestClock.shared.show(status(of: kept, problem: "Open Klift to sign in"))
             problem = KliftError.notSignedIn.localizedDescription
         default: problem = error.localizedDescription

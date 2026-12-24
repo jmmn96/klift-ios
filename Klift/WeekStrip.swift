@@ -44,7 +44,7 @@ extension TrainingWeek.Day {
     /// "Monday 21 December, today, done: Snatch + squat"
     var spoken: String {
         let name = (calendarDate(day) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
-        let done = sessions.map(\.name) + runs.map(\.kind.name), plans = day >= calendarDay(.now) ? planned.map(\.body.name) : []
+        let done = sessions.map(\.name) + runs.map(\.kind.name) + activities.map(\.name), plans = day >= calendarDay(.now) ? planned.map(\.body.name) : []
         return [name, day == calendarDay(.now) ? "today" : nil, done.isEmpty ? nil : "done: " + done.joined(separator: ", "), plans.isEmpty ? nil : "planned: " + plans.joined(separator: ", ")]
             .compactMap(\.self).joined(separator: ", ")
     }
@@ -77,9 +77,10 @@ struct DayDot: View {
     /// What was done, or what is planned.
     private var symbols: [String] {
         if day.isTrained {
-            return [day.sets > 0 || day.wods == 0 && !day.sessions.isEmpty ? "dumbbell.fill" : nil, day.wods > 0 ? "stopwatch.fill" : nil, day.runs.isEmpty ? nil : "figure.run"].compactMap(\.self)
+            let main = [day.sets > 0 || day.wods == 0 && !day.sessions.isEmpty ? "dumbbell.fill" : nil, day.wods > 0 ? "stopwatch.fill" : nil, day.runs.isEmpty ? nil : "figure.run"].compactMap(\.self)
+            return Array((main + day.activities.map(\.kind.symbol)).uniqued().prefix(3)) // more don't fit under a day
         }
-        return day.day < calendarDay(.now) ? [] : day.planned.map(\.body.kind.symbol).uniqued()
+        return day.day < calendarDay(.now) ? [] : day.planned.map(\.body.symbol).uniqued()
     }
 }
 

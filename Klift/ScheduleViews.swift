@@ -13,12 +13,13 @@ struct PlannedRow: View {
     var body: some View {
         let plan = workout.body, routine = plan.routineId.flatMap { id in log.routines.first { $0.id == id } }
         HStack {
-            KindIcon(symbol: plan.kind.symbol, isDone: false)
+            KindIcon(symbol: plan.symbol, isDone: false)
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
                     detail: ["Planned", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
                 if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) } }
                 else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
+                else if plan.kind == .other { Button("Log it", systemImage: "square.and.pencil") { model.activityDraft = ActivityDraft(doing: workout, today: calendarDay(.now)) } }
                 PlanOptions(workout: workout) { isEditing = true }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
@@ -46,6 +47,11 @@ struct PlanOptions: View {
 
 extension PlannedKind {
     var symbol: String { switch self { case .gym: "dumbbell"; case .crossfit: "stopwatch"; case .run: "figure.run"; case .other: "calendar" } }
+}
+
+extension PlannedBody {
+    /// An activity that Klift knows has its own.
+    var symbol: String { let other = ActivityKind(named: title); return kind == .other && other != .other ? other.symbol : kind.symbol }
 }
 
 /// Puts something on the schedule, or changes it. `onSave` says if it worked.
@@ -93,8 +99,12 @@ struct PlanEditor: View {
                         ForEach(routines) { Text($0.name).tag(UUID?.some($0.id)) }
                     }
                 }
+                if plan.kind == .other {
+                    Picker("Activity", selection: Binding { ActivityKind(named: plan.title) } set: { plan.title = $0 == .other ? "" : $0.name }) { ForEach(ActivityKind.allCases) { Text($0.name).tag($0) } }
+                    if ActivityKind(named: plan.title) == .other { TextField("Name, such as Climbing", text: $plan.title) }
+                }
                 Section("Optional") {
-                    TextField("Name", text: $plan.title)
+                    if plan.kind != .other { TextField("Name", text: $plan.title) }
                     TextField("Notes", text: $plan.notes, axis: .vertical)
                 }
             }

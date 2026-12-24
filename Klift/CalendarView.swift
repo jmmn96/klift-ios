@@ -36,6 +36,7 @@ struct CalendarView: View {
             ToolbarItem(placement: .topBarLeading) {
                 Menu("Add", systemImage: "plus") {
                     Button("Log a run", systemImage: "figure.run") { model.runDraft = RunDraft(today: calendarDay(.now)) }
+                    Button("Log an activity", systemImage: "figure.mixed.cardio") { model.activityDraft = ActivityDraft(today: calendarDay(.now)) }
                     Button("Add a past session", systemImage: "calendar") { isAddingPast = true }
                     if model.log?.showsRuns == true { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
                 }
@@ -53,7 +54,7 @@ struct CalendarView: View {
         if let picked, let day = days.first(where: { $0.day == picked }) {
             Section(dayText(day.day)) {
                 TrainingRows(day: day, log: log)
-                if day.sessions.isEmpty, day.runs.isEmpty, day.planned.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet).id(Self.nothing) }
+                if !day.isTrained, day.planned.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet).id(Self.nothing) }
                 if log.showsRuns, day.day >= calendarDay(.now) { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
             }
         } else {
@@ -67,7 +68,7 @@ struct CalendarView: View {
 
     private func firstRow(of picked: String, _ log: Log) -> UUID? {
         guard let day = TrainingMonth(log, month: month, now: .now).weeks.flatMap(\.days).first(where: { $0.day == picked }) else { return nil }
-        return day.sessions.first?.id ?? day.runs.first?.id ?? day.planned.first?.id ?? Self.nothing
+        return day.sessions.first?.id ?? day.runs.first?.id ?? day.activities.first?.id ?? day.planned.first?.id ?? Self.nothing
     }
 
     private func comingUp(_ log: Log) -> some View {
@@ -95,7 +96,7 @@ struct CalendarView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty ? "Nothing logged yet. Start a session on Today." : "No training in this month").foregroundStyle(Color.quiet) } }
+        if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty && log.activities.isEmpty ? "Nothing logged yet. Start a session on Today." : "No training in this month").foregroundStyle(Color.quiet) } }
     }
 
     private func totals(_ week: TrainingWeek) -> String {
@@ -194,6 +195,7 @@ struct TrainingRows: View {
             }
         }
         ForEach(day.runs) { RunRow(run: $0, title: $0.kind.name, day: name) }
+        ForEach(day.activities) { ActivityRow(activity: $0, day: name) }
         if showsPlans { ForEach(day.planned) { PlannedRow(workout: $0, log: log, day: showsDay ? name : nil) } }
     }
 }
@@ -204,7 +206,8 @@ private struct FoundTraining: View {
     let filter: String
 
     var body: some View {
-        let sessions = log.history(filter), runs = log.runs(matching: filter), days = Set(sessions.map(\.session.performedOn) + runs.map(\.performedOn)).sorted(by: >)
+        let sessions = log.history(filter), runs = log.runs(matching: filter), others = log.activities(matching: filter)
+        let days = Set(sessions.map(\.session.performedOn) + runs.map(\.performedOn) + others.map(\.performedOn)).sorted(by: >)
         ForEach(days, id: \.self) { day in
             ForEach(sessions.filter { $0.session.performedOn == day }, id: \.session.id) { item in
                 NavigationLink(value: Route.session(item.session.id)) {
@@ -219,6 +222,7 @@ private struct FoundTraining: View {
                 }
             }
             ForEach(runs.filter { $0.performedOn == day }) { RunRow(run: $0) }
+            ForEach(others.filter { $0.performedOn == day }) { ActivityRow(activity: $0, day: dayText(day)) }
         }
         if days.isEmpty { ContentUnavailableView.search(text: filter).listRowBackground(Color.clear) }
     }

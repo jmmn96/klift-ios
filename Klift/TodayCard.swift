@@ -31,7 +31,7 @@ struct TodayCard: View {
                 heading(suggestion.name, "Works your \(list(suggestion.works).lowercased())")
                 lines(log.plan(of: suggestion))
                 buttons("Start", "Start \(suggestion.name)") { await model.start(suggestion) }
-            case .done(let sessions, let runs): done(sessions, runs)
+            case .done(let sessions, let runs, let others): done(sessions, runs, others)
             case .empty:
                 heading("Start a session", "What you log here fills your week, your records and the muscle map.")
                 buttons("Start session", "Start session") { onEmptySession() }
@@ -66,7 +66,7 @@ struct TodayCard: View {
         } else if plan.body.kind == .crossfit {
             buttons("Log the WOD", "Log the WOD", plan) { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
         } else if plan.body.kind == .other {
-            buttons("Done", "Done: \(plan.body.name)", plan) { await model.mark(plan, "done") }
+            buttons("Log it", "Log \(plan.body.name)", plan) { model.activityDraft = ActivityDraft(doing: plan, today: calendarDay(.now)) }
         } else {
             buttons("Start", "Start \(plan.body.name)", plan) { await model.startSession(title: plan.body.name) }
         }
@@ -82,13 +82,14 @@ struct TodayCard: View {
         buttons("Log this run", "Log this run", plan) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now)) }
     }
 
-    @ViewBuilder private func done(_ sessions: [TrainingSession], _ runs: [Run]) -> some View {
+    @ViewBuilder private func done(_ sessions: [TrainingSession], _ runs: [Run], _ others: [Activity]) -> some View {
         let next = log.showsRuns ? log.nextPlanned(now: .now) : nil
-        heading("\(sessions.first?.name ?? runs.first?.kind.name ?? "Training") done",
+        heading("\(sessions.first?.name ?? runs.first?.kind.name ?? others.first?.name ?? "Training") done",
                 next.flatMap { next in next.workouts.first.map { "Next: \($0.body.name), \(dayText(next.day))" } } ?? "Nothing left to do today")
         HStack(spacing: 10) {
             Button("Look back") {
                 if let session = sessions.first { model.todayPath.append(.session(session.id)) } else if let run = runs.first { model.runDraft = RunDraft(editing: run) }
+                else if let other = others.first { model.activityDraft = ActivityDraft(editing: other) }
             }
             .buttonStyle(QuietButton())
             more(nil)
@@ -154,6 +155,7 @@ struct TodayCard: View {
                 Section("Repeat") { ForEach(again) { session in Button("\(session.name), \(dayText(session.performedOn))") { Task { await model.repeatSession(session) } } } }
             }
             Button("Log only a WOD", systemImage: "stopwatch") { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
+            Button("Log an activity", systemImage: "figure.mixed.cardio") { model.activityDraft = ActivityDraft(today: calendarDay(.now)) }
             Button("Add a past session", systemImage: "calendar", action: onPastSession)
         } label: {
             Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(.white).frame(width: 56, height: 56).background(.white.opacity(0.16), in: .circle).contentShape(.circle)

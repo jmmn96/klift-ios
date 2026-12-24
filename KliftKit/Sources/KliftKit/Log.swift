@@ -155,6 +155,8 @@ public struct Log: Codable, Equatable, Sendable {
     /// Hybrid training (klift ADR 0033). No profile: the first questions are not answered yet.
     public var profile: TrainingProfile?
     public internal(set) var runs: [Run]
+    /// Pilates, yoga and others (klift ADR 0046).
+    public internal(set) var activities: [Activity]
     /// The schedule. Never training: nothing here counts.
     public internal(set) var planned: [PlannedWorkout]
 

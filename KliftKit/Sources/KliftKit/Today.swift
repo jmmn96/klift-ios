@@ -11,7 +11,7 @@ public enum FirstCard: Sendable {
     /// Nothing planned and nothing done today: Klift's suggestion.
     case suggestion(DueMuscles.Suggestion)
     /// Trained today, and nothing is left to do. Newest first.
-    case done([TrainingSession], [Run])
+    case done([TrainingSession], [Run], [Activity])
     /// Nothing to suggest yet.
     case empty
 }
@@ -27,8 +27,8 @@ extension Log {
         if let next = toDoToday(now: now).first { return .planned(next) }
         // A session without anything in it is not training
         let sessions = latestSessions.filter { $0.performedOn == today && (!entries(in: $0.id).isEmpty || !results(in: $0.id).isEmpty) }
-        let ran = latestRuns.filter { $0.performedOn == today }
-        if !sessions.isEmpty || !ran.isEmpty { return .done(sessions, ran) }
+        let ran = latestRuns.filter { $0.performedOn == today }, others = latestActivities.filter { $0.performedOn == today }
+        if !sessions.isEmpty || !ran.isEmpty || !others.isEmpty { return .done(sessions, ran, others) }
         return due.suggestion.map(FirstCard.suggestion) ?? .empty
     }
 
