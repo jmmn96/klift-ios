@@ -53,6 +53,7 @@ struct RecordsView: View {
 /// One lift: its record on the bar, how it moved, the work it got, and last time's sets.
 struct LiftRecordsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     @AppStorage("bar") private var bar = 20.0
     @ScaledMetric(relativeTo: .largeTitle) private var bigSize = 72.0
     @State private var records: ExerciseRecords?
@@ -113,6 +114,7 @@ struct LiftRecordsView: View {
                 PointMark(x: .value("Day", day), y: .value("kg", top.topWeightKg)).symbolSize(top.id == tops.last?.id ? 80 : 24)
             }
             .chartYScale(domain: .automatic(includesZero: false))
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: textSize.isAccessibilitySize ? 2 : 5)) }
             .chartXScale(range: .plotDimension(startPadding: 6, endPadding: 14)) // or the last dot covers the number next to it
             .frame(height: 170)
             .padding(.vertical, 8)

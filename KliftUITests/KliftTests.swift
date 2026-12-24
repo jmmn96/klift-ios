@@ -102,13 +102,19 @@ final class KliftTests: XCTestCase {
         func check(_ screen: String) throws {
             // iOS fades rows out as they slide under the see-through tab bar, from about 60 points above it
             let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : .infinity
+            // The same at the top, on a screen that was scrolled. Not for what belongs to the bar itself
+            let top = app.navigationBars.firstMatch
+            func slidesUnderTheTop(_ element: XCUIElement?) -> Bool {
+                guard let element, element.frame.minY < top.frame.maxY else { return false }
+                return !top.descendants(matching: .any).matching(NSPredicate(format: "label == %@", element.label)).firstMatch.exists
+            }
             try app.performAccessibilityAudit(for: .contrast) { issue in
                 let frame = issue.element?.frame ?? .zero
                 let line = "\(screen): “\(issue.element?.label.prefix(60) ?? "no element")” \(issue.compactDescription), y \(Int(frame.minY))–\(Int(frame.maxY)), bar at \(end)"
                 // The title over a dark screen: the check sees the light bar it belongs to. The pixels are what you read
                 if let element = issue.element, self.app.navigationBars.firstMatch.frame.contains(frame), self.pixelContrast(element) >= 4.5 { return true }
                 if issue.element == nil { unknown.append(line) } // the check sometimes can't say what it saw: nothing to look at
-                else if frame.maxY > end { hidden.append(line) } else if issue.detailedDescription.contains("unless font size is larger") { faint.append(line) } else { failed.append(line) }
+                else if frame.maxY > end || slidesUnderTheTop(issue.element) { hidden.append(line) } else if issue.detailedDescription.contains("unless font size is larger") { faint.append(line) } else { failed.append(line) }
                 return true // collected, so that one run shows every problem on every screen
             }
         }
@@ -135,10 +141,10 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
         sleep(1) // the title changes colour while the screen slides in
         try check("Session")
-        let report = XCTAttachment(string: (["Too faint:"] + failed + ["", "Only for larger text:"] + faint + ["", "Under the tab bar:"] + hidden + ["", "Without an element:"] + unknown).joined(separator: "\n"))
+        let report = XCTAttachment(string: (["Too faint:"] + failed + ["", "Only for larger text:"] + faint + ["", "Under a bar:"] + hidden + ["", "Without an element:"] + unknown).joined(separator: "\n"))
         (report.name, report.lifetime) = ("contrast", .keepAlways)
         add(report)
-        print("CONTRAST \(failed.count) failed, \(faint.count) only for larger text, \(hidden.count) under the tab bar, \(unknown.count) without an element")
+        print("CONTRAST \(failed.count) failed, \(faint.count) only for larger text, \(hidden.count) under a bar, \(unknown.count) without an element")
         XCTAssert(failed.isEmpty, failed.joined(separator: "\n"))
     }
 
