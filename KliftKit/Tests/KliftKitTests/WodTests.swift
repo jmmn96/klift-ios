@@ -42,6 +42,33 @@ let fran = #"{"id":7,"name":"Fran","category":"girl","score_type":"time","descri
         #expect(throws: DraftProblem(message: "RPE runs from 1 to 10")) { try draft.body() }
     }
 
+    @Test func onlyAClassWodSendsItsMuscles() throws {
+        var draft = try draft(named: false)
+        draft.muscles.next(.chest)
+        #expect(draft.isDirty)
+        (draft.title, draft.minutes) = ("Wednesday", "5")
+        #expect(try json(draft)["primary_muscles"] as? [String] == ["chest"] && json(draft)["secondary_muscles"] as? [String] == [])
+        draft.choose(try log().wod(7))
+        draft.minutes = "5"
+        #expect(try json(draft)["primary_muscles"] == nil)
+    }
+
+    @Test func aDraftOfAnOlderVersionStillOpens() throws {
+        var draft = try draft(named: false)
+        draft.title = "Wednesday"
+        var kept = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(draft)) as? [String: Any])
+        kept["chosen"] = nil
+        let old = try JSONDecoder().decode(WodDraft.self, from: JSONSerialization.data(withJSONObject: kept))
+        #expect(old.title == "Wednesday" && old.muscles.isEmpty)
+    }
+
+    @Test func aNewExerciseSendsItsMusclesNextToItsName() throws {
+        var new = NewExercise(name: "Sled")
+        new.muscles.next(.quads)
+        #expect(try JSONSerialization.jsonObject(with: API.encoder.encode(new)) as? NSDictionary
+            == ["name": "Sled", "equipment": "barbell", "unilateral": false, "primary_muscles": ["quads"], "secondary_muscles": [String]()] as NSDictionary)
+    }
+
     @Test func aNewDateMovesItOutOfTheSession() throws {
         var draft = try draft()
         (draft.minutes, draft.day) = ("5", "2026-12-24")
@@ -149,13 +176,13 @@ let fran = #"{"id":7,"name":"Fran","category":"girl","score_type":"time","descri
     @Test func aMuscleIsPrimaryOrSecondaryAndSixAtMost() {
         var new = NewExercise(name: " Zercher squat ")
         #expect(new.name == "Zercher squat")
-        new.next(.quads)
-        #expect(new.isPrimary(.quads))
-        new.next(.quads)
-        #expect(new.isSecondary(.quads) && !new.isPrimary(.quads))
-        new.next(.quads)
-        #expect(!new.isSecondary(.quads))
-        Muscle.allCases.prefix(7).forEach { new.next($0) }
-        #expect(new.primaryMuscles.count == 6 && new.secondaryMuscles.count == 1)
+        new.muscles.next(.quads)
+        #expect(new.muscles.isPrimary(.quads))
+        new.muscles.next(.quads)
+        #expect(new.muscles.isSecondary(.quads) && !new.muscles.isPrimary(.quads))
+        new.muscles.next(.quads)
+        #expect(!new.muscles.isSecondary(.quads))
+        Muscle.allCases.prefix(7).forEach { new.muscles.next($0) }
+        #expect(new.muscles.primaryMuscles.count == 6 && new.muscles.secondaryMuscles.count == 1)
     }
 }

@@ -74,6 +74,46 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
         #expect(!MuscleWork(log, days: 5, until: noon).sets.isEmpty)
     }
 
+    @Test func aWodCountsForItsMuscles() throws {
+        let time = #""time_s":272,"rounds":null,"reps":null"#, mine = #","primary_muscles":["chest"],"secondary_muscles":["lats"]"#
+        // Fran three times with the muscles of the named one, whatever its result says; then a class WOD with its own, and one with none
+        let results = [result(1, time), result(2, time, scale: "scaled"), result(3, time).replacingOccurrences(of: #""notes":"""#, with: #""notes":""\#(mine)"#),
+                       result(4, time).replacingOccurrences(of: #""wod_id":7,"title":"Fran""#, with: #""wod_id":null,"title":"Class""#).replacingOccurrences(of: #""notes":"""#, with: #""notes":""\#(mine)"#),
+                       result(5, time).replacingOccurrences(of: #""wod_id":7,"title":"Fran""#, with: #""wod_id":null,"title":"Monday""#)]
+        let json = logJSON([], results: results).replacingOccurrences(of: #""time_cap_s":null"#, with: #""time_cap_s":null,"primary_muscles":["quads","lats"],"secondary_muscles":["abs"]"#)
+        let log = try API.decoder.decode(Log.self, from: Data(json.utf8)), work = MuscleWork(log, days: 7, until: noon)
+        #expect(work.sets == [.quads: 9, .lats: 10.5, .abs: 4.5, .chest: 3])
+        #expect(work.sources[.lats]?.map(\.name) == ["Fran", "Class"] && work.sources[.lats]?.allSatisfy(\.isWod) == true)
+        #expect(work.unmapped == ["Monday"])
+        #expect(MuscleWork(log, session: UUID(uuidString: monday)!).sets == work.sets && MuscleWork(log, days: 4, until: noon).sets.isEmpty)
+        #expect(DueMuscles(log, now: noon).muscles == [.chest, .abs])
+        let week = TrainingWeek(log, now: noon)
+        #expect(week.groups.map(\.group) == [.back, .legs, .core, .chest] && week.groups.map(\.sets) == [10.5, 9, 4.5, 3] && week.sets == 0)
+    }
+
+    @Test func aLongOrHardWodIsMoreSets() throws {
+        func sets(_ score: String, rpe: String = "null", type: String = "time", capped: Bool = false, cap: String = "null", named: Bool = true) throws -> Double {
+            let one = result(1, score, type: type, capped: capped).replacingOccurrences(of: #""rpe":null"#, with: #""rpe":\#(rpe)"#)
+                .replacingOccurrences(of: #""wod_id":7"#, with: #""wod_id":\#(named ? "7" : "null")"#)
+            let json = logJSON([], results: [one]).replacingOccurrences(of: #""time_cap_s":null"#, with: #""time_cap_s":\#(cap)"#)
+            let log = try API.decoder.decode(Log.self, from: Data(json.utf8))
+            return log.sets(of: log.results[0])
+        }
+        func time(_ minutes: Int) -> String { #""time_s":\#(minutes * 60),"rounds":null,"reps":null"# }
+        let rounds = #""time_s":null,"rounds":12,"reps":0"#
+        #expect(try [3, 30, 45, 60, 150].map { try sets(time($0)) } == [3, 3, 4.5, 6, 6])
+        #expect(try sets(time(4), rpe: "8.5") == 4 && sets(time(4), rpe: "8") == 3)
+        #expect(try sets(time(35), rpe: "9") == 4 && sets(time(45), rpe: "9") == 4.5 && sets(time(90), rpe: "10") == 6)
+        #expect(try sets(rounds, type: "rounds_reps", cap: "1200") == 3 && sets(rounds, type: "rounds_reps", cap: "2400") == 4)
+        #expect(try sets(rounds, type: "rounds_reps") == 3 && sets(rounds, type: "rounds_reps", cap: "2400", named: false) == 3) // typed in: no time known
+        #expect(try sets(#""time_s":null,"rounds":null,"reps":80"#, capped: true, cap: "2700") == 4.5)
+    }
+
+    @Test func aServerWithoutTheMusclesOfWodsStillWorks() throws {
+        let log = try log(results: [result(1, #""time_s":272,"rounds":null,"reps":null"#)])
+        #expect(log.wods[0].primaryMuscles == nil && MuscleWork(log, session: UUID(uuidString: monday)!).unmapped.contains("Fran"))
+    }
+
     @Test func namesLiftsWithoutMuscles() throws {
         #expect(MuscleWork(try log(), days: 7, until: noon).unmapped == ["Back squat"])
     }

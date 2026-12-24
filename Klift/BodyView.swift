@@ -113,14 +113,14 @@ private struct MusclesSections: View {
                 Text(worked > 0 ? "\(worked) of \(Muscle.allCases.count) muscles worked" : "Muscles worked")
             } footer: {
                 Note {
-                    Text("Working sets from your sessions. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. Full red is 15 sets a week or more.")
+                    Text("Working sets from your sessions. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. A WOD counts as 3 to 6 sets: more when it is long or hard. Full red is 15 sets a week or more.")
                 }
             }
             .listRowSeparator(.hidden)
             if let selected {
                 Section("\(selected.name): \(sets(work.sets[selected])) of \(Int(work.target.rounded())) sets") {
-                    ForEach(work.sources[selected] ?? []) { InfoRow(title: $0.name, detail: $0.isPrimary ? "Primary" : "Secondary", value: sets($0.sets)) }
-                    if work.sources[selected] == nil { Text("No logged lift worked this muscle in the last \(days) days").foregroundStyle(Color.quiet) }
+                    ForEach(work.sources[selected] ?? []) { InfoRow(title: $0.name, detail: ($0.isWod ? "WOD · " : "") + ($0.isPrimary ? "Primary" : "Secondary"), value: sets($0.sets)) }
+                    if work.sources[selected] == nil { Text("No logged lift or WOD worked this muscle in the last \(days) days").foregroundStyle(Color.quiet) }
                 }
             }
             Section("Sets per muscle") {

@@ -1141,11 +1141,23 @@ final class KliftTests: XCTestCase {
         app.buttons["Total reps"].tap()
         let named = app.switches["Save as a named WOD"]
         named.switches.firstMatch.exists ? named.switches.firstMatch.tap() : named.tap()
+        // Its muscles, if you want: they count on the body map (klift ADR 0048)
+        scrollTo(button(startingWith: "Muscles (optional)"))
+        button(startingWith: "Muscles (optional)").tap()
+        XCTAssert(button(startingWith: "Chest").waitForExistence(timeout: 5))
+        button(startingWith: "Chest").tap()
+        shot("w2 muscles of a wod")
+        app.navigationBars["Muscles"].buttons.firstMatch.tap()
+        XCTAssert(button(startingWith: "Muscles (optional), Chest").waitForExistence(timeout: 5))
         scrollTo(app.textFields["Total reps"])
         app.textFields["Total reps"].tap()
         app.textFields["Total reps"].typeText("250")
         app.buttons["Save"].tap()
         XCTAssert(button(containing: "250 reps").waitForExistence(timeout: 10))
+        button(containing: "250 reps").tap()
+        XCTAssert(app.buttons["Change muscles"].waitForExistence(timeout: 5)) // it is a WOD of your own now
+        shot("w3 named wod with muscles")
+        app.buttons["Cancel"].tap()
 
         // An exercise Klift doesn't have
         app.buttons["Add lift"].tap()

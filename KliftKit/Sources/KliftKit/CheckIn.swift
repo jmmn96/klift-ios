@@ -53,7 +53,7 @@ public struct Advice: Equatable, Sendable {
 extension Log {
     /// How heavy the legs worked yesterday or today, against your own leg days of the six weeks before: heavy is a quarter more
     /// sets than the middle one, or a set at RPE 8.5 or more. With fewer than three of those days, 10 sets are heavy. A WOD is at least
-    /// medium: Klift doesn't know its muscles.
+    /// medium, also one for the arms: its score says little about how heavy it was.
     public func legLoad(now: Date) -> LegLoad {
         [-1, 0].map { legLoad(on: calendarDay(now, addingDays: $0)) }.max() ?? .none
     }

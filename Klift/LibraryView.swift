@@ -182,9 +182,7 @@ struct ExerciseView: View {
                 Section {
                     Text("\(exercise.category) · \(exercise.equipment.replacingOccurrences(of: "_", with: " ").capitalized)" + (exercise.unilateral ? " · One side at a time" : ""))
                         .foregroundStyle(Color.quiet)
-                    if exercise.primaryMuscles.isEmpty, exercise.secondaryMuscles.isEmpty { Text("No muscles set") }
-                    if !exercise.primaryMuscles.isEmpty { LabeledContent("Primary", value: Muscle.names(exercise.primaryMuscles)) }
-                    if !exercise.secondaryMuscles.isEmpty { LabeledContent("Secondary", value: Muscle.names(exercise.secondaryMuscles)) }
+                    MuscleLines(muscles: exercise.muscles)
                     if exercise.custom { Button("Change muscles", systemImage: "pencil") { isEditing = true } }
                 }
                 LiftDetails(exercise: exercise, last: log.lastTime(id), bests: log.bests[id])
@@ -192,7 +190,7 @@ struct ExerciseView: View {
             }
             .navigationTitle(exercise.name)
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $isEditing) { MusclesView(exercise: exercise) }
+            .sheet(isPresented: $isEditing) { MusclesView(name: exercise.name, choice: exercise.muscles) { await model.setMuscles($0, of: exercise) } }
         } else {
             ContentUnavailableView("That exercise no longer exists", systemImage: "dumbbell")
         }
