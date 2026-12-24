@@ -1,31 +1,52 @@
 import KliftKit
 import SwiftUI
 
-/// Monday to Sunday in one line: filled is trained, outlined is planned, the red ring is today (klift ADR 0037).
+/// Monday to Sunday in one line: filled is trained, outlined is planned, the red ring is today (klift ADR 0037). A day opens in the Calendar, the
+/// line under them opens the week.
 struct WeekStrip: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
     let log: Log
 
     var body: some View {
         let week = TrainingWeek(log, now: .now), last = TrainingWeek(log, week: -1, now: .now)
-        VStack(spacing: 10) {
-            HStack(alignment: .top, spacing: 0) { ForEach(week.days) { DayDot(day: $0).frame(maxWidth: .infinity) } }
-            HStack {
-                let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
-                layout {
-                    Text("\(counted(week.trainedDays, "day")) trained this week").fontWeight(.medium)
-                    if !textSize.isAccessibilitySize { Spacer() }
-                    Text("\(last.trainedDays) last week").foregroundStyle(Color.quiet)
+        VStack(spacing: 2) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(week.days) { day in
+                    Button { model.show(day: day.day) } label: { DayDot(day: day).frame(maxWidth: .infinity).padding(.vertical, 4).contentShape(.rect) }
+                        .accessibilityLabel(day.spoken)
+                        .accessibilityHint("Opens the day in the Calendar")
                 }
-                if textSize.isAccessibilitySize { Spacer() }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
-            .font(.subheadline)
-            .padding(.horizontal, 4)
+            Button { model.trainPath.append(.week(0)) } label: {
+                HStack {
+                    let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+                    layout {
+                        Text("\(counted(week.trainedDays, "day")) trained this week").fontWeight(.medium)
+                        if !textSize.isAccessibilitySize { Spacer() }
+                        Text("\(last.trainedDays) last week").foregroundStyle(Color.quiet)
+                    }
+                    if textSize.isAccessibilitySize { Spacer() }
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+                .font(.subheadline)
+                .frame(minHeight: 44)
+                .padding(.horizontal, 4)
+                .contentShape(.rect)
+            }
+            .accessibilityLabel("\(counted(week.trainedDays, "day")) trained this week, \(last.trainedDays) last week")
         }
-        .contentShape(.rect)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(counted(week.trainedDays, "day")) trained this week, \(last.trainedDays) last week")
+        .buttonStyle(.plain)
+    }
+}
+
+extension TrainingWeek.Day {
+    /// "Monday 21 December, today, done: Snatch + squat"
+    var spoken: String {
+        let name = (calendarDate(day) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let done = sessions.map(\.name) + runs.map(\.kind.name), plans = day >= calendarDay(.now) ? planned.map(\.body.name) : []
+        return [name, day == calendarDay(.now) ? "today" : nil, done.isEmpty ? nil : "done: " + done.joined(separator: ", "), plans.isEmpty ? nil : "planned: " + plans.joined(separator: ", ")]
+            .compactMap(\.self).joined(separator: ", ")
     }
 }
 

@@ -27,6 +27,13 @@ public struct TrainingMonth: Sendable {
         return gregorian.date(byAdding: .month, value: offset, to: first) ?? first
     }
 
+    /// Which month a day is in: 0 is this month.
+    public static func offset(of day: String, now: Date) -> Int {
+        guard let date = calendarDate(day) else { return 0 }
+        let there = gregorian.dateComponents([.year, .month], from: date), here = gregorian.dateComponents([.year, .month], from: first(of: 0, now: now))
+        return ((there.year ?? 0) - (here.year ?? 0)) * 12 + (there.month ?? 0) - (here.month ?? 0)
+    }
+
     /// Which week a day is in: 0 is this week.
     static func week(of day: String, now: Date) -> Int {
         guard let date = calendarDate(day), let monday = calendarDate(thisWeek(now)[0]) else { return 0 }
@@ -37,11 +44,7 @@ public struct TrainingMonth: Sendable {
 extension Log {
     /// The months there is something in: from the first training to the last plan, and at least this month.
     public func months(now: Date) -> ClosedRange<Int> {
-        func offset(_ day: String?) -> Int {
-            guard let day, let date = calendarDate(day) else { return 0 }
-            let first = TrainingMonth.first(of: 0, now: now), parts = gregorian.dateComponents([.year, .month], from: date), here = gregorian.dateComponents([.year, .month], from: first)
-            return ((parts.year ?? 0) - (here.year ?? 0)) * 12 + (parts.month ?? 0) - (here.month ?? 0)
-        }
+        func offset(_ day: String?) -> Int { day.map { TrainingMonth.offset(of: $0, now: now) } ?? 0 }
         let ahead = showsRuns ? planned.filter { $0.body.status == "planned" }.map(\.body.plannedOn).max() : nil
         return min(0, offset((sessions.map(\.performedOn) + runs.map(\.performedOn)).min()))...max(0, offset(ahead))
     }

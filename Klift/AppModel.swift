@@ -36,6 +36,9 @@ final class AppModel: LiftActions {
     var summary: SessionSummary?
     var tab = AppTab.train
     var trainPath: [Route] = []
+    /// What the Calendar shows: a month, 0 is this one, and the day that was tapped.
+    var calendar = CalendarSpot()
+    var calendarPath: [Route] = []
     var problem: String?
 
     /// The set to open the editor on, when one was tapped.
@@ -180,6 +183,7 @@ final class AppModel: LiftActions {
 
     private func showSignIn() {
         (log, trainPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .train, false, false, nil)
+        (calendar, calendarPath) = (CalendarSpot(), [])
         try? copies.clear()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft) = (nil, nil, nil, nil)
@@ -284,6 +288,13 @@ final class AppModel: LiftActions {
         trainPath = [.session(session)]
     }
 
+    /// Opens the Calendar on a day.
+    func show(day: String) {
+        calendar = CalendarSpot(month: TrainingMonth.offset(of: day, now: .now), day: day)
+        calendarPath = []
+        tab = .calendar
+    }
+
     /// Starts a session now, or adds one for an earlier day. A plan lists what to do in it.
     func startSession(title: String, on day: String? = nil, plan items: [PlanItem] = []) async {
         await run {
@@ -350,7 +361,8 @@ final class AppModel: LiftActions {
     @discardableResult
     func update(_ session: UUID, _ body: API.SessionBody) async -> Bool {
         await run {
-            self.log?.put(try await self.api.update(session, body))
+            let saved = try await self.api.update(session, body)
+            self.log?.put(saved)
             if let fresh = try? await self.freshLog() { self.log = fresh } // a new date moves its lifts, and with them the records
         }
     }
@@ -422,7 +434,10 @@ final class AppModel: LiftActions {
 
     @discardableResult
     func weighIn(_ kg: Double, on day: String) async -> Bool {
-        await run { self.log?.put(try await self.api.weighIn(kg, on: day)) }
+        await run {
+            let saved = try await self.api.weighIn(kg, on: day)
+            self.log?.put(saved)
+        }
     }
 
     func deleteWeighIn(_ day: String) async {
@@ -433,7 +448,10 @@ final class AppModel: LiftActions {
     }
 
     func setBodyType(_ type: String) async {
-        await run { self.log?.settings = try await self.api.setBodyType(type) }
+        await run {
+            let saved = try await self.api.setBodyType(type)
+            self.log?.settings = saved
+        }
     }
 
     // MARK: Rest
@@ -495,7 +513,10 @@ final class AppModel: LiftActions {
     }
 
     func setDefaultRest(_ seconds: Int) async {
-        await run { self.log?.settings = try await self.api.setDefaultRest(seconds) }
+        await run {
+            let saved = try await self.api.setDefaultRest(seconds)
+            self.log?.settings = saved
+        }
     }
 
     func setRest(_ seconds: Int?, of exercise: Int) async {
@@ -610,7 +631,10 @@ final class AppModel: LiftActions {
     }
 
     func setMuscles(_ choice: NewExercise, of exercise: Int) async -> Bool {
-        await run { self.log?.put(try await self.api.setMuscles(choice, of: exercise)) }
+        await run {
+            let saved = try await self.api.setMuscles(choice, of: exercise)
+            self.log?.put(saved)
+        }
     }
 
     // MARK: Runs and the schedule (klift ADR 0033)
@@ -648,7 +672,10 @@ final class AppModel: LiftActions {
     }
 
     func save(_ profile: TrainingProfile) async -> Bool {
-        await run { self.log?.profile = try await self.api.save(profile) }
+        await run {
+            let saved = try await self.api.save(profile)
+            self.log?.profile = saved
+        }
     }
 
     func proposal(from day: String) async -> (plan: [PlannedBody], goal: GoalCheck?)? {
@@ -658,14 +685,18 @@ final class AppModel: LiftActions {
     }
 
     func accept(_ plan: [PlannedBody], from day: String) async -> Bool {
-        await run { self.log?.accept(try await self.api.accept(plan, from: day), from: day) }
+        await run {
+            let saved = try await self.api.accept(plan, from: day)
+            self.log?.accept(saved, from: day)
+        }
     }
 
     @discardableResult
     func save(_ plan: PlannedBody, id: UUID? = nil) async -> Bool {
         await run {
             guard let log = self.log else { return }
-            self.log?.put(try await self.api.save(plan, id: id, in: log))
+            let saved = try await self.api.save(plan, id: id, in: log)
+            self.log?.put(saved)
         }
     }
 
@@ -766,6 +797,9 @@ final class AppModel: LiftActions {
 
     // MARK: -
 
+    /// `work` waits for the answer first and then changes the log, on a line of its own. With the wait inside the change, the change begins before
+    /// it: the screens look at that moment, and hear nothing when the answer comes (klift-ios #44).
+    ///
     /// False when it did not work. `problem` then says why. A change needs the fresh log first: made on the copy, it
     /// could be lost under the answer that is still on its way. Only finishing and deleting a session don't wait (klift ADR 0042).
     @discardableResult

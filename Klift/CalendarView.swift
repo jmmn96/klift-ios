@@ -4,11 +4,12 @@ import SwiftUI
 /// What you did and what you plan, in one place (klift ADR 0037): a month, what is coming up, and the weeks. A search looks through the whole log.
 struct CalendarView: View {
     @Environment(AppModel.self) private var model
-    @State private var month = 0
-    @State private var picked: String?
     @State private var filter = ""
     @State private var isPlanning = false
     @State private var isAddingPast = false
+
+    private var month: Int { model.calendar.month }
+    private var picked: String? { model.calendar.day }
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -18,9 +19,11 @@ struct CalendarView: View {
                 }
             }
             // On a small screen the day you tap is under the tab bar: bring it in view. Where it is in view already, nothing moves
-            .onChange(of: picked) {
+            .task(id: model.calendar) {
                 guard let picked, let log = model.log, let row = firstRow(of: picked, log) else { return }
-                Task { withAnimation { scroll.scrollTo(row) } }
+                filter = ""
+                try? await Task.sleep(for: .seconds(0.1)) // the list has to have the row first, also when this screen has just opened
+                withAnimation { scroll.scrollTo(row) }
             }
         }
         .listSectionSpacing(20)
@@ -46,7 +49,7 @@ struct CalendarView: View {
 
     @ViewBuilder private func calendar(_ log: Log) -> some View {
         let shown = TrainingMonth(log, month: month, now: .now), days = shown.weeks.flatMap(\.days)
-        Section { MonthGrid(month: shown, offset: $month, range: log.months(now: .now), picked: $picked) }
+        Section { MonthGrid(month: shown, spot: Bindable(model).calendar, range: log.months(now: .now)) }
         if let picked, let day = days.first(where: { $0.day == picked }) {
             Section(dayText(day.day)) {
                 TrainingRows(day: day, log: log)
@@ -103,9 +106,8 @@ struct CalendarView: View {
 /// One month: filled is done, outlined is planned, the red ring is today. Tap a day to see it.
 private struct MonthGrid: View {
     let month: TrainingMonth
-    @Binding var offset: Int
+    @Binding var spot: CalendarSpot
     let range: ClosedRange<Int>
-    @Binding var picked: String?
 
     var body: some View {
         VStack(spacing: 4) {
@@ -141,29 +143,22 @@ private struct MonthGrid: View {
     }
 
     private func step(_ label: String, _ symbol: String, _ by: Int) -> some View {
-        Button(label, systemImage: symbol) { (offset, picked) = (offset + by, nil) }
+        Button(label, systemImage: symbol) { spot = CalendarSpot(month: spot.month + by) }
             .labelStyle(.iconOnly).font(.body.weight(.semibold)).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
-            .disabled(!range.contains(offset + by))
+            .disabled(!range.contains(spot.month + by))
     }
 
     private func cell(_ day: TrainingWeek.Day) -> some View {
-        Button { picked = picked == day.day ? nil : day.day } label: {
+        Button { spot.day = spot.day == day.day ? nil : day.day } label: {
             DayDot(day: day, showsWeekday: false)
                 .opacity(month.contains(day) ? 1 : 0.35)
                 .padding(.vertical, 2).padding(.horizontal, 3)
-                .background { if picked == day.day { RoundedRectangle(cornerRadius: 12).fill(Color(.tertiarySystemFill)) } }
+                .background { if spot.day == day.day { RoundedRectangle(cornerRadius: 12).fill(Color(.tertiarySystemFill)) } }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label(day))
-        .accessibilityAddTraits(picked == day.day ? .isSelected : [])
-    }
-
-    /// "Monday 21 December, today, done: Snatch + squat"
-    private func label(_ day: TrainingWeek.Day) -> String {
-        let name = (calendarDate(day.day) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
-        let done = day.sessions.map(\.name) + day.runs.map(\.kind.name), plans = day.day >= calendarDay(.now) ? day.planned.map(\.body.name) : []
-        return ([name, day.day == calendarDay(.now) ? "today" : nil, done.isEmpty ? nil : "done: " + done.joined(separator: ", "), plans.isEmpty ? nil : "planned: " + plans.joined(separator: ", ")]).compactMap(\.self).joined(separator: ", ")
+        .accessibilityLabel(day.spoken)
+        .accessibilityAddTraits(spot.day == day.day ? .isSelected : [])
     }
 
     private func key(_ text: String, @ViewBuilder _ mark: () -> some View) -> some View {
@@ -199,7 +194,7 @@ struct TrainingRows: View {
             }
         }
         ForEach(day.runs) { RunRow(run: $0, title: $0.kind.name, day: name) }
-        if showsPlans { ForEach(day.planned) { PlannedRow(workout: $0, log: log) } }
+        if showsPlans { ForEach(day.planned) { PlannedRow(workout: $0, log: log, day: showsDay ? name : nil) } }
     }
 }
 

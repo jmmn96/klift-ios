@@ -45,6 +45,11 @@ private struct RestTaps: ViewModifier {
 
 enum AppTab: Hashable { case train, exercises, calendar, records, body }
 
+struct CalendarSpot: Equatable {
+    var month = 0
+    var day: String?
+}
+
 /// The screens that open on top of a tab.
 enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle), week(Int), runPlan }
 
@@ -63,7 +68,7 @@ struct RootView: View {
                         NavigationStack(path: $model.trainPath) { TrainView().routes() }.modifier(RestInset())
                     }
                     Tab("Exercises", systemImage: "dumbbell", value: AppTab.exercises) { NavigationStack { ExercisesView().routes() }.modifier(RestInset()) }
-                    Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack { CalendarView().routes() }.modifier(RestInset()) }
+                    Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack(path: $model.calendarPath) { CalendarView().routes() }.modifier(RestInset()) }
                     Tab("Records", systemImage: "trophy", value: AppTab.records) { NavigationStack { RecordsView().routes() }.modifier(RestInset()) }
                     Tab("Body", systemImage: "figure.arms.open", value: AppTab.body) { NavigationStack { BodyView().routes() }.modifier(RestInset()) }
                 }
