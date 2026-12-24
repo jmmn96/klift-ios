@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044 and 0046 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046 and 0047 first.
 
 ## Rules
 
@@ -25,7 +25,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   changing a saved lift. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
-- A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`.
+- A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`. A weight
+  only follows from last time when that set had about as many reps (klift ADR 0047).
 - Today (`TodayView`) opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
   today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
 - An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
@@ -41,6 +42,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `ProgressTab` is one screen: the total, five lifts, the muscles, body weight and running. A lift opens `LiftRecordsView`. `Log.recordChange` compares the
   heaviest set with the best of at least as many reps ten weeks ago; `Log.work` is weight × reps per seven days (klift ADR 0044). The first is
   about strength and the second about how much you did: never mix them, and never call work a record.
+- "Make me a routine" (klift ADR 0047): `RoutineMaker.swift` makes it by fixed rules from `log.routineGroups`, the server's list. `RoutineMakerView` only shows
+  it, and it opens in the routine editor: nothing is saved before that. `routine-groups.json` in the tests is that list: make it again when the list changes.
 - `LibraryView` has the exercises, the routines and the WODs. Today starts a routine from the "…" menu of its card.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Today asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done

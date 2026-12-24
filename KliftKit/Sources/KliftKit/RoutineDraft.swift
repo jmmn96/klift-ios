@@ -46,6 +46,13 @@ public struct RoutineDraft: Codable, Equatable, Sendable {
         self.init(id: nil, name: session.title, items: (lifts + wods).sorted { $0.at < $1.at }.map(\.item), isNew: true)
     }
 
+    /// What Klift made (klift ADR 0047). The weights are left out: they follow last time, or stay empty.
+    public init(_ made: RoutineMaker) {
+        self.init(id: nil, name: made.name, items: made.items.map {
+            PlannedItem(exerciseId: $0.exercise.id, sets: [PlannedSets(sets: $0.sets, reps: $0.reps, weightKg: nil, isWarmup: false)])
+        }, isNew: true)
+    }
+
     private init(id: UUID?, name: String, items: [PlannedItem], isNew: Bool) {
         (routineId, self.name, originalName, original) = (id, name, isNew ? "" : name, isNew ? nil : items)
         self.items = items.map { Item(id: UUID(), exerciseId: $0.exerciseId, wodId: $0.wodId, lines: $0.sets.map(Line.init)) }
