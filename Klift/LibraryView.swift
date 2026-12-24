@@ -14,6 +14,7 @@ struct LibraryView: View {
     @State private var query = ""
     @State private var group: String?
     @State private var isCreating = false
+    @State private var isSearching = false
 
     var body: some View {
         List {
@@ -30,7 +31,8 @@ struct LibraryView: View {
                 }
             }
         }
-        .searchable(text: $query, prompt: shelf.prompt)
+        .searchable(text: $query, isPresented: $isSearching, prompt: shelf.prompt)
+        .scrollDismissesKeyboard(.immediately)
         .autocorrectionDisabled()
         .navigationTitle("Library")
         .toolbar {
@@ -50,7 +52,7 @@ struct LibraryView: View {
                 }
             }
         }
-        .onChange(of: shelf) { query = "" }
+        .onChange(of: shelf) { (query, isSearching) = ("", false) } // or the keyboard covers half of a small screen
         .sheet(isPresented: $isCreating) {
             NavigationStack {
                 NewExerciseView(name: "") { _ in isCreating = false }

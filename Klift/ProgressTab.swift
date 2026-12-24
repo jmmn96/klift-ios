@@ -99,9 +99,16 @@ struct ProgressTab: View {
                         .accessibilityLabel("Week of \(shortDay(week.monday))").accessibilityValue(kilometres(week.metres))
                 }
                 .chartYAxis(.hidden)
-                .chartXAxis { AxisMarks(values: [weeks[0], weeks[last]].map { shortDay($0.monday) }) { AxisValueLabel().foregroundStyle(Color.quiet) } }
+                .chartXAxis(.hidden)
                 .frame(height: 140)
-                .padding(.vertical, 8)
+                .padding(.top, 8)
+                .listRowSeparator(.hidden, edges: .bottom)
+                HStack { // not on the axis: a bar is too narrow for a date
+                    Text(shortDay(weeks[0].monday))
+                    Spacer()
+                    Text("This week")
+                }
+                .font(.footnote).foregroundStyle(Color.quiet).accessibilityHidden(true)
             }
         } header: {
             Text("Running")
