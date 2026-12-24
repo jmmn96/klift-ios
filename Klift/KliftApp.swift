@@ -43,7 +43,7 @@ private struct RestTaps: ViewModifier {
     }
 }
 
-enum AppTab: Hashable { case train, exercises, calendar, records, body }
+enum AppTab: Hashable { case today, calendar, progress, library }
 
 struct CalendarSpot: Equatable {
     var month = 0
@@ -51,9 +51,9 @@ struct CalendarSpot: Equatable {
 }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case session(UUID), exercise(Int), records(Int), muscle(Muscle), week(Int), runPlan }
+enum Route: Hashable { case session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), runPlan }
 
-/// The tabs of the web app (klift ADR 0028). The system draws the bar in Liquid Glass from iOS 26.
+/// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
@@ -64,13 +64,12 @@ struct RootView: View {
                 LoadingView()
             } else {
                 TabView(selection: $model.tab) {
-                    Tab("Train", systemImage: "figure.strengthtraining.traditional", value: AppTab.train) {
-                        NavigationStack(path: $model.trainPath) { TrainView().routes() }.modifier(RestInset())
+                    Tab("Today", systemImage: "figure.strengthtraining.traditional", value: AppTab.today) {
+                        NavigationStack(path: $model.todayPath) { TodayView().routes() }.modifier(RestInset())
                     }
-                    Tab("Exercises", systemImage: "dumbbell", value: AppTab.exercises) { NavigationStack { ExercisesView().routes() }.modifier(RestInset()) }
                     Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack(path: $model.calendarPath) { CalendarView().routes() }.modifier(RestInset()) }
-                    Tab("Records", systemImage: "trophy", value: AppTab.records) { NavigationStack { RecordsView().routes() }.modifier(RestInset()) }
-                    Tab("Body", systemImage: "figure.arms.open", value: AppTab.body) { NavigationStack { BodyView().routes() }.modifier(RestInset()) }
+                    Tab("Progress", systemImage: "chart.line.uptrend.xyaxis", value: AppTab.progress) { NavigationStack { ProgressTab().routes() }.modifier(RestInset()) }
+                    Tab("Library", systemImage: "books.vertical", value: AppTab.library) { NavigationStack { LibraryView().routes() }.modifier(RestInset()) }
                 }
                 .modifier(ShrinkingTabBar())
                 .modifier(RestAccessory())
@@ -146,7 +145,12 @@ private struct Routes: ViewModifier {
                 case .session(let id): SessionView(id: id)
                 case .exercise(let id): ExerciseView(id: id)
                 case .records(let id): LiftRecordsView(id: id)
+                case .bestByReps(let id): BestByRepsView(id: id)
+                case .percentages(let id): PercentagesView(id: id)
+                case .allRecords: RecordsView()
                 case .muscle(let muscle): MuscleView(muscle: muscle)
+                case .muscles: MuscleMapView()
+                case .weight: WeightView()
                 case .week(let number): WeekView(number: number)
                 case .runPlan: RunPlanView()
                 }

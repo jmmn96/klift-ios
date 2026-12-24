@@ -88,7 +88,7 @@ struct TodayCard: View {
                 next.flatMap { next in next.workouts.first.map { "Next: \($0.body.name), \(dayText(next.day))" } } ?? "Nothing left to do today")
         HStack(spacing: 10) {
             Button("Look back") {
-                if let session = sessions.first { model.trainPath.append(.session(session.id)) } else if let run = runs.first { model.runDraft = RunDraft(editing: run) }
+                if let session = sessions.first { model.todayPath.append(.session(session.id)) } else if let run = runs.first { model.runDraft = RunDraft(editing: run) }
             }
             .buttonStyle(QuietButton())
             more(nil)

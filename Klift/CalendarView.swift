@@ -95,7 +95,7 @@ struct CalendarView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty ? "Nothing logged yet. Start a session on the Train tab." : "No training in this month").foregroundStyle(Color.quiet) } }
+        if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty ? "Nothing logged yet. Start a session on Today." : "No training in this month").foregroundStyle(Color.quiet) } }
     }
 
     private func totals(_ week: TrainingWeek) -> String {

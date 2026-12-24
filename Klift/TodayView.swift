@@ -1,8 +1,8 @@
 import KliftKit
 import SwiftUI
 
-/// Today: this week, what to do now, then the muscles that are due, the schedule and the routines (klift ADR 0037).
-struct TrainView: View {
+/// Today: this week, what to do now, then the muscles that are due and the schedule (klift ADR 0037).
+struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var isNaming = false
@@ -38,7 +38,6 @@ struct TrainView: View {
                 alsoToday(log)
                 Section("Due") { body(due, log) }.listRowSeparator(.hidden)
                 if log.showsRuns { schedule(log) }
-                routines(log)
                 if let record = log.latestRecord {
                     Section("Latest record") {
                         NavigationLink(value: Route.records(record.entry.exercise.id)) {
@@ -63,7 +62,7 @@ struct TrainView: View {
             Button("Start") { Task { await model.startSession(title: name) } }
         }
         .sheet(isPresented: $isAddingPast) { SessionForm(session: nil) }
-        .sheet(isPresented: $isAskingHelp) { HelpForm(nil) { if $0.level == .runs { model.trainPath.append(.runPlan) } } }
+        .sheet(isPresented: $isAskingHelp) { HelpForm(nil) { if $0.level == .runs { model.todayPath.append(.runPlan) } } }
         .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: calendarDay(.now), .run), title: "Add to schedule") { await model.save($0) } }
     }
 
@@ -90,22 +89,6 @@ struct TrainView: View {
         }
     }
 
-    private func routines(_ log: Log) -> some View {
-        Section("Routines") {
-            ForEach(log.routines.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { routine in
-                HStack {
-                    Button { model.routineDraft = RoutineDraft(editing: routine) } label: { InfoRow(title: routine.name, detail: details(routine, log)) }
-                        .tint(.primary)
-                        .accessibilityHint("Opens the routine to change it")
-                    Button("Start") { Task { await model.start(routine) } }.buttonStyle(.bordered).accessibilityLabel("Start routine \(routine.name)")
-                }
-                .buttonStyle(.borderless)
-            }
-            Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
-        }
-        .disabled(model.isBusy)
-    }
-
     /// The last 7 days on the body, next to the muscles that had little work.
     @ViewBuilder private func body(_ due: DueMuscles, _ log: Log) -> some View {
         if log.settings.bodyType == nil {
@@ -121,7 +104,7 @@ struct TrainView: View {
             if let type = log.settings.bodyType {
                 HStack(spacing: 10) {
                     ForEach([true, false], id: \.self) { isFront in
-                        BodyMap(isMale: type == "male", isFront: isFront, work: due.week) { model.trainPath.append(.muscle($0)) }
+                        BodyMap(isMale: type == "male", isFront: isFront, work: due.week) { model.todayPath.append(.muscle($0)) }
                     }
                 }
                 .frame(height: 190)
@@ -129,7 +112,7 @@ struct TrainView: View {
             VStack(alignment: .leading, spacing: 4) {
                 if due.muscles.isEmpty { Text(log.entries.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week").font(.headline) }
                 ForEach(due.muscles) { muscle in
-                    Button { model.trainPath.append(.muscle(muscle)) } label: {
+                    Button { model.todayPath.append(.muscle(muscle)) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(muscle.name).font(.headline)
                             Text("\(plain(((due.week.sets[muscle] ?? 0) * 10).rounded() / 10)) of \(Int(due.week.target)) sets").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
@@ -141,11 +124,6 @@ struct TrainView: View {
                 }
             }
         }
-    }
-
-    private func details(_ routine: Routine, _ log: Log) -> String {
-        let names = routine.items.compactMap { $0.exerciseId.flatMap(log.exercise)?.name ?? $0.wodId.flatMap(log.wod)?.name }.joined(separator: ", ")
-        return names + (log.lastDone(routine).map { " · \(dayText($0.performedOn))" } ?? "")
     }
 
     private func ask() {

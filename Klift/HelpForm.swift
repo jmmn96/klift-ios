@@ -219,7 +219,7 @@ private struct DayPicker: View {
     }
 }
 
-/// The card at the top of Train until the questions are answered, or closed on this iPhone. It never blocks a session.
+/// The card at the top of Today until the questions are answered, or closed on this iPhone. It never blocks a session.
 struct HelpCard: View {
     @AppStorage("helpCardClosed") private var isClosed = false
     let onOpen: () -> Void

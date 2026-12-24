@@ -18,7 +18,7 @@ struct WeekStrip: View {
                         .accessibilityHint("Opens the day in the Calendar")
                 }
             }
-            Button { model.trainPath.append(.week(0)) } label: {
+            Button { model.todayPath.append(.week(0)) } label: {
                 HStack {
                     let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
                     layout {

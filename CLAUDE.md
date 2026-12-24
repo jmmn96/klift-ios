@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037 and 0042 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042 and 0044 first.
 
 ## Rules
 
@@ -26,7 +26,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`.
-- Train opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
+- Today (`TodayView`) opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
   today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
 - An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
   timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
@@ -38,7 +38,11 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   in view without scrolling, on an iPhone SE too: `testCalendar` checks it. `Log.headline` is the one line of a session; the search shows the sets.
 - `WeekView` shows `TrainingWeek`: Monday to Sunday, day by day, then next to the week before, then six muscle groups; a set counts once per group.
   A day of `WeekStrip` opens in the Calendar with `AppModel.show(day:)`, which also leaves a screen that was open there.
-- Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Train asks. `HelpLevel.coach`
+- `ProgressTab` is one screen: the total, five lifts, the muscles, body weight and running. A lift opens `LiftRecordsView`. `Log.recordChange` compares the
+  heaviest set with the best of at least as many reps ten weeks ago; `Log.work` is weight × reps per seven days (klift ADR 0044). The first is
+  about strength and the second about how much you did: never mix them, and never call work a record.
+- `LibraryView` has the exercises, the routines and the WODs. Today starts a routine from the "…" menu of its card.
+- Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Today asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.
 - Paces (klift ADR 0035) come from the server with the plan: a range in s/km on a run, or on its steps. `GoalCheck` is what they are based
@@ -50,8 +54,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
 - `Drawings` keeps still pictures of the lifts, made once a day by the web app's drawing code. `LiftPicture` shows one, or nothing.
-- "Due" on Train names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. The suggestion holds only what exists.
-- Five tabs, as in klift ADR 0028. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
+- "Due" on Today names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. The suggestion holds only what exists.
+- Four tabs: Today, Calendar, Progress, Library (klift ADR 0037). System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - Without a connection the app shows `LogCopy` (klift ADR 0023, 0032). `AppModel.run` waits for the fresh log before any change.
   Only finishing and deleting a session don't wait (klift ADR 0042): `Unsent` keeps them, `Log.with` shows them, `AppModel.keepSending` sends them.
   So get the log with `freshLog()`, never `api.log()`: it would bring back a session you just finished or deleted.

@@ -1,0 +1,223 @@
+import KliftKit
+import SwiftUI
+
+/// What there is to do: exercises, routines and WODs (klift ADR 0037). Lifts are logged in a session (klift ADR 0028).
+struct LibraryView: View {
+    private enum Shelf: String, CaseIterable, Identifiable {
+        case exercises = "Exercises", routines = "Routines", wods = "WODs"
+        var id: String { rawValue }
+        var prompt: String { switch self { case .exercises: "Snatch, OHS, row…"; case .routines: "Find a routine"; case .wods: "Find a WOD" } }
+    }
+
+    @Environment(AppModel.self) private var model
+    @State private var shelf = Shelf.exercises
+    @State private var query = ""
+    @State private var group: String?
+    @State private var isCreating = false
+
+    var body: some View {
+        List {
+            Section {
+                Picker("Show", selection: $shelf) { ForEach(Shelf.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            if let log = model.log {
+                switch shelf {
+                case .exercises: ExerciseRows(log: log, query: query, group: group)
+                case .routines: RoutineRows(log: log, query: query)
+                case .wods: WodRows(log: log, query: query)
+                }
+            }
+        }
+        .searchable(text: $query, prompt: shelf.prompt)
+        .autocorrectionDisabled()
+        .navigationTitle("Library")
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarLeading) {
+                Menu("New", systemImage: "plus") {
+                    Button("New exercise", systemImage: "dumbbell") { isCreating = true }
+                    Button("New routine", systemImage: "list.bullet.rectangle") { model.routineDraft = RoutineDraft() }
+                    Button("Log a class WOD", systemImage: "stopwatch") { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
+                }
+                if shelf == .exercises, let all = model.log?.exercises {
+                    Menu("Group", systemImage: group == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+                        Picker("Group", selection: $group) {
+                            Text("All").tag(String?.none)
+                            ForEach(ExerciseRows.groups(all), id: \.self) { Text($0).tag(String?.some($0)) }
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: shelf) { query = "" }
+        .sheet(isPresented: $isCreating) {
+            NavigationStack {
+                NewExerciseView(name: "") { _ in isCreating = false }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { isCreating = false } } }
+            }
+        }
+    }
+}
+
+private struct ExerciseRows: View {
+    private static let first = ["Snatch", "Clean", "Jerk", "Clean & jerk", "Pull", "Squat", "Deadlift & hinge", "Press", "Pull-up & back", "Single leg"]
+    static func groups(_ all: [Exercise]) -> [String] {
+        func rank(_ group: String) -> (Int, String) { (first.firstIndex(of: group) ?? first.count, group) }
+        return Set(all.map(\.category)).sorted { rank($0) < rank($1) }
+    }
+
+    let log: Log
+    let query: String
+    let group: String?
+
+    var body: some View {
+        if query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if group == nil, !log.entries.isEmpty { Section("Recent") { ForEach(log.recentExercises(5)) { row($0) } } }
+            ForEach(Self.groups(log.exercises).filter { group == nil || $0 == group }, id: \.self) { name in
+                Section(name) {
+                    ForEach(log.exercises.filter { $0.category == name }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { row($0) }
+                }
+            }
+        } else {
+            let found = log.search(query, limit: .max)
+            ForEach(found) { row($0) }
+            if found.isEmpty { ContentUnavailableView.search(text: query).listRowBackground(Color.clear) }
+        }
+    }
+
+    private func row(_ exercise: Exercise) -> some View {
+        let best = log.bests[exercise.id]?.heaviest, muscles = Muscle.names(exercise.primaryMuscles)
+        return NavigationLink(value: Route.exercise(exercise.id)) {
+            HStack(spacing: 12) {
+                LiftPicture(exercise: exercise)
+                InfoRow(title: exercise.name, detail: muscles.isEmpty ? "No muscles set" : muscles, value: best.map { "\(plain($0.weightKg)) kg × \($0.reps)" } ?? "")
+            }
+        }
+    }
+}
+
+/// Tap a routine to change it. Start makes a session of it.
+private struct RoutineRows: View {
+    @Environment(AppModel.self) private var model
+    let log: Log
+    let query: String
+
+    var body: some View {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        let found = log.routines.filter { words.isEmpty || $0.name.localizedStandardContains(words) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        Section {
+            ForEach(found) { routine in
+                HStack {
+                    Button { model.routineDraft = RoutineDraft(editing: routine) } label: { InfoRow(title: routine.name, detail: details(routine)) }
+                        .tint(.primary)
+                        .accessibilityHint("Opens the routine to change it")
+                    Button("Start") { Task { await model.start(routine) } }.buttonStyle(.bordered).accessibilityLabel("Start routine \(routine.name)")
+                }
+                .buttonStyle(.borderless)
+            }
+            Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
+        } footer: {
+            if log.routines.isEmpty { Note { Text("A routine is a list of lifts and WODs you do more often. You can also save a session as a routine, from its menu.") } }
+        }
+        .disabled(model.isBusy)
+    }
+
+    private func details(_ routine: Routine) -> String {
+        let names = routine.items.compactMap { $0.exerciseId.flatMap(log.exercise)?.name ?? $0.wodId.flatMap(log.wod)?.name }.joined(separator: ", ")
+        return names + (log.lastDone(routine).map { " · \(dayText($0.performedOn))" } ?? "")
+    }
+}
+
+/// The named WODs, with your best score. A tap logs one.
+private struct WodRows: View {
+    @Environment(AppModel.self) private var model
+    let log: Log
+    let query: String
+
+    var body: some View {
+        let found = log.searchWods(query)
+        ForEach(WodPicker.groups, id: \.0) { key, name in
+            let wods = found.filter { $0.category == key }
+            if !wods.isEmpty {
+                Section(name) {
+                    ForEach(wods) { wod in
+                        Button { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now), wod: wod) } label: {
+                            InfoRow(title: wod.name, detail: firstLines(wod.description), value: log.bestResults(of: wod.id).first?.score ?? "")
+                        }
+                        .tint(.primary)
+                        .accessibilityHint("Logs it")
+                    }
+                }
+            }
+        }
+        if found.isEmpty { ContentUnavailableView.search(text: query).listRowBackground(Color.clear) }
+    }
+}
+
+struct ExerciseView: View {
+    @Environment(AppModel.self) private var model
+    @State private var isEditing = false
+    let id: Int
+
+    var body: some View {
+        if let log = model.log, let exercise = log.exercise(id) {
+            List {
+                Section { MoveView(exercise: exercise) }.listRowBackground(Color.rubber).listRowInsets(EdgeInsets())
+                Section {
+                    Text("\(exercise.category) · \(exercise.equipment.replacingOccurrences(of: "_", with: " ").capitalized)" + (exercise.unilateral ? " · One side at a time" : ""))
+                        .foregroundStyle(Color.quiet)
+                    if exercise.primaryMuscles.isEmpty, exercise.secondaryMuscles.isEmpty { Text("No muscles set") }
+                    if !exercise.primaryMuscles.isEmpty { LabeledContent("Primary", value: Muscle.names(exercise.primaryMuscles)) }
+                    if !exercise.secondaryMuscles.isEmpty { LabeledContent("Secondary", value: Muscle.names(exercise.secondaryMuscles)) }
+                    if exercise.custom { Button("Change muscles", systemImage: "pencil") { isEditing = true } }
+                }
+                LiftDetails(exercise: exercise, last: log.lastTime(id), bests: log.bests[id])
+                if log.bests[id] != nil { NavigationLink("Records and progress", value: Route.records(id)) }
+            }
+            .navigationTitle(exercise.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $isEditing) { MusclesView(exercise: exercise) }
+        } else {
+            ContentUnavailableView("That exercise no longer exists", systemImage: "dumbbell")
+        }
+    }
+}
+
+/// Last time's sets, and the real 1RM and 3RM: the heaviest working set of at least that many reps.
+struct LiftDetails: View {
+    let exercise: Exercise
+    let last: Entry?
+    let bests: Bests?
+
+    var body: some View {
+        Section("Last time") {
+            if let last {
+                Text(dayText(last.performedOn)).foregroundStyle(Color.quiet)
+                ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
+                    HStack {
+                        Text("\(index + 1)").foregroundStyle(Color.quiet).frame(width: 24, alignment: .leading)
+                        board(set.weightKg > 0 ? "\(plain(set.weightKg)) kg × \(set.reps)" : "\(set.reps) reps")
+                        if let side = set.side { Text(side.rawValue) }
+                        if let rpe = set.rpe { Text("@\(plain(rpe))").foregroundStyle(Color.quiet) }
+                        Spacer()
+                        if set.isWarmup { Text("Warm-up").font(.footnote).foregroundStyle(Color.quiet) }
+                    }
+                    .monospacedDigit()
+                }
+                if !last.notes.isEmpty { Text(last.notes).foregroundStyle(Color.quiet) }
+            } else {
+                Text("Nothing logged before this").foregroundStyle(Color.quiet)
+            }
+        }
+        Section {
+            ForEach([1, 3], id: \.self) { reps in
+                if let best = bests?.best(atLeast: reps) {
+                    InfoRow(title: "\(reps)RM", detail: (best.reps > reps ? "\(best.reps) reps · " : "") + dayText(best.performedOn), value: "\(plain(best.weightKg)) kg")
+                } else {
+                    InfoRow(title: "\(reps)RM", detail: bests?.bestRepsBodyweight.map { "Bodyweight: best \($0) reps" } ?? "No working set yet", value: "–")
+                }
+            }
+        }
+    }
+}

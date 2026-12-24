@@ -2,7 +2,7 @@ import Charts
 import KliftKit
 import SwiftUI
 
-/// Real rep maxes only, never estimates (klift ADR 0005).
+/// Every record. Real rep maxes only, never estimates (klift ADR 0005).
 struct RecordsView: View {
     @Environment(AppModel.self) private var model
     @State private var isShowingWods = false
@@ -23,26 +23,12 @@ struct RecordsView: View {
             }
         }
         .navigationTitle("Records")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
-    @ViewBuilder private func lifts(_ log: Log) -> some View {
-        let olympic = log.olympic
-        if olympic.contains(where: { $0.best != nil }) {
-            Section { TotalTile(lifts: olympic) }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.rubber)
-        }
+    private func lifts(_ log: Log) -> some View {
         Section {
-            ForEach(log.otherLifts) { exercise in
-                let bests = log.bests[exercise.id], top = bests?.heaviest
-                NavigationLink(value: Route.records(exercise.id)) {
-                    HStack {
-                        InfoRow(title: exercise.name, detail: top.map { "\($0.reps == 1 ? "Single" : "\($0.reps) reps"), \(dayText($0.performedOn))" } ?? "Bodyweight")
-                        Sparkline(values: Array(log.topWeights(exercise.id).suffix(12)))
-                        board(top.map { "\(plain($0.weightKg)) kg" } ?? "\(bests?.bestRepsBodyweight ?? 0) reps")
-                    }
-                }
-            }
+            ForEach(log.olympic.filter { $0.best != nil }.map(\.exercise) + log.otherLifts) { LiftProgressRow(exercise: $0, log: log) }
             if log.bests.isEmpty { Text("Log a lift to see records here").foregroundStyle(Color.quiet) }
         }
     }
@@ -64,115 +50,32 @@ struct RecordsView: View {
     }
 }
 
-struct TotalTile: View {
-    let lifts: [(exercise: Exercise, best: RepMax?)]
-
-    var body: some View {
-        let both = lifts.compactMap(\.best)
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(lifts, id: \.exercise.id) { lift in
-                NavigationLink(value: Route.records(lift.exercise.id)) {
-                    cell(lift.exercise.name, lift.best.map { plain($0.weightKg) }) {
-                        if let best = lift.best { PlateStack(exercise: lift.exercise, weight: best.weightKg) }
-                    }
-                }
-                .disabled(lift.best == nil)
-            }
-            cell("Total", both.count == 2 ? plain(both.reduce(0) { $0 + $1.weightKg }) : nil) {
-                Text(both.count == 2 ? "kg" : "Log both lifts").font(.footnote).foregroundStyle(.white.opacity(0.7))
-            }
-        }
-        .buttonStyle(.plain)
-        .navigationLinkIndicatorVisibility(.hidden)
-    }
-
-    private func cell(_ name: String, _ value: String?, @ViewBuilder _ under: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(name).font(.footnote).foregroundStyle(.white.opacity(0.7))
-            Text(value ?? "–").font(.board(.largeTitle)).monospacedDigit().foregroundStyle(.white).minimumScaleFactor(0.6).lineLimit(1)
-            under().frame(height: 20)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct Sparkline: View {
-    let values: [Double]
-
-    var body: some View {
-        if values.count > 1 {
-            Chart(Array(values.enumerated()), id: \.offset) { index, value in
-                LineMark(x: .value("Day", index), y: .value("kg", value)).foregroundStyle(Color.quiet)
-            }
-            .chartXAxis(.hidden).chartYAxis(.hidden)
-            .chartYScale(domain: .automatic(includesZero: false))
-            .frame(width: 56, height: 26)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
-/// One lift: best weight by reps, the top set of each day and a percentage table.
+/// One lift: its record on the bar, how it moved, the work it got, and last time's sets.
 struct LiftRecordsView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("bar") private var bar = 20.0
-    @AppStorage("round") private var round = 1.0
+    @ScaledMetric(relativeTo: .largeTitle) private var bigSize = 72.0
     @State private var records: ExerciseRecords?
     @State private var problem: String?
-    @State private var base = ""
     let id: Int
 
     var body: some View {
         if let log = model.log, let exercise = log.exercise(id) {
-            let bests = log.bests[id], tops = records?.sessions.filter { $0.topWeightKg > 0 } ?? []
+            let tops = records?.sessions.filter { $0.topWeightKg > 0 } ?? [], work = log.work(of: id, now: .now)
             List {
-                Section { board(headline(bests), .largeTitle) }
-                if let records {
-                    Section {
-                        Figures(items: [
-                            ("Sessions", "\(records.sessions.count)"), ("Last session", records.sessions.last.map { shortDay($0.performedOn) } ?? "–"),
-                            ("Last top set", records.sessions.last.flatMap { $0.topWeightKg > 0 ? "\(plain($0.topWeightKg)) kg" : nil } ?? "–"),
-                        ])
-                    }
-                }
+                Section { best(exercise, log.bests[id]) }.listRowBackground(Color.rubber)
+                if !tops.isEmpty { topSets(tops, log.recordChange(of: id, now: .now)) } else if let problem { Section { Problem(problem) } }
+                if work.weeks.contains(where: { $0.kg > 0 }) { self.work(work) }
+                if let last = log.lastTime(id) { lastTime(last) }
                 Section {
-                    ForEach(bests?.repMaxes ?? [], id: \.reps) { best in
-                        HStack {
-                            InfoRow(title: counted(best.reps, "rep"), detail: dayText(best.performedOn) + (best.rpe.map { " · RPE \(plain($0))" } ?? ""))
-                            PlateStack(exercise: exercise, weight: best.weightKg)
-                            board("\(plain(best.weightKg)) kg")
-                        }
-                    }
-                    if bests?.repMaxes.isEmpty != false { Text("No weighted working sets yet").foregroundStyle(Color.quiet) }
-                } header: {
-                    Text("Best weight by reps")
-                } footer: {
-                    Note {
-                        Text("Heaviest working set you have logged for each rep count. No estimates.")
-                    }
+                    NavigationLink("Best weight by reps", value: Route.bestByReps(id))
+                    if exercise.step != nil { NavigationLink("Percentages", value: Route.percentages(id)) }
+                    NavigationLink("How it's done", value: Route.exercise(id))
                 }
-                if !tops.isEmpty {
-                    Section("Top set by session") {
-                        Chart(tops) { top in
-                            let day = calendarDate(top.performedOn) ?? .now
-                            LineMark(x: .value("Day", day), y: .value("kg", top.topWeightKg))
-                            PointMark(x: .value("Day", day), y: .value("kg", top.topWeightKg))
-                        }
-                        .chartYScale(domain: .automatic(includesZero: false))
-                        .frame(height: 200)
-                        .padding(.vertical, 8)
-                    }
-                } else if let problem {
-                    Section { Problem(problem) }
-                }
-                percentages(exercise)
             }
+            .listSectionSpacing(20)
             .navigationTitle(exercise.name)
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear { if base.isEmpty, let single = bests?.repMaxes.first(where: { $0.reps == 1 }) { base = plain(single.weightKg) } }
             .task {
                 do { records = try await model.records(id) } catch { problem = error.localizedDescription }
             }
@@ -181,14 +84,141 @@ struct LiftRecordsView: View {
         }
     }
 
-    private func headline(_ bests: Bests?) -> String {
-        if let single = bests?.repMaxes.first(where: { $0.reps == 1 }) { return "Best single \(plain(single.weightKg)) kg" }
-        if let top = bests?.heaviest { return "Best \(plain(top.weightKg)) kg × \(top.reps)" }
-        return bests?.bestRepsBodyweight.map { "Best set \($0) reps" } ?? "No records yet"
+    private func best(_ exercise: Exercise, _ bests: Bests?) -> some View {
+        let top = bests?.heaviest, reps = bests?.bestRepsBodyweight
+        return VStack(alignment: .leading, spacing: 10) {
+            if top != nil || reps != nil {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(top.map { plain($0.weightKg) } ?? "\(reps ?? 0)").font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    Text(top.map { "kg × \($0.reps)" } ?? "reps").font(.title3).foregroundStyle(Color.quiet)
+                }
+                .accessibilityElement(children: .combine)
+                if exercise.isBarbell, let top, let load = PlateLoad(total: top.weightKg, bar: bar) { BarView(plates: load.plates) }
+                Text(top.map { "Your record, \(dayText($0.performedOn))" + ($0.rpe.map { " · RPE \(plain($0))" } ?? "") } ?? "Your best set without weight").font(.subheadline).foregroundStyle(Color.quiet)
+            } else {
+                Text("No records yet").font(.title2.weight(.semibold))
+                Text("They start with the first working set you log.").font(.subheadline).foregroundStyle(Color.quiet)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 8)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func topSets(_ tops: [ExerciseRecords.Top], _ change: RecordChange?) -> some View {
+        Section {
+            Chart(tops) { top in
+                let day = calendarDate(top.performedOn) ?? .now
+                LineMark(x: .value("Day", day), y: .value("kg", top.topWeightKg)).lineStyle(.init(lineWidth: 2.5, lineCap: .round))
+                PointMark(x: .value("Day", day), y: .value("kg", top.topWeightKg)).symbolSize(top.id == tops.last?.id ? 80 : 24)
+            }
+            .chartYScale(domain: .automatic(includesZero: false))
+            .chartXScale(range: .plotDimension(startPadding: 6, endPadding: 14)) // or the last dot covers the number next to it
+            .frame(height: 170)
+            .padding(.vertical, 8)
+        } header: {
+            Text("Top set of each session")
+        } footer: {
+            Note { Text([change.map { $0.gain > 0 ? "Your record: \($0.text)." : "Your record is the \($0.text.lowercased())." }, "\(counted(tops.count, "session")) with this lift."].compactMap(\.self).joined(separator: " ")) }
+        }
+    }
+
+    /// Weight times reps. More work is not a better record, so it never says "stronger" (klift ADR 0044).
+    private func work(_ work: LiftWork) -> some View {
+        Section {
+            Chart(work.weeks) { week in
+                BarMark(x: .value("Week", week.end), y: .value("kg", week.kg), width: .ratio(0.7)).cornerRadius(4)
+                    .accessibilityLabel("Seven days up to \(shortDay(week.end))").accessibilityValue("\(kilos(week.kg)) kg")
+            }
+            .chartXAxis(.hidden)
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
+            .frame(height: 130)
+            .padding(.top, 8)
+            .listRowSeparator(.hidden, edges: .bottom)
+            HStack { // not on the axis: a bar is too narrow for a date
+                Text(work.weeks.first.map { shortDay($0.end) } ?? "")
+                Spacer()
+                Text("Now")
+            }
+            .font(.footnote).foregroundStyle(Color.quiet).padding(.trailing, 40).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                if let percent = work.percent { Text(percent == 0 ? "As much as before" : "\(abs(percent))% \(percent > 0 ? "more" : "less") than before").font(.headline) }
+                Text("Last 5 weeks \(kilos(work.lately)) kg, the 5 before \(kilos(work.before)) kg").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
+            }
+            .accessibilityElement(children: .combine)
+        } header: {
+            Text("Work per week")
+        } footer: {
+            Note { Text("Weight × reps of your working sets, added up. It says how much you did, not how strong you are.") }
+        }
+    }
+
+    private func kilos(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0))) }
+
+    private func lastTime(_ last: Entry) -> some View {
+        Section("Last time, \(dayText(last.performedOn))") {
+            LazyVGrid(columns: SetCell.columns(last.sets.count), spacing: 6) {
+                ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
+                    SetCell(weight: set.weightKg, reps: String(set.reps), isWarmup: set.isWarmup, state: .done)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weightKg > 0 ? "\(plain(set.weightKg)) kg times " : "")\(set.reps)")
+                }
+            }
+            .padding(.vertical, 4)
+            if !last.notes.isEmpty { Text(last.notes).foregroundStyle(Color.quiet) }
+        }
+    }
+}
+
+/// The heaviest working set for each number of reps.
+struct BestByRepsView: View {
+    @Environment(AppModel.self) private var model
+    let id: Int
+
+    var body: some View {
+        if let log = model.log, let exercise = log.exercise(id) {
+            let bests = log.bests[id]?.repMaxes ?? []
+            List {
+                Section {
+                    ForEach(bests, id: \.reps) { best in
+                        HStack {
+                            InfoRow(title: counted(best.reps, "rep"), detail: dayText(best.performedOn) + (best.rpe.map { " · RPE \(plain($0))" } ?? ""))
+                            PlateStack(exercise: exercise, weight: best.weightKg)
+                            board("\(plain(best.weightKg)) kg")
+                        }
+                    }
+                    if bests.isEmpty { Text("No weighted working sets yet").foregroundStyle(Color.quiet) }
+                } header: {
+                    Text(exercise.name)
+                } footer: {
+                    Note { Text("Heaviest working set you have logged for each rep count. No estimates.") }
+                }
+            }
+            .navigationTitle("Best weight by reps")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// Weights to train with: percentages of a weight you choose, your best single at first.
+struct PercentagesView: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("bar") private var bar = 20.0
+    @AppStorage("round") private var round = 1.0
+    @State private var base = ""
+    let id: Int
+
+    var body: some View {
+        if let log = model.log, let exercise = log.exercise(id) {
+            List { percentages(exercise) }
+                .navigationTitle("Percentages")
+                .navigationBarTitleDisplayMode(.inline)
+                .onAppear { if base.isEmpty, let single = log.bests[id]?.repMaxes.first(where: { $0.reps == 1 }) { base = plain(single.weightKg) } }
+        }
     }
 
     private func percentages(_ exercise: Exercise) -> some View {
-        Section("Percentage table") {
+        Section(exercise.name) {
             LabeledContent("Base kg") { TextField("Weight", text: $base).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
             Picker("Round to", selection: $round) { ForEach([0.5, 1, 2.5], id: \.self) { Text("\(plain($0)) kg").tag($0) } }
             if let base = parseNumber(base), base > 0 {
