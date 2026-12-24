@@ -18,8 +18,16 @@ With a free Apple ID an app installed from Xcode stops opening after 7 days. Run
 
 ## TestFlight
 
-`Scripts/testflight.sh` makes an archive and uploads it, with the time as its build number. It needs a paid Apple Developer membership, your
-account in Xcode → Settings → Accounts, and once an app with this bundle ID in App Store Connect. A build works for 90 days.
+`Scripts/testflight.sh` makes an archive and uploads it, with the time as its build number. It needs a paid Apple Developer membership, once an
+app with this bundle ID in App Store Connect, and an API key or your account in Xcode → Settings → Accounts. A build works for 90 days.
+
+An API key doesn't sign out, as the account in Xcode can. Make a team key in App Store Connect → Users and Access → Integrations. It needs the
+role Admin, because Apple signs the build with a certificate it keeps itself. Then, outside the repo:
+
+- `~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8`: the file, which you can download once. Only you may read it: `chmod 600`.
+- `~/.appstoreconnect/klift.env`: two lines, `KEY_ID=…` and `ISSUER_ID=…`.
+
+Whoever has the key can do almost everything in your App Store Connect account. Never commit or send it, and revoke it there when it may have leaked.
 
 When the app stores something new or uses another system API, change `Klift/PrivacyInfo.xcprivacy` too.
 
