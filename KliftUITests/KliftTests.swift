@@ -612,6 +612,7 @@ final class KliftTests: XCTestCase {
         shot("4 calendar")
         scrollTo(climbing)
         climbing.tap()
+        scrollTo(app.buttons["Delete activity"].firstMatch)
         app.buttons["Delete activity"].firstMatch.tap()
         sleep(1) // it asks first, with a button of the same name on top
         try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == 'Delete activity'")).allElementsBoundByIndex.last { $0.isHittable }).tap()
