@@ -401,6 +401,22 @@ final class KliftTests: XCTestCase {
         shot("3 log a wod")
     }
 
+    /// What you change goes on the screen at once, without anything else that redraws it (klift-ios #44).
+    @MainActor
+    func testSkipInTheCalendar() async throws {
+        try await send("PUT", "profile", ["level": "journal"])
+        try await send("POST", "planned", ["planned_on": Date.now.formatted(.iso8601.year().month().day()), "kind": "run", "run_kind": "long", "distance_m": 15_000])
+        try launch()
+        openTab("Calendar")
+        let options = button(startingWith: "Options for Long run")
+        scrollTo(options)
+        options.tap()
+        app.buttons["Skip"].tap()
+        XCTAssert(options.waitForNonExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Nothing planned"].waitForExistence(timeout: 5))
+        shot("1 skipped")
+    }
+
     /// A day in the week on Today opens in the Calendar, whatever that was showing (klift-ios #43).
     @MainActor
     func testTapADay() async throws {
@@ -600,7 +616,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.staticTexts["Still planned"].waitForExistence(timeout: 15) || app.buttons["Later week"].exists)
         app.buttons["Later week"].tap()
         XCTAssert(app.staticTexts["Next week"].waitForExistence(timeout: 5))
-        XCTAssert(app.staticTexts["planned"].exists && app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'to run'")).firstMatch.exists)
+        XCTAssert(any(containing: "Planned").exists && any(containing: "km still to run").exists)
         shot("F next week")
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
