@@ -8,6 +8,8 @@ struct SummaryView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @AppStorage("bar") private var bar = 20.0
     let summary: SessionSummary
+    /// Opens the routine editor once this screen is gone.
+    let onRoutine: () -> Void
 
     var body: some View {
         ScrollView {
@@ -29,10 +31,15 @@ struct SummaryView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
-            Button { dismiss() } label: {
-                Text("Done").font(.title3.weight(.semibold)).foregroundStyle(Color.rubber).frame(maxWidth: .infinity, minHeight: 60).background(.white, in: .capsule)
+            VStack(spacing: 10) {
+                if model.log?.canBecomeRoutine(summary.id) == true {
+                    Button("Save as routine", systemImage: "list.bullet.rectangle") { onRoutine(); dismiss() }.buttonStyle(QuietButton())
+                }
+                Button { dismiss() } label: {
+                    Text("Done").font(.title3.weight(.semibold)).foregroundStyle(Color.rubber).frame(maxWidth: .infinity, minHeight: 60).background(.white, in: .capsule)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .padding(.horizontal, 20).padding(.vertical, 8)
             .background(Color.rubber)
         }

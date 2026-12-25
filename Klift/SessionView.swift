@@ -63,6 +63,13 @@ struct SessionView: View {
             }
             if !entries.isEmpty { Section("Lifts") { ForEach(entries) { DoneLift(entry: $0) } } }
             if !results.isEmpty { Section("WODs") { ForEach(results) { DoneWod(result: $0) } } }
+            let isNew = model.log?.canBecomeRoutine(id) == true
+            if !entries.isEmpty || isNew {
+                Section {
+                    if !entries.isEmpty { Button("Repeat today", systemImage: "arrow.clockwise") { Task { await model.repeatSession(session) } }.fontWeight(.semibold) }
+                    if isNew, let log = model.log { Button("Save as routine", systemImage: "list.bullet.rectangle") { model.routineDraft = RoutineDraft(from: session, in: log) }.fontWeight(.semibold) }
+                }
+            }
             Section {
                 Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: id) }.fontWeight(.semibold)
                 Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }.fontWeight(.semibold)

@@ -57,8 +57,10 @@ enum Route: Hashable { case session(UUID), exercise(Int), records(Int), bestByRe
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
-    /// What Klift made. The editor opens after that sheet is gone: two at once don't show.
+    /// What Klift made, or a session that becomes a routine. The editor opens after that screen is gone: two at once don't show.
     @State private var made: RoutineDraft?
+
+    private func openMade() { if let made { (model.routineDraft, self.made) = (made, nil) } }
 
     var body: some View {
         @Bindable var model = model
@@ -81,13 +83,15 @@ struct RootView: View {
         .foregroundStyle(Color.primary) // headings of lists too; a note under a list goes in `Note`
         .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
-        .sheet(isPresented: $model.isMakingRoutine, onDismiss: { if let made { (model.routineDraft, self.made) = (made, nil) } }) {
+        .sheet(isPresented: $model.isMakingRoutine, onDismiss: openMade) {
             if let log = model.log { RoutineMakerView(log) { made = $0 } }
         }
         .sheet(isPresented: Binding { model.routineDraft != nil } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .sheet(isPresented: Binding { model.runDraft != nil } set: { if !$0 { model.runDraft = nil } }) { RunEditor() }
         .sheet(isPresented: Binding { model.activityDraft != nil } set: { if !$0 { model.activityDraft = nil } }) { ActivityEditor() }
-        .fullScreenCover(item: Bindable(model).summary) { SummaryView(summary: $0) }
+        .fullScreenCover(item: Bindable(model).summary, onDismiss: openMade) { summary in
+            SummaryView(summary: summary) { made = model.log.map { RoutineDraft(from: summary.session, in: $0) } }
+        }
         .modifier(Celebrations())
         .task(id: model.log == nil || model.isCopy) { if let log = model.log, !model.isCopy { Drawings.shared.update(log.exercises, from: model.web) } }
         .task { if model.log == nil { await model.load() } }

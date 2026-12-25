@@ -228,6 +228,15 @@ import Testing
         #expect(ids(again[0]) == ids(second) && ids(again.last!) == ids(first)) // under any name
     }
 
+    @Test func aSessionCanBecomeARoutineOnce() throws {
+        let id = UUID(uuidString: monday)!, lifts = [("2026-12-21", "Hip thrust", [set(80, 8)]), ("2026-12-21", "Step-up", [set(20, 10)])]
+        let log = try log(lifts), both = log.entries.map { #"{"exercise_id":\#($0.exercise.id),"wod_id":null,"sets":[]}"# }
+        func routine(_ items: [String]) -> String { #"[{"id":"6F9619FF-8B86-4011-B42D-00CF4FC964B1","name":"Monday","items":[\#(items.joined(separator: ","))],"created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-01T10:00:00Z"}]"# }
+        #expect(log.canBecomeRoutine(id) && !log.canBecomeRoutine(UUID())) // nothing in it: nothing to save
+        #expect(try !self.log(lifts, routines: routine(both.reversed())).canBecomeRoutine(id)) // the same ones in another order
+        #expect(try self.log(lifts, routines: routine([both[0]])).canBecomeRoutine(id))
+    }
+
     @Test func whatNeedsAWeight() throws {
         let needs = try log().exercises.filter(\.hasWeight).map(\.name)
         #expect(["DB bench press", "Leg press", "Triceps pushdown", "Goblet squat"].allSatisfy(needs.contains) && !needs.contains("Push-up") && !needs.contains("Back extension"))

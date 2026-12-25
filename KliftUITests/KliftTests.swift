@@ -184,6 +184,33 @@ final class KliftTests: XCTestCase {
         XCTAssertFalse(make.exists) // not while a session is open
     }
 
+    /// From the summary after finishing, and from a past session (#69)
+    @MainActor
+    func testSaveASession() async throws {
+        _ = try await startOnServer("Evening")
+        try launch(showing: app.buttons["Finish session"])
+        app.buttons["Finish session"].tap()
+        XCTAssert(app.staticTexts["Evening done"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Done"].isHittable)
+        shot("0 summary")
+        app.buttons["Save as routine"].tap()
+        XCTAssert(app.navigationBars["New routine"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Name, such as Snatch day"].value as? String, "Evening")
+        shot("9 editor")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(app.navigationBars["New routine"].waitForNonExistence(timeout: 10))
+        openTab("Library")
+        app.segmentedControls.buttons["Routines"].tap()
+        XCTAssert(app.buttons["Start routine Evening"].waitForExistence(timeout: 5))
+        // The same session doesn't offer it again
+        openTab("Today")
+        scrollTo(app.buttons["Look back"])
+        app.buttons["Look back"].tap()
+        XCTAssert(app.buttons["Repeat today"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Save as routine"].exists)
+        shot("8 past session")
+    }
+
     /// An exercise by the muscle it works: typed or chosen, in the Library and when adding one (klift #123)
     @MainActor
     func testFindByMuscle() throws {

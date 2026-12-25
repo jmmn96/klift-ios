@@ -101,6 +101,15 @@ public struct RoutineDraft: Codable, Equatable, Sendable {
     }
 }
 
+extension Log {
+    /// A session with a lift or a named WOD can become a routine, unless there is one with the same exercises and WODs.
+    public func canBecomeRoutine(_ session: UUID) -> Bool {
+        let lifts = Set(entries(in: session).map(\.exercise.id)), wods = Set(results(in: session).compactMap(\.wodId))
+        guard !lifts.isEmpty || !wods.isEmpty else { return false }
+        return !routines.contains { Set($0.items.compactMap(\.exerciseId)) == lifts && Set($0.items.compactMap(\.wodId)) == wods }
+    }
+}
+
 extension [LiftSet] {
     /// Done sets as lines, without weights (`linesOf` in `web/routine.js`). A left and a right set are one.
     var planned: [PlannedSets] {
