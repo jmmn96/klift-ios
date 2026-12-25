@@ -135,7 +135,7 @@ struct WeekView: View {
         } header: {
             Text("Muscles")
         } footer: {
-            Note { Text("Working sets. A muscle that only helps counts half. A WOD counts as 3 to 6 sets: more when it is long or hard.") }
+            Note { Text("Working sets. A muscle that only helps counts half. A WOD counts as 3 to 6 sets: more when it is long or hard. A run counts for the legs: 1 set for every 30 minutes, 2 when it is hard.") }
         }
     }
 }

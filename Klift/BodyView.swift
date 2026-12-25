@@ -139,7 +139,7 @@ struct MuscleMapView: View {
                 row(muscle, work).id(muscle.id)
                 if selected == muscle {
                     ForEach(work.sources[muscle] ?? []) { source in
-                        InfoRow(title: source.name, detail: (source.isWod ? "WOD · " : "") + (source.isPrimary ? "Primary" : "Secondary, counted half"), value: sets(source.sets))
+                        InfoRow(title: source.name, detail: (source.kind.label.map { $0 + " · " } ?? "") + (source.isPrimary ? "Primary" : "Secondary, counted half"), value: sets(source.sets))
                             .padding(.leading, 16)
                     }
                     NavigationLink("Weeks and exercises for \(muscle.name.lowercased())", value: Route.muscle(muscle)).padding(.leading, 16)
@@ -151,7 +151,7 @@ struct MuscleMapView: View {
             Text(ranked.isEmpty ? "Muscles worked" : "\(ranked.count) of \(Muscle.allCases.count) muscles worked")
         } footer: {
             Note {
-                Text("Working sets from your sessions, most first. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. A WOD counts as 3 to 6 sets: more when it is long or hard. Full red is 15 sets a week or more.")
+                Text("Your work in sets, most first. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. A WOD counts as 3 to 6 sets: more when it is long or hard. A run counts for the legs: 1 set for every 30 minutes, 2 when it is hard. Full red is 15 sets a week or more.")
             }
         }
     }
