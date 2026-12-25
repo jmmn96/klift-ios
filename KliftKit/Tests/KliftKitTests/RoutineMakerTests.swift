@@ -202,7 +202,9 @@ import Testing
             for (one, next) in zip(all, all.dropFirst()) { #expect(ids(next).subtracting(ids(one)).count >= 2, "\(key): \(lines(one)) \(lines(next))") }
             #expect(all.reduce(into: Set<Int>()) { $0.formUnion(ids($1)) }.count >= 2 * all[0].items.count - 1, "\(key)")
         }
-        #expect(choices(log, "core").count == 1 && choices(log, "arms", 45, .none).count == 1) // nothing else to choose
+        #expect(choices(log, "arms", 45, .none).count == 1) // nothing else to choose
+        #expect(choices(log, "core").count >= 3 && choices(log, "core").allSatisfy { $0.items.count >= 3 })
+        #expect(choices(log, "core", isNew: true).allSatisfy { !lines($0).contains { $0.hasPrefix("Hanging") } })
     }
 
     /// In a gym no choice opens with a bodyweight exercise, and each opens with a heavier kind.
