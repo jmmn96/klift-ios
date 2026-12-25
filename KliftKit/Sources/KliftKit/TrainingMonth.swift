@@ -61,7 +61,7 @@ extension Log {
         var tops: [(name: String, text: String, exercise: Int, weight: Double)] = []
         for entry in entries(in: session) {
             let weight = entry.topWeight, reps = entry.sets.filter { !$0.isWarmup }.map(\.reps).max() ?? 0
-            let text = weight > 0 ? "\(plain(weight)) kg" : reps > 0 ? "\(reps) reps" : ""
+            let text = weight > 0 ? "\(plain(weight)) kg" : reps > 0 ? entry.exercise.count(reps) : ""
             if let i = tops.firstIndex(where: { $0.exercise == entry.exercise.id }) { if weight > tops[i].weight { tops[i] = (entry.exercise.name, text, entry.exercise.id, weight) } } // the same lift twice
             else { tops.append((entry.exercise.name, text, entry.exercise.id, weight)) }
         }

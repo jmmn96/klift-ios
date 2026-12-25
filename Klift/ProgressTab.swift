@@ -178,7 +178,7 @@ struct LiftProgressRow: View {
                 }
                 Spacer(minLength: 0)
                 if !textSize.isAccessibilitySize { Trend(values: Array(log.topWeights(exercise.id).suffix(12))).frame(width: 64, height: 30) }
-                board(top.map { "\(plain($0.weightKg)) kg × \($0.reps)" } ?? "\(bests?.bestRepsBodyweight ?? 0) reps").lineLimit(1)
+                board(top.map { exercise.text($0.weightKg, $0.reps) } ?? exercise.count(bests?.bestRepsBodyweight ?? 0)).lineLimit(1)
             }
             .accessibilityElement(children: .combine)
         }
@@ -188,7 +188,7 @@ struct LiftProgressRow: View {
 extension RecordChange {
     /// "+5 kg in 10 weeks"
     var text: String {
-        gain == 0 ? "Same as \(Log.progressWeeks) weeks ago" : "+\(plain(gain)) \(isReps ? gain == 1 ? "rep" : "reps" : "kg") in \(Log.progressWeeks) weeks"
+        gain == 0 ? "Same as \(Log.progressWeeks) weeks ago" : "+\(plain(gain)) \(isSeconds ? "s" : isReps ? gain == 1 ? "rep" : "reps" : "kg") in \(Log.progressWeeks) weeks"
     }
 }
 

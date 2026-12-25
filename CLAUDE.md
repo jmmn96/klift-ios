@@ -51,6 +51,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `Log.sets(of:)` for a run, the same as `runSets` in `web/app.js`. The check-in doesn't count runs as leg work.
 - A WOD counts as 3 to 6 sets for its muscles (klift ADR 0048), by `Log.sets(of:)`, the same as `wodSets` in `web/app.js`. `Log.work` turns lifts and WODs into `Work`, and everything that counts muscles uses it.
   Ask `Log.muscles(of:)` for a result: a named WOD has its own, a class WOD has them in its result. Nil = a server that doesn't know them.
+- Some exercises are counted in seconds (klift ADR 0052): `Exercise.timed`, and the seconds are in `reps`. Show a number with `count`, `times` or `text` of the exercise, never with
+  "reps" by hand. No 1RM, percentages or weight × seconds for them.
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.
 - A session becomes a routine from the summary, from a past session and from the menu, unless `Log.canBecomeRoutine` finds one with the same exercises (#69).
 - `LibraryView` has the exercises, the routines and the WODs. Today starts a routine from the "…" menu of its card.

@@ -59,8 +59,8 @@ struct LiftBoard<Trailing: View>: View {
             }
             LazyVGrid(columns: SetCell.columns(sets.count), spacing: 6) {
                 ForEach(Array(sets.enumerated()), id: \.offset) { index, set in
-                    Button { onTap(index) } label: { SetCell(weight: set.weight, reps: String(set.reps), isWarmup: set.isWarmup, state: isDone ? .done : index == current ? .current : .planned, isMissing: isMissing(set.weight)) }
-                        .accessibilityLabel("\(exercise.name), set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weight > 0 ? "\(plain(set.weight)) kg times " : isMissing(set.weight) ? "no weight yet, times " : "")\(set.reps)\(isDone ? "" : ", planned")")
+                    Button { onTap(index) } label: { SetCell(weight: set.weight, reps: exercise.times(set.reps), isWarmup: set.isWarmup, state: isDone ? .done : index == current ? .current : .planned, isMissing: isMissing(set.weight)) }
+                        .accessibilityLabel("\(exercise.name), set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weight > 0 ? "\(plain(set.weight)) kg times " : isMissing(set.weight) ? "no weight yet, times " : "")\(exercise.times(set.reps))\(isDone ? "" : ", planned")")
                 }
             }
             .buttonStyle(.plain)

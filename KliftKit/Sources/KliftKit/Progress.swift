@@ -5,6 +5,8 @@ public struct RecordChange: Equatable, Sendable {
     /// In kg, or in reps for a lift without weight. 0 when the record is still the same.
     public let gain: Double
     public let isReps: Bool
+    /// In seconds, for a lift that is counted in them.
+    public var isSeconds = false
 }
 
 /// The work of one lift: weight times reps, added up over its working sets. More work is not the same as a better record (klift ADR 0044).
@@ -38,12 +40,12 @@ extension Log {
         for entry in entries where entry.exercise.id == exercise && entry.performedOn <= until { old.add(entry.sets, on: entry.performedOn) }
         if let top = bests.heaviest { return old.best(atLeast: top.reps).map { RecordChange(gain: max(0, top.weightKg - $0.weightKg), isReps: false) } }
         guard let reps = bests.bestRepsBodyweight, let before = old.bestRepsBodyweight else { return nil }
-        return RecordChange(gain: Double(max(0, reps - before)), isReps: true)
+        return RecordChange(gain: Double(max(0, reps - before)), isReps: true, isSeconds: self.exercise(exercise)?.timed == true)
     }
 
-    /// Weight as it is logged: per hand for dumbbells. A lift without weight has none.
+    /// Weight as it is logged: per hand for dumbbells. A lift without weight has none, and neither has one in seconds: kg × seconds says nothing.
     public func work(of exercise: Int, weeks: Int = progressWeeks, now: Date) -> LiftWork {
-        let mine = entries.filter { $0.exercise.id == exercise }
+        let mine = self.exercise(exercise)?.timed == true ? [] : entries.filter { $0.exercise.id == exercise }
         return LiftWork(weeks: (0..<weeks).reversed().map { back in
             let end = calendarDay(now, addingDays: -7 * back), start = calendarDay(now, addingDays: -7 * back - 6)
             let sets = mine.filter { start <= $0.performedOn && $0.performedOn <= end }.flatMap(\.sets).filter { !$0.isWarmup }

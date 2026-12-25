@@ -93,7 +93,9 @@ struct RoutineEditor: View {
                 HStack(spacing: 8) {
                     field("Sets", "3", item, line, \.sets)
                     Text("×").foregroundStyle(Color.quiet)
-                    field("Reps", "5", item, line, \.reps)
+                    let timed = item.exerciseId.flatMap { model.log?.exercise($0) }?.timed == true
+                    field(timed ? "Seconds" : "Reps", timed ? "30" : "5", item, line, \.reps)
+                    if timed { Text("s").foregroundStyle(Color.quiet) }
                     Text("at").foregroundStyle(Color.quiet)
                     field("Weight in kg", "last kg", item, line, \.weight)
                     Button { change(item, line) { $0.isWarmup.toggle() } } label: {

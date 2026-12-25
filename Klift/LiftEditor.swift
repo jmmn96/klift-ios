@@ -233,7 +233,7 @@ struct LiftEditor: View {
             Group {
                 field("kg", set, .weight, "Set \(number) weight in kg")
                 Text("×").foregroundStyle(Color.quiet)
-                field("reps", set, .reps, "Set \(number) reps")
+                field(model.draft?.exercise?.timed == true ? "sec" : "reps", set, .reps, "Set \(number) \(model.draft?.exercise?.countName ?? "reps")")
                 field("RPE", set, .rpe, "Set \(number) RPE")
             }
             .opacity(set.isSuggested && !set.isDone ? 0.45 : 1)

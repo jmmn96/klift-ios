@@ -40,9 +40,11 @@ public struct LiftStatus: Codable, Hashable, Sendable {
         public let reps: String
         public let isWarmup: Bool
         public let step: Double
+        /// In seconds. Nil: kept by an app from before there were any.
+        public var isTimed: Bool?
 
         /// "102.5 kg × 5"
-        public var text: String { [weight.isEmpty ? "" : "\(weight) kg", reps.isEmpty ? "" : weight.isEmpty ? "\(reps) reps" : "× \(reps)"].filter { !$0.isEmpty }.joined(separator: " ") }
+        public var text: String { [weight.isEmpty ? "" : "\(weight) kg", reps.isEmpty ? "" : weight.isEmpty ? "\(reps)\(isTimed == true ? " s" : " reps")" : "× \(reps)\(isTimed == true ? " s" : "")"].filter { !$0.isEmpty }.joined(separator: " ") }
     }
 
     public let exercise: String
@@ -126,8 +128,9 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         }
     }
 
-    /// One rep more or less. Like −/+ on the weight, it does not count as doing the set.
-    public mutating func nudgeReps(_ id: UUID, by reps: Int) {
+    /// One rep more or less, or five seconds. Like −/+ on the weight, it does not count as doing the set.
+    public mutating func nudgeReps(_ id: UUID, by steps: Int) {
+        let reps = exercise?.timed == true ? steps * Self.secondsStep : steps
         change(id) { $0.reps = String(max(1, Int((parseNumber($0.reps) ?? 0).rounded()) + reps)) }
     }
 
@@ -135,6 +138,8 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     public mutating func rate(_ id: UUID, rpe: Double) {
         change(id) { $0.rpe = parseNumber($0.rpe) == rpe ? "" : plain(rpe) }
     }
+
+    public static let secondsStep = 5
 
     public mutating func toggleDone(_ id: UUID) { change(id) { $0.isDone.toggle() } }
     /// The first set that is not ticked, with its number.
@@ -146,7 +151,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     public func status(rest: Int) -> LiftStatus? {
         guard let exercise, entryId == nil else { return nil }
         return LiftStatus(exercise: exercise.name, count: sets.count, next: next.map { number, set in
-            .init(number: number, weight: set.weight, reps: set.reps, isWarmup: set.isWarmup, step: exercise.step ?? 2.5)
+            .init(number: number, weight: set.weight, reps: set.reps, isWarmup: set.isWarmup, step: exercise.step ?? 2.5, isTimed: exercise.timed)
         }, toSave: countToSave, rest: rest)
     }
 
@@ -173,6 +178,8 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     /// The exercise a changed lift had when it was opened.
     public var exerciseBefore: Int? { original?.exercise }
 
+    private var countName: String { exercise?.countName ?? "reps" }
+
     public var countToSave: Int { sets.count(where: \.counts) }
 
     /// Is there anything here that would be lost?
@@ -192,7 +199,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
             if set.isSuggested, set.weight.isEmpty, exercise?.step != nil {
                 throw DraftProblem(message: "Add the weight for set \(n)")
             }
-            guard let reps = parseNumber(set.reps), reps <= 1000 else { throw DraftProblem(message: "Check the reps of set \(n)") }
+            guard let reps = parseNumber(set.reps), reps <= 1000 else { throw DraftProblem(message: "Check the \(countName) of set \(n)") }
             guard set.rpe.trimmed.isEmpty || parseNumber(set.rpe).map({ (1...10).contains($0) }) == true else {
                 throw DraftProblem(message: "RPE runs from 1 to 10")
             }
@@ -200,10 +207,10 @@ public struct LiftDraft: Codable, Equatable, Sendable {
                            side: set.side, isWarmup: set.isWarmup)
         }
         if let i = sets.firstIndex(where: { !$0.counts && !$0.isSuggested && !($0.weight + $0.reps).trimmed.isEmpty }) {
-            throw DraftProblem(message: "Add the reps for set \(i + 1), or remove it")
+            throw DraftProblem(message: "Add the \(countName) for set \(i + 1), or remove it")
         }
         guard !ready.isEmpty else {
-            throw DraftProblem(message: sets.contains(where: \.isSuggested) ? "Tick the sets you did first" : "Add reps to at least one set")
+            throw DraftProblem(message: sets.contains(where: \.isSuggested) ? "Tick the sets you did first" : "Add \(countName) to at least one set")
         }
         return ready
     }

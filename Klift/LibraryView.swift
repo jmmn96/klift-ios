@@ -98,7 +98,7 @@ private struct ExerciseRows: View {
         return NavigationLink(value: Route.exercise(exercise.id)) {
             HStack(spacing: 12) {
                 LiftPicture(exercise: exercise)
-                InfoRow(title: exercise.name, detail: muscles.isEmpty ? "No muscles set" : muscles, value: best.map { "\(plain($0.weightKg)) kg × \($0.reps)" } ?? "")
+                InfoRow(title: exercise.name, detail: muscles.isEmpty ? "No muscles set" : muscles, value: best.map { exercise.text($0.weightKg, $0.reps) } ?? "")
             }
         }
     }
@@ -203,7 +203,7 @@ struct LiftDetails: View {
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
                     HStack {
                         Text("\(index + 1)").foregroundStyle(Color.quiet).frame(width: 24, alignment: .leading)
-                        board(set.weightKg > 0 ? "\(plain(set.weightKg)) kg × \(set.reps)" : "\(set.reps) reps")
+                        board(exercise.text(set.weightKg, set.reps))
                         if let side = set.side { Text(side.rawValue) }
                         if let rpe = set.rpe { Text("@\(plain(rpe))").foregroundStyle(Color.quiet) }
                         Spacer()
@@ -216,6 +216,19 @@ struct LiftDetails: View {
                 Text("Nothing logged before this").foregroundStyle(Color.quiet)
             }
         }
+        if exercise.timed { longest } else { repMaxes }
+    }
+
+    /// No 1RM in seconds: the longest hold, and the heaviest one (klift ADR 0052).
+    private var longest: some View {
+        Section {
+            let most = max(bests?.bestRepsBodyweight ?? 0, bests?.repMaxes.map(\.reps).max() ?? 0)
+            InfoRow(title: "Longest", detail: most == 0 ? "No working set yet" : "", value: most == 0 ? "–" : exercise.count(most))
+            if let top = bests?.heaviest { InfoRow(title: "Heaviest", detail: dayText(top.performedOn), value: exercise.text(top.weightKg, top.reps)) }
+        }
+    }
+
+    private var repMaxes: some View {
         Section {
             ForEach([1, 3], id: \.self) { reps in
                 if let best = bests?.best(atLeast: reps) {

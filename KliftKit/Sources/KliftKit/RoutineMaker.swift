@@ -16,6 +16,9 @@ public struct RoutineGroup: Codable, Equatable, Identifiable, Sendable {
     /// Muscles that get something once the others had an exercise, at the end: calves on a leg day. Older servers don't send it.
     let last: [String]?
     let picks: [Pick]
+    /// Counted in seconds: `reps` holds them. Apart, because an app from before would say reps (klift ADR 0052).
+    let timed: [Pick]?
+    var all: [Pick] { picks + (timed ?? []) }
     public var id: String { key }
 }
 
@@ -54,7 +57,7 @@ public struct RoutineMaker: Equatable, Sendable {
         public let sets: Int
         public let reps: Int
         public var id: Int { exercise.id }
-        public var text: String { "\(sets) × \(reps)" + (exercise.unilateral ? " each side" : "") }
+        public var text: String { "\(sets) × \(exercise.times(reps))" + (exercise.unilateral ? " each side" : "") }
     }
 
     public static let times = [30, 45, 60]
@@ -135,7 +138,7 @@ public struct RoutineMaker: Equatable, Sendable {
     private init(_ wish: Wish, _ base: Base, shuffle: UInt64) {
         let (log, known) = (base.log, base.known)
         func usable(_ group: RoutineGroup) -> [RoutineGroup.Pick] {
-            group.picks.filter {
+            group.all.filter {
                 guard let exercise = known[$0.exerciseId] else { return false }
                 return wish.setup.has.contains($0.setup) && ($0.simple || !wish.isNew) && !(wish.noBarbell && exercise.isBarbell)
             }
@@ -222,7 +225,7 @@ public struct RoutineMaker: Equatable, Sendable {
     public static func looksNew(_ log: Log) -> Bool { Set(log.entries.map(\.performedOn)).count < fewDays }
 
     private static func minutes(_ count: Int, of exercise: Exercise, _ pick: RoutineGroup.Pick, _ settings: Settings) -> Double {
-        let rest = Double(settings.exerciseRest[exercise.id] ?? settings.restS), work = secondsOfASet * (exercise.unilateral ? 2 : 1)
+        let rest = Double(settings.exerciseRest[exercise.id] ?? settings.restS), work = (exercise.timed ? Double(pick.reps) : secondsOfASet) * (exercise.unilateral ? 2 : 1)
         return (pick.setup == Setup.none.rawValue ? 1 : minutesToSetUp) + Double(count) * (work + rest) / 60
     }
 

@@ -17,11 +17,11 @@ public struct Celebration: Identifiable, Equatable, Sendable {
     public init?(_ entry: Entry, before bests: Bests?) {
         switch bests?.record(in: entry.sets) {
         case .weight(let set, let old):
-            (big, unit, gain) = (plain(set.weightKg), "kg × \(set.reps)", "+\(plain(set.weightKg - old.weightKg)) kg")
-            (self.old, oldDay) = ("\(plain(old.weightKg)) kg × \(old.reps)", old.performedOn)
+            (big, unit, gain) = (plain(set.weightKg), "kg × \(entry.exercise.times(set.reps))", "+\(plain(set.weightKg - old.weightKg)) kg")
+            (self.old, oldDay) = (entry.exercise.text(old.weightKg, old.reps), old.performedOn)
             barWeight = entry.exercise.isBarbell ? set.weightKg : nil
         case .reps(let reps, let old):
-            (big, unit, gain, self.old, oldDay, barWeight) = (String(reps), "reps", "+\(reps - old)", "\(old) reps", nil, nil)
+            (big, unit, gain, self.old, oldDay, barWeight) = (String(reps), entry.exercise.timed ? "s" : "reps", "+\(entry.exercise.times(reps - old))", entry.exercise.count(old), nil, nil)
         case nil: return nil
         }
         (title, day) = (entry.exercise.name, entry.performedOn)

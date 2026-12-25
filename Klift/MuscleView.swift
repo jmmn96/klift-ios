@@ -41,7 +41,7 @@ struct MuscleView: View {
                 Section("Exercises for it") {
                     ForEach(log.exercises(for: muscle).prefix(12)) { exercise in
                         NavigationLink(value: Route.exercise(exercise.id)) {
-                            InfoRow(title: exercise.name, value: log.bests[exercise.id]?.heaviest.map { "\(plain($0.weightKg)) kg × \($0.reps)" } ?? "")
+                            InfoRow(title: exercise.name, value: log.bests[exercise.id]?.heaviest.map { exercise.text($0.weightKg, $0.reps) } ?? "")
                         }
                     }
                 }
