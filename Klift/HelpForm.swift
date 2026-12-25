@@ -12,8 +12,8 @@ extension HelpLevel {
     var detail: String {
         switch self {
         case .lifts: "A journal for lifting and WODs, as now."
-        case .journal: "Log runs too, plan your own week, and find races. You get a Run tab."
-        case .runs, .coach: "Runs that fit around the rest of your training. You see every plan before it is saved. You get a Run tab."
+        case .journal: "Log runs too, and plan your own week."
+        case .runs, .coach: "Runs that fit around the rest of your training. You see every plan before it is saved."
         }
     }
 }
