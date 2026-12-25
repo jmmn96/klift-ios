@@ -62,7 +62,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Apple Health: `Health.swift` reads running workouts, only after the user turns it on, and writes nothing. `Log.missing` decides what
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
-- `Drawings` keeps still pictures of the lifts, made once a day by the web app's drawing code. `LiftPicture` shows one, or nothing.
+- `Drawings` keeps still pictures of the lifts, made once a day, and after an update, by the web app's drawing code. Every built-in exercise has one (klift ADR 0049). `LiftPicture` shows one, or nothing.
 - "Due" on Today names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. The suggestion holds only what exists.
   It opens `MuscleMapView`, the same screen as in Progress: the body, then `MuscleWork.ranked`; a muscle opens in place with what worked it.
 - Four tabs: Today, Calendar, Progress, Library (klift ADR 0037). System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
