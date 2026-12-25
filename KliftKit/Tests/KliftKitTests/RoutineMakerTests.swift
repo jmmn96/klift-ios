@@ -160,6 +160,74 @@ import Testing
         #expect([PlannedSets(sets: 1, reps: planned, weightKg: 80, isWarmup: false)].sets(for: squat, lastTime: last).map(\.weight) == ["80"])
     }
 
+    // MARK: Other exercises (klift ADR 0050)
+
+    func choices(_ log: Log, _ key: String, _ minutes: Int = 45, _ setup: RoutineMaker.Setup = .gym, isNew: Bool = false, noBarbell: Bool = false, oneSided: Bool = false) -> [RoutineMaker] {
+        RoutineMaker.choices(.init([key], minutes: minutes, setup: setup, isNew: isNew, noBarbell: noBarbell, oneSided: oneSided), log: log, now: noon)
+    }
+    func ids(_ made: RoutineMaker) -> Set<Int> { Set(made.items.map(\.id)) }
+
+    @Test(arguments: RoutineMaker.Setup.allCases, ways)
+    func everyChoiceKeepsTheLimits(setup: RoutineMaker.Setup, way: (isNew: Bool, noBarbell: Bool, oneSided: Bool)) throws {
+        let log = try log(), byKey = Dictionary(uniqueKeysWithValues: log.routineGroups.map { ($0.key, $0) })
+        for key in Self.every {
+            for time in RoutineMaker.times {
+                let all = choices(log, key, time, setup, isNew: way.isNew, noBarbell: way.noBarbell, oneSided: way.oneSided), what = "\(key) \(time) \(setup) \(way)"
+                #expect(all.first == make(log, [key], time, setup, isNew: way.isNew, noBarbell: way.noBarbell, oneSided: way.oneSided), "\(what)")
+                #expect(all.count <= 8 && Set(all.map(ids)).count == all.count, "\(what)")
+                let picks = Dictionary(uniqueKeysWithValues: byKey[key]!.picks.map { ($0.exerciseId, $0) })
+                let first = all[0].items.reduce(0) { $0 + $1.sets }
+                for made in all {
+                    var sets: [String: Double] = [:]
+                    for item in made.items {
+                        for muscle in item.exercise.primaryMuscles { sets[muscle, default: 0] += Double(item.sets) }
+                        for muscle in item.exercise.secondaryMuscles { sets[muscle, default: 0] += Double(item.sets) / 2 }
+                        let pick = try #require(picks[item.id])
+                        #expect(setup.has.contains(pick.setup) && (pick.simple || !way.isNew) && !(way.noBarbell && item.exercise.isBarbell), "\(what) \(item.exercise.name)")
+                        #expect(!way.oneSided || !made.notOneSided.isEmpty || item.exercise.unilateral, "\(what) \(item.exercise.name)")
+                    }
+                    #expect(sets.values.allSatisfy { $0 <= 11 } && made.minutes <= time + 2 && made.items.reduce(0) { $0 + $1.sets } >= first - 2, "\(what)")
+                    #expect(made.tooFew == all[0].tooFew && made.name == all[0].name, "\(what)")
+                }
+            }
+        }
+    }
+
+    @Test func theChoicesDifferAndAreTheSameEveryTime() throws {
+        let log = try log()
+        for key in ["glutes", "legs", "chest", "back", "shoulders", "arms"] {
+            let all = choices(log, key)
+            #expect(all.count == 8 && all == choices(log, key), "\(key)")
+            // the next one has at least two others; and all together there is much more than in one
+            for (one, next) in zip(all, all.dropFirst()) { #expect(ids(next).subtracting(ids(one)).count >= 2, "\(key): \(lines(one)) \(lines(next))") }
+            #expect(all.reduce(into: Set<Int>()) { $0.formUnion(ids($1)) }.count >= 2 * all[0].items.count - 1, "\(key)")
+        }
+        #expect(choices(log, "arms", 45, .none).count == 1) // nothing else to choose
+        #expect(choices(log, "core").count >= 3 && choices(log, "core").allSatisfy { $0.items.count >= 3 })
+        #expect(choices(log, "core", isNew: true).allSatisfy { !lines($0).contains { $0.hasPrefix("Hanging") } })
+    }
+
+    /// In a gym no choice opens with a bodyweight exercise, and each opens with a heavier kind.
+    @Test func everyChoiceOpensWithAMainExercise() throws {
+        let log = try log()
+        for key in ["glutes", "legs", "chest", "back", "shoulders", "arms"] {
+            let picks = Dictionary(uniqueKeysWithValues: log.routineGroups.first { $0.key == key }!.picks.map { ($0.exerciseId, $0) })
+            let heavy = Set(picks.values.filter { $0.reps <= 10 }.map(\.pattern))
+            for made in choices(log, key) {
+                let pick = picks[made.items[0].id]!
+                #expect(pick.setup != "none" && heavy.contains(pick.pattern), "\(key): \(lines(made))")
+            }
+        }
+    }
+
+    @Test func aSavedOneGoesLast() throws {
+        let first = make(try log(), ["glutes"]), second = choices(try log(), "glutes")[1]
+        let items = first.items.map { #"{"exercise_id":\#($0.id),"wod_id":null,"sets":[]}"# }.joined(separator: ",")
+        let saved = #"[{"id":"6F9619FF-8B86-4011-B42D-00CF4FC964B1","name":"Monday","items":[\#(items)],"created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-01T10:00:00Z"}]"#
+        let again = choices(try log(routines: saved), "glutes")
+        #expect(ids(again[0]) == ids(second) && ids(again.last!) == ids(first)) // under any name
+    }
+
     @Test func whatNeedsAWeight() throws {
         let needs = try log().exercises.filter(\.hasWeight).map(\.name)
         #expect(["DB bench press", "Leg press", "Triceps pushdown", "Goblet squat"].allSatisfy(needs.contains) && !needs.contains("Push-up") && !needs.contains("Back extension"))

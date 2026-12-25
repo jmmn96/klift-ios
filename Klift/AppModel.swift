@@ -57,6 +57,8 @@ final class AppModel: LiftActions {
     var wodDraft: WodDraft? {
         didSet { if wodDraft != oldValue { try? wodDrafts.save(wodDraft) } }
     }
+    /// "Make me a routine" is open. It can be opened from Today and from Library.
+    var isMakingRoutine = false
     var routineDraft: RoutineDraft? {
         didSet { if routineDraft != oldValue { try? routineDrafts.save(routineDraft) } }
     }

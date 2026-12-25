@@ -18,14 +18,14 @@ import Testing
     @Test func aMuscleFindsWhatMainlyWorksItFirst() {
         let found = log.find("hamstrings")
         #expect(found.named.isEmpty && found.choice?.name == "Hamstrings")
-        #expect(found.main.map(\.name) == ["Leg curl", "DB Romanian deadlift", "Romanian deadlift", "Single-leg RDL"])
+        #expect(found.main.map(\.name) == ["Leg curl", "DB Romanian deadlift", "Romanian deadlift", "Single-leg RDL", "Stiff-leg deadlift"])
         #expect(found.also.map(\.name).contains("Hip thrust") && Set(found.also.map(\.id)).isDisjoint(with: found.main.map(\.id)))
         #expect(log.find("glutes").main.prefix(3).allSatisfy { $0.primaryMuscles == ["glutes"] }) // what works little else goes first
     }
 
     @Test func aNameStillWins() {
         let found = log.find("back")
-        #expect(Set(found.named.map(\.name)) == ["Back squat", "Back extension", "DB kickback"] && found.choice?.name == "Back")
+        #expect(Set(found.named.map(\.name)) == ["Back squat", "Back extension", "DB kickback", "Behind-the-back cable curl"] && found.choice?.name == "Back")
         #expect(!(found.main + found.also).contains { ["Back squat", "Back extension"].contains($0.name) }) // each only once
         #expect(log.find("back squat").named.map(\.name) == ["Back squat"] && log.find("back squat").choice == nil)
     }

@@ -29,12 +29,13 @@ struct TodayView: View {
                 }
                 UnsentNote()
                 if let problem = model.problem, !model.isCopy { Problem(problem) }
-                if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
                 Section { WeekStrip(log: log) }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
                 Section { TodayCard(log: log, due: due, isShort: isShort, onEmptySession: ask) { isAddingPast = true } }
                     .listRowBackground(Color.rubber)
+                // After the card: above it, Start was under the tab bar for everyone who hasn't answered yet
+                if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
                 alsoToday(log)
                 Section { body(due, log) } header: {
                     Button { model.todayPath.append(.muscles) } label: {
@@ -62,7 +63,7 @@ struct TodayView: View {
                 }
             }
         }
-        .listSectionSpacing(20)
+        .listSectionSpacing(isShort ? 10 : 20)
         .contentMargins(.top, 4, for: .scrollContent)
         .onGeometryChange(for: Bool.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom < 760 } action: { isShort = $0 } // an iPhone SE
         .navigationTitle(Date.now.formatted(.dateTime.weekday(.wide)))

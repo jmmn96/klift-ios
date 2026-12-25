@@ -20,7 +20,7 @@ public struct RoutineGroup: Codable, Equatable, Identifiable, Sendable {
 }
 
 /// "Make me a routine" (klift ADR 0047): from muscles, time and equipment to exercises, sets and reps. Fixed rules: the same answers and
-/// the same log always give the same routine. It is a proposal, and never training. All its numbers are here.
+/// the same log always give the same routines (`choices`, klift ADR 0050). A proposal, and never training. All its numbers are here.
 public struct RoutineMaker: Equatable, Sendable {
     /// What there is to train with. More of it includes the less.
     public enum Setup: String, CaseIterable, Identifiable, Sendable {
@@ -64,6 +64,8 @@ public struct RoutineMaker: Equatable, Sendable {
     static let mostSets = 11.0, enoughSets = 10.0
     /// Little is gained above 18 to 20 sets a week (ACSM 2026).
     static let mostInAWeek = 20.0, fewestSets = 4.0
+    /// How many different routines there are at most for the same answers, and how many tries to find them.
+    static let mostChoices = 8, tries = 60
     static let secondsOfASet = 45.0, minutesToSetUp = 3.0, minutesOverTime = 2.0
 
     public private(set) var name = ""
@@ -81,8 +83,57 @@ public struct RoutineMaker: Equatable, Sendable {
         a.name == b.name && a.items == b.items && a.minutes == b.minutes && a.tooFew == b.tooFew && a.notOneSided == b.notOneSided
     }
 
-    public init(_ wish: Wish, log: Log, now: Date) {
-        let known = Dictionary(log.exercises.map { ($0.id, $0) }) { first, _ in first }
+    /// What doesn't change between the choices, so it is worked out once.
+    private struct Base {
+        let log: Log
+        let known: [Int: Exercise]
+        /// Done in the last six weeks.
+        let lately: Set<Int>
+        let week: [Muscle: Double]
+
+        init(_ log: Log, now: Date) {
+            self.log = log
+            known = Dictionary(log.exercises.map { ($0.id, $0) }) { first, _ in first }
+            let since = calendarDay(now, addingDays: -42)
+            lately = Set(log.entries.filter { $0.performedOn >= since }.map(\.exercise.id))
+            week = MuscleWork(log, days: 7, until: now).sets
+        }
+    }
+
+    /// The first routine for these answers.
+    public init(_ wish: Wish, log: Log, now: Date) { self.init(wish, Base(log, now: now), shuffle: 0) }
+
+    /// Different routines for the same answers: the first one, then each time the one that has the least in common with the one before.
+    /// What is saved under Routines already goes last: who asks again wants something new.
+    public static func choices(_ wish: Wish, log: Log, now: Date) -> [RoutineMaker] {
+        let base = Base(log, now: now), first = RoutineMaker(wish, base, shuffle: 0)
+        guard !first.items.isEmpty else { return [first] }
+        let saved = Set(log.routines.map { Set($0.items.compactMap(\.exerciseId)) })
+        func size(_ made: RoutineMaker) -> Int { made.items.reduce(0) { $0 + $1.sets } }
+        var seen: Set<Set<Int>> = [first.ids], left: [RoutineMaker] = []
+        for n in 1...tries {
+            let made = RoutineMaker(wish, base, shuffle: UInt64(n))
+            // as much training as the first one, or nearly
+            if size(made) >= size(first) - 2, seen.insert(made.ids).inserted { left.append(made) }
+        }
+        var result = [first]
+        while result.count < mostChoices, !left.isEmpty {
+            let shown = result.reduce(into: [Int: Int]()) { counts, made in for id in made.ids { counts[id, default: 0] += 1 } }
+            func rank(_ made: RoutineMaker) -> (Double, Double) {
+                let size = Double(made.ids.count)
+                return (Double(made.ids.intersection(result.last!.ids).count) / size, Double(made.ids.reduce(0) { $0 + (shown[$1] ?? 0) }) / size)
+            }
+            let best = left.indices.min { rank(left[$0]) < rank(left[$1]) }!
+            result.append(left.remove(at: best))
+        }
+        return result.filter { !saved.contains($0.ids) } + result.filter { saved.contains($0.ids) }
+    }
+
+    private var ids: Set<Int> { Set(items.map(\.id)) }
+
+    /// 0 is the order of the list, with what you already do first among alike exercises. Any other number mixes it, always in the same way.
+    private init(_ wish: Wish, _ base: Base, shuffle: UInt64) {
+        let (log, known) = (base.log, base.known)
         func usable(_ group: RoutineGroup) -> [RoutineGroup.Pick] {
             group.picks.filter {
                 guard let exercise = known[$0.exerciseId] else { return false }
@@ -97,27 +148,32 @@ public struct RoutineMaker: Equatable, Sendable {
         guard !groups.isEmpty else { return }
 
         // Of two alike exercises, the one with dumbbells if you want those, then the one you already do
-        let since = calendarDay(now, addingDays: -42)
-        let lately = Set(log.entries.filter { $0.performedOn >= since }.map(\.exercise.id))
-        var seen = Set<Int>()
+        var seen = Set<Int>(), dice = Dice(state: shuffle)
         let picks = groups.flatMap { group in
             let all = wish.oneSided && !notOneSided.contains(group) ? oneSided(group) : usable(group)
-            return all.enumerated().sorted { a, b in
-                func place(_ x: (offset: Int, element: RoutineGroup.Pick)) -> (Int, Int, Int, Int) {
-                    let id = x.element.exerciseId
-                    return (all.firstIndex { $0.pattern == x.element.pattern }!, wish.noBarbell && known[id]!.equipment == "dumbbell" ? 0 : 1, lately.contains(id) ? 0 : 1, x.offset)
-                }
-                return place(a) < place(b)
-            }.map(\.element)
+            func isDumbbell(_ pick: RoutineGroup.Pick) -> Bool { wish.noBarbell && known[pick.exerciseId]!.equipment == "dumbbell" }
+            var kinds: [String] = []
+            for pick in all where !kinds.contains(pick.pattern) { kinds.append(pick.pattern) }
+            var place = Dictionary(uniqueKeysWithValues: kinds.enumerated().map { ($0.element, Double($0.offset)) })
+            var turn = Dictionary(uniqueKeysWithValues: all.enumerated().map { ($0.element.exerciseId, (base.lately.contains($0.element.exerciseId) ? 0 : 1000) + Double($0.offset)) })
+            if shuffle > 0 {
+                // The heavier kinds stay before the lighter ones, and the best of them come first more often. Alike exercises are as good as each
+                // other, but one with weights goes before one without: no bodyweight squats in a gym while there is a rack
+                let heavy = Set(all.filter { $0.reps <= 10 }.map(\.pattern))
+                for kind in kinds { place[kind]! += dice.roll() * 3 + (heavy.contains(kind) || heavy.isEmpty ? 0 : 100) }
+                for pick in all { turn[pick.exerciseId] = dice.roll() + (pick.setup == Setup.none.rawValue ? 1 : 0) }
+            }
+            return all.sorted { a, b in
+                (place[a.pattern]!, isDumbbell(a) ? 0 : 1, turn[a.exerciseId]!) < (place[b.pattern]!, isDumbbell(b) ? 0 : 1, turn[b.exerciseId]!)
+            }
         }.filter { seen.insert($0.exerciseId).inserted }
 
         var muscles: [String] = []
         for muscle in groups.flatMap(\.muscles) where !muscles.contains(muscle) { muscles.append(muscle) }
         let last = groups.flatMap { $0.last ?? [] }.filter { !muscles.contains($0) }
-        let week = MuscleWork(log, days: 7, until: now).sets
         var room: [String: Double] = [:]
         for key in muscles + last {
-            let done = Muscle(rawValue: key).flatMap { week[$0] } ?? 0
+            let done = Muscle(rawValue: key).flatMap { base.week[$0] } ?? 0
             room[key] = min(Self.enoughSets, max(Self.fewestSets, Self.mostInAWeek - done))
             if room[key]! < Self.enoughSets, let muscle = Muscle(rawValue: key) { trainedLately.append((muscle, done)) }
         }
@@ -131,10 +187,10 @@ public struct RoutineMaker: Equatable, Sendable {
         }
         func next() -> (Item, RoutineGroup.Pick, Double)? {
             let isWaiting = muscles.contains { muscle in !trained.contains(muscle) && picks.contains { known[$0.exerciseId]!.primaryMuscles.contains(muscle) } }
-            let now = muscles + (isWaiting ? [] : last)
+            let turnOf = muscles + (isWaiting ? [] : last)
             // First another kind of movement for the muscle with the fewest sets so far, then more of the same kind
             for again in [false, true] {
-                for muscle in now.enumerated().sorted(by: { (sets[$0.element] ?? 0, $0.offset) < (sets[$1.element] ?? 0, $1.offset) }).map(\.element) {
+                for muscle in turnOf.enumerated().sorted(by: { (sets[$0.element] ?? 0, $0.offset) < (sets[$1.element] ?? 0, $1.offset) }).map(\.element) {
                     for pick in picks where patterns.contains(pick.pattern) == again && !items.contains(where: { $0.id == pick.exerciseId }) {
                         let exercise = known[pick.exerciseId]!
                         guard exercise.primaryMuscles.contains(muscle) else { continue }
@@ -176,6 +232,19 @@ public struct RoutineMaker: Equatable, Sendable {
         let name = names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names[0]
         let taken = Set(log.routines.map { Log.normal($0.name) })
         return ([name] + (2...99).map { "\(name) \($0)" }).first { !taken.contains(Log.normal($0)) } ?? name
+    }
+}
+
+/// Numbers that look random and are the same every time (SplitMix64). Swift's own hash and `shuffled()` differ at every launch.
+private struct Dice {
+    var state: UInt64
+    /// From 0 up to 1.
+    mutating func roll() -> Double {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
     }
 }
 

@@ -18,6 +18,9 @@ struct RoutineMakerView: View {
     @AppStorage("makerOneSided") private var oneSided = false
     @State private var groups: Set<String> = []
     @State private var isNew: Bool
+    /// Different routines for these answers, and the one on the screen.
+    @State private var choices: [RoutineMaker] = []
+    @State private var index = 0
     /// What "Start now" got done, for when it has to try again: the draft that was sent, then the saved routine.
     @State private var sent: RoutineDraft?
     @State private var saved: Routine?
@@ -31,6 +34,10 @@ struct RoutineMakerView: View {
 
     private var wish: RoutineMaker.Wish { .init(groups, minutes: minutes, setup: setup, isNew: isNew, noBarbell: setup == .gym && noBarbell, oneSided: oneSided) }
 
+    private var made: RoutineMaker? { choices.indices.contains(index) ? choices[index] : nil }
+
+    private func show(_ new: Int) { (index, sent, saved, model.problem) = (new, nil, nil, nil) }
+
     private func start(_ made: RoutineMaker) async {
         if saved == nil { saved = await model.save(sent ?? RoutineDraft(made)) { sent = $0 } }
         guard let saved, await model.start(saved) else { return }
@@ -38,7 +45,6 @@ struct RoutineMakerView: View {
     }
 
     var body: some View {
-        let made = RoutineMaker(wish, log: log, now: .now)
         NavigationStack {
             Form {
                 Section("What do you want to train?") {
@@ -54,12 +60,14 @@ struct RoutineMakerView: View {
                 } footer: {
                     Note { if isNew { Text("Simpler exercises, and 2 sets of each.") } }
                 }
-                if !groups.isEmpty { result(made) }
+                if let made, !groups.isEmpty { result(made) }
             }
             .disabled(model.isBusy)
-            .safeAreaInset(edge: .bottom) { if !made.items.isEmpty { buttons(made) } }
-            .onChange(of: wish) { (sent, saved, model.problem) = (nil, nil, nil) }
-            .onAppear { model.problem = nil }
+            .safeAreaInset(edge: .bottom) { if let made, !made.items.isEmpty { buttons(made) } }
+            .onChange(of: wish, initial: true) {
+                choices = RoutineMaker.choices(wish, log: log, now: .now)
+                show(0)
+            }
             .navigationTitle("Make me a routine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(model.isBusy) } }
@@ -94,6 +102,16 @@ struct RoutineMakerView: View {
         }
         if !made.items.isEmpty {
             Section {
+                if choices.count > 1 {
+                    Button { show((index + 1) % choices.count) } label: {
+                        HStack {
+                            Label("Other exercises", systemImage: "shuffle")
+                            Spacer()
+                            Text("\(index + 1) of \(choices.count)").monospacedDigit().foregroundStyle(Color.quiet)
+                        }
+                    }
+                    .accessibilityHint("Shows another routine for the same muscles")
+                }
                 ForEach(made.items) { item in
                     HStack(spacing: 12) {
                         LiftPicture(exercise: item.exercise)
@@ -111,7 +129,7 @@ struct RoutineMakerView: View {
                             Text("\(muscle.name) had \(plain(sets)) sets in the last 7 days, so this has fewer. Above about 20 a week, more sets add little.")
                         }
                         Text("Take a weight you could lift 2 or 3 more times. For growth, train a muscle about twice a week.")
-                        Text("Start now also saves it under Routines. Edit lets you change everything first.")
+                        Text("Start now also saves it under Routines, and next time you get another one first. Edit lets you change everything.")
                         Text("This is for healthy adults. With an injury, an illness or a pregnancy, or under 18, ask a professional first.")
                     }
                 }
