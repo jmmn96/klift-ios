@@ -32,10 +32,15 @@ public struct Run: Codable, Identifiable, Equatable, Sendable {
     public let ascentM: Int?
     public let avgHr: Int?
     public let rpe: Double?
+    /// The race it was (klift ADR 0053). Nil from a server that doesn't know names.
+    public let title: String?
     public let notes: String
     public let source: String
     public let externalId: String?
     public let createdAt: Date
+
+    /// Its race, or what kind of run it was.
+    public var name: String { title.flatMap { $0.isEmpty ? nil : $0 } ?? kind.name }
 
     /// "5:12 /km"
     public var pace: String { "\(clock(Int((Double(durationS) * 1000 / Double(max(1, distanceM))).rounded()))) /km" }
@@ -57,6 +62,7 @@ public struct RunBody: Encodable, Equatable, Sendable {
     public var kind = RunKind.easy
     public var ascentM, avgHr: Int?
     public var rpe: Double?
+    public var title = ""
     public var notes = ""
     public var source: String?
     public var externalId: String?
@@ -70,17 +76,27 @@ public struct RunDraft: Codable, Equatable, Sendable {
     public var day: String
     public var kind = RunKind.easy
     public var distance = "", hours = "", minutes = "", seconds = "", heartRate = "", rpe = "", notes = ""
+    /// Only a race has a name. Optional, or a run that was being typed before an update would not open again.
+    private var raceName: String?
+    public var title: String { get { raceName ?? "" } set { raceName = newValue } }
     private var ascentM: Int?
     private var startedAt: Date?
     private var startedOn: String?
     /// The runs there were before the first try to save this one, as in `LiftDraft`.
     var before: Set<UUID>?
 
-    public init(today: String) { (runId, plannedId, day) = (nil, nil, today) }
+    public init(today: String, kind: RunKind = .easy) { (runId, plannedId, day, self.kind) = (nil, nil, today, kind) }
+
+    /// A race of the list that you ran.
+    public init(ran race: CityRace, _ metres: Int) {
+        (runId, plannedId, day, kind) = (nil, nil, race.heldOn, .race)
+        (distance, title) = (plain(Double(metres) / 1000), race.name)
+    }
 
     public init(doing planned: PlannedWorkout, today: String) {
         (runId, plannedId, day) = (nil, planned.id, min(planned.body.plannedOn, today))
         kind = planned.body.runKind ?? .easy
+        if kind == .race { title = planned.body.title }
         distance = planned.body.distanceM.map { plain(Double($0) / 1000) } ?? ""
     }
 
@@ -89,10 +105,10 @@ public struct RunDraft: Codable, Equatable, Sendable {
         distance = plain(Double(run.distanceM) / 1000)
         (hours, minutes, seconds) = (run.durationS >= 3600 ? String(run.durationS / 3600) : "", String(run.durationS / 60 % 60), String(run.durationS % 60))
         (heartRate, rpe, notes) = (run.avgHr.map(String.init) ?? "", run.rpe.map(plain) ?? "", run.notes)
-        (ascentM, startedAt, startedOn) = (run.ascentM, run.startedAt, run.performedOn)
+        (ascentM, startedAt, startedOn, raceName) = (run.ascentM, run.startedAt, run.performedOn, run.title)
     }
 
-    public var isDirty: Bool { runId != nil || !(hours + minutes + seconds + heartRate + rpe + notes + (plannedId == nil ? distance : "")).trimmed.isEmpty }
+    public var isDirty: Bool { runId != nil || !(hours + minutes + seconds + heartRate + rpe + notes + (plannedId == nil ? distance + title : "")).trimmed.isEmpty }
 
     func body() throws -> RunBody {
         func whole(_ text: String, _ most: Double, _ problem: String) throws -> Int {
@@ -107,9 +123,11 @@ public struct RunDraft: Codable, Equatable, Sendable {
         if heart != 0, heart < 30 { throw DraftProblem(message: "Check the heart rate") }
         let effort = rpe.trimmed.isEmpty ? nil : parseNumber(rpe)
         if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: "RPE runs from 1 to 10") }
+        let name = kind == .race ? title.trimmed : ""
+        if name.unicodeScalars.count > 120 { throw DraftProblem(message: "Use a shorter name for the race") }
         // a run moved to another day has no start time that fits
         return RunBody(performedOn: day, startedAt: day == startedOn ? startedAt : nil, distanceM: Int((km * 1000).rounded()), durationS: time, kind: kind,
-                       ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, notes: notes.trimmed)
+                       ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, title: name, notes: notes.trimmed)
     }
 }
 
@@ -126,15 +144,22 @@ extension Log {
     public var latestRuns: [Run] { runs.sorted { ($0.performedOn, $0.startedAt ?? $0.createdAt) > ($1.performedOn, $1.startedAt ?? $1.createdAt) } }
 
     public mutating func put(_ run: Run) {
+        if let i = olderRaces?.firstIndex(where: { $0.id == run.id }) {
+            if run.kind == .race { olderRaces?[i] = run; return }
+            olderRaces?.remove(at: i)
+        }
         if let i = runs.firstIndex(where: { $0.id == run.id }) { runs[i] = run } else { runs.append(run) }
     }
 
-    public mutating func removeRun(_ id: UUID) { runs.removeAll { $0.id == id } }
+    public mutating func removeRun(_ id: UUID) {
+        runs.removeAll { $0.id == id }
+        olderRaces?.removeAll { $0.id == id }
+    }
 
     /// Runs whose kind or notes match. All of them for no text.
     public func runs(matching filter: String) -> [Run] {
         let query = Self.normal(filter)
-        return query.isEmpty ? latestRuns : latestRuns.filter { Self.normal("\($0.kind.name) run \($0.notes)").contains(query) }
+        return query.isEmpty ? latestRuns : latestRuns.filter { Self.normal("\($0.kind.name) run \($0.title ?? "") \($0.notes)").contains(query) }
     }
 
     /// The runs of Apple Health that are not in the log yet, oldest first. Left out: ones deleted in Klift before (`ignored`), the
@@ -149,8 +174,8 @@ extension Log {
             if taken.contains(where: { run.start < $0.1 && $0.0 < end }) { continue }
             if runs.contains(where: { $0.source == "manual" && $0.performedOn == day && abs($0.distanceM - metres) * 20 <= metres }) { continue }
             taken.append((run.start, end))
-            let kind = planned.first { $0.body.kind == .run && $0.body.plannedOn == day }?.body.runKind ?? .easy
-            new.append(RunBody(performedOn: day, startedAt: run.start, distanceM: metres, durationS: seconds, kind: kind, source: "health", externalId: run.id.uuidString))
+            let plan = planned.first { $0.body.kind == .run && $0.body.plannedOn == day }?.body, kind = plan?.runKind ?? .easy
+            new.append(RunBody(performedOn: day, startedAt: run.start, distanceM: metres, durationS: seconds, kind: kind, title: kind == .race ? plan?.title ?? "" : "", source: "health", externalId: run.id.uuidString))
         }
         return new
     }

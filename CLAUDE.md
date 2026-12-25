@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050 and 0051 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051 and 0053 first.
 
 ## Rules
 
@@ -60,6 +60,11 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Pilates, yoga, HYROX and others are `Activity` (klift ADR 0046): a trained day, and nothing for records, muscles or kilometres. `ActivityDraft` makes the
   id, so saving twice stores one. The question about training days (`HelpForm`) has a line for each day; `TrainingProfile.otherDays` is nil when the
   server doesn't know it, and then it isn't sent. A log without `activities` still opens.
+- `RunTab` (klift ADR 0053) has two parts. *Runs*: `RunStats` counts real runs; what is planned is always next to them and never in them. In `WeeksChart` the number is the
+  height of the bar. *Races* (`RacesView.swift`): `RaceList` is the server's list by hand (`GET /races`), kept as a `KeptFile` and asked for once a day. The city you choose
+  stays on this phone (`raceCity`): never send it. One race a day in the plan: yours takes the place of Klift's (`Log.kliftRace`), and `Log.split` keeps it out of the next proposal.
+- A race is a `Run` of kind `race` with a `title`. `Log.races` has all of them: `runs` goes back 400 days, `olderRaces` has the ones from before. The scoreboard shows real times:
+  the best is the fastest race within 3% of the distance (`RaceDistance`), never one worked out from another distance.
 - Paces (klift ADR 0035) come from the server with the plan: a range in s/km on a run, or on its steps. `GoalCheck` is what they are based
   on, and warns when the goal time is too fast. Its estimate is for planning only: never show it as a record.
 - The check-in ("How are you today?", klift ADR 0038): `CheckIn.swift` decides by fixed rules, and only for today's run. `FeelingReader` is Apple's
@@ -71,7 +76,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `Drawings` keeps still pictures of the lifts, made once a day, and after an update, by the web app's drawing code. Every built-in exercise has one (klift ADR 0049). `LiftPicture` shows one, or nothing.
 - "Due" on Today names the `DueMuscles`: under 7.5 sets in 7 days, trained in the last 6 weeks. The suggestion holds only what exists.
   It opens `MuscleMapView`, the same screen as in Progress: the body, then `MuscleWork.ranked`; a muscle opens in place with what worked it.
-- Four tabs: Today, Calendar, Progress, Library (klift ADR 0037). System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
+- Four tabs: Today, Calendar, Progress, Library (klift ADR 0037), and Run between Calendar and Progress when `Log.showsRuns` (klift ADR 0053). The bar is full at five. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - Without a connection the app shows `LogCopy` (klift ADR 0023, 0032). `AppModel.run` waits for the fresh log before any change.
   Only finishing and deleting a session don't wait (klift ADR 0042): `Unsent` keeps them, `Log.with` shows them, `AppModel.keepSending` sends them.
   So get the log with `freshLog()`, never `api.log()`: it would bring back a session you just finished or deleted.

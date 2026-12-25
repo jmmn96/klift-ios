@@ -241,7 +241,8 @@ final class KliftTests: XCTestCase {
     }
 
     @MainActor
-    func testContrast() throws {
+    func testContrast() async throws {
+        try await seedRuns(plans: false) // with runs there is a fifth tab
         try launch()
         sleep(4) // the pictures of the lifts are made once, on the first launch
         var failed: [String] = [], faint: [String] = [], hidden: [String] = [], unknown: [String] = []
@@ -265,11 +266,22 @@ final class KliftTests: XCTestCase {
             }
         }
         try check("Today")
-        for tab in ["Calendar", "Progress", "Library"] {
+        for tab in ["Calendar", "Run", "Progress", "Library"] {
             openTab(tab)
             sleep(1)
             try check(tab)
         }
+        openTab("Run")
+        app.segmentedControls.buttons["Races"].tap()
+        XCTAssert(any(containing: "Choose a city").waitForExistence(timeout: 10))
+        button(startingWith: "City").tap()
+        app.buttons["London"].tap()
+        sleep(1)
+        try check("Races")
+        app.swipeUp()
+        app.swipeUp()
+        sleep(1)
+        try check("Races, below")
         openTab("Progress")
         button(startingWith: "Back squat").tap()
         XCTAssert(app.staticTexts["Work per week"].waitForExistence(timeout: 10))
@@ -381,6 +393,115 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Done"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
         XCTAssert(app.tabBars.buttons["Today"].waitForExistence(timeout: 10))
+    }
+
+    // MARK: The Run tab (klift ADR 0053)
+
+    private func day(_ ahead: Int) -> String { Calendar.current.date(byAdding: .day, value: ahead, to: .now)!.formatted(.iso8601.year().month().day()) }
+
+    /// Runs of the last weeks, three races of which one is years old, and a plan.
+    @MainActor
+    private func seedRuns(plans: Bool = true) async throws {
+        try await send("PUT", "profile", ["level": "journal"])
+        for (ago, metres, seconds, kind, title) in [(2, 8_200, 2_710, "easy", ""), (4, 6_000, 1_790, "tempo", ""), (8, 16_100, 5_800, "long", ""), (12, 7_500, 2_500, "easy", ""), (17, 14_000, 5_000, "long", ""),
+                                                    (24, 9_000, 3_000, "easy", ""), (33, 12_000, 4_100, "long", ""), (47, 10_000, 2_890, "race", "Leeds 10K"), (61, 11_000, 3_900, "long", ""),
+                                                    (230, 21_250, 6_730, "race", "Reading Half"), (1_400, 21_097, 7_105, "race", "Great Scottish Run")] {
+            try await send("POST", "runs", ["performed_on": day(-ago), "distance_m": metres, "duration_s": seconds, "kind": kind, "title": title])
+        }
+        for (ahead, metres, kind) in !plans ? [] : [(1, 8_000, "easy"), (2, 17_000, "long"), (5, 7_000, "tempo"), (9, 18_000, "long"), (16, 19_000, "long")] {
+            try await send("POST", "planned", ["planned_on": day(ahead), "kind": "run", "run_kind": kind, "distance_m": metres])
+        }
+    }
+
+    /// Km a week, what is planned, what was run and what it adds up to. The tab is only there for who runs with Klift.
+    @MainActor
+    func testRunTab() async throws {
+        try launch()
+        XCTAssertFalse(app.tabBars.buttons["Run"].exists) // "Weights only"
+        app.terminate()
+        try await seedRuns()
+        try launch()
+        openTab("Run")
+        XCTAssert(any(containing: "km this week").waitForExistence(timeout: 5))
+        shot("1 runs")
+        XCTAssert(app.tabBars.buttons.count == 5)
+        scrollTo(button(startingWith: "All 5 planned runs"))
+        shot("2 coming up")
+        button(startingWith: "All 5 planned runs").tap()
+        XCTAssert(app.navigationBars["Planned runs"].waitForExistence(timeout: 5))
+        shot("3 planned runs")
+        app.navigationBars.buttons.firstMatch.tap()
+        scrollTo(button(startingWith: "All 10 runs"))
+        button(startingWith: "All 10 runs").tap()
+        XCTAssert(app.navigationBars["All runs"].waitForExistence(timeout: 5))
+        XCTAssert(any(containing: "Leeds 10K").waitForExistence(timeout: 5) || app.swipeUpUntil(any(containing: "Leeds 10K")))
+        shot("4 all runs")
+        app.navigationBars.buttons.firstMatch.tap()
+        scrollTo(any(containing: "Longest run"))
+        shot("5 statistics")
+    }
+
+    /// A city, a day with a race, the race in the plan, and the scoreboard
+    @MainActor
+    func testRaces() async throws {
+        try await seedRuns()
+        let list = try await send("GET", "races"), races = try XCTUnwrap(list["races"] as? [[String: Any]])
+        let soon = races.filter { $0["city"] as? String == "london" && ($0["held_on"] as? String ?? "") > day(0) }
+        guard let race = soon.first, let name = race["name"] as? String, let on = race["held_on"] as? String, let distances = race["distances_m"] as? [Int] else { throw XCTSkip("the list has no coming race in London: go through app/races.py") }
+        try launch()
+        openTab("Run")
+        app.segmentedControls.buttons["Races"].tap()
+        XCTAssert(any(containing: "Choose a city").waitForExistence(timeout: 10))
+        shot("1 no city")
+        button(startingWith: "City").tap()
+        app.buttons["London"].tap()
+        let month = try Date(on, strategy: .iso8601.year().month().day()), next = button(startingWith: "Next: ")
+        if !Calendar.current.isDate(month, equalTo: .now, toGranularity: .month) {
+            XCTAssert(next.waitForExistence(timeout: 5) || app.swipeUpUntil(next))
+            shot("2 empty month")
+            next.tap()
+        }
+        let row = button(startingWith: name)
+        XCTAssert(row.waitForExistence(timeout: 5) || app.swipeUpUntil(row))
+        shot("3 month")
+        row.tap()
+        let add = app.buttons["Add to my plan"]
+        XCTAssert(add.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssert(add.isHittable || ProcessInfo.processInfo.environment["KLIFT_LARGE_TEXT"] != nil) // in view without scrolling, on an iPhone SE too
+        if !add.isHittable { scrollTo(add) }
+        XCTAssert(app.links["Organiser's site"].exists || app.buttons["Organiser's site"].exists)
+        shot("4 the day")
+        add.tap()
+        if distances.count > 1 { app.buttons["10 km"].firstMatch.tap() }
+        XCTAssert(any(containing: "In your plan").waitForExistence(timeout: 10))
+        XCTAssertFalse(add.exists) // once is enough
+        shot("5 in the plan")
+        let planned = try await send("GET", "bootstrap")["planned"] as? [[String: Any]] ?? []
+        XCTAssertEqual(planned.filter { $0["run_kind"] as? String == "race" && $0["title"] as? String == name && $0["planned_on"] as? String == on }.count, 1)
+        app.swipeDown(velocity: .fast)
+        XCTAssert(any(containing: "to go").waitForExistence(timeout: 5))
+        shot("6 next race")
+
+        // The scoreboard: the best real time for each distance, and a race from years ago too
+        scrollTo(any(containing: "Best times"))
+        scrollTo(button(startingWith: "Great Scottish Run"))
+        XCTAssert(any(containing: "1:52:10").exists) // 21.25 km on the watch is still a half marathon, and faster than the older one
+        shot("7 scoreboard")
+        scrollTo(app.buttons["Log a race"])
+        app.buttons["Log a race"].tap()
+        let field = app.textFields["Name of the race, such as Reading Half"]
+        XCTAssert(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Parkrun special")
+        app.textFields["8.2"].tap()
+        app.textFields["8.2"].typeText("5")
+        app.textFields["min"].tap()
+        app.textFields["min"].typeText("24")
+        shot("8 log a race")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(button(startingWith: "Parkrun special").waitForExistence(timeout: 10) || app.swipeUpUntil(button(startingWith: "Parkrun special")) || app.swipeDownUntil(button(startingWith: "Parkrun special")))
+        shot("9 on the board")
     }
 
     /// Straight to the test server, for what is set up before the app opens.
@@ -1406,4 +1527,16 @@ final class KliftTests: XCTestCase {
 
 private extension XCUIElement {
     var hasFocusForTyping: Bool { (value(forKey: "hasKeyboardFocus") as? Bool) ?? false }
+}
+
+private extension XCUIApplication {
+    /// True once it is there.
+    @MainActor func swipeUpUntil(_ element: XCUIElement) -> Bool {
+        for _ in 0..<6 where !element.exists { swipeUp() }
+        return element.exists
+    }
+    @MainActor func swipeDownUntil(_ element: XCUIElement) -> Bool {
+        for _ in 0..<6 where !element.exists { swipeDown() }
+        return element.exists
+    }
 }

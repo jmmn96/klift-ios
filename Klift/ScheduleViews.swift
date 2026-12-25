@@ -15,7 +15,7 @@ struct PlannedRow: View {
         HStack {
             KindIcon(symbol: plan.symbol, isDone: false)
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
-                    detail: ["Planned", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+                    detail: ["Planned", plan.runKind == .race && !plan.title.isEmpty ? plan.distanceM.map(distanceName) ?? "" : "", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
                 if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) } }
                 else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
@@ -138,6 +138,8 @@ struct RunPlanView: View {
     @Environment(AppModel.self) private var model
     @State private var items: [Item]?
     @State private var goal: GoalCheck?
+    /// The race in the proposal that is in your plan already: it isn't added again.
+    @State private var own: [PlannedBody] = []
     @State private var start = calendarDay(.now)
     @State private var editing: Item?
     @State private var isChangingGoal = false
@@ -146,7 +148,7 @@ struct RunPlanView: View {
         List {
             if let problem = model.problem { Problem(problem) }
             if let items, let log = model.log {
-                if let gap = log.raceGap(in: items.map(\.body), now: .now) {
+                if let gap = log.raceGap(in: items.map(\.body) + own, now: .now) {
                     Section {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("This race is far for this plan", systemImage: "exclamationmark.triangle.fill").font(.headline)
@@ -261,10 +263,11 @@ struct RunPlanView: View {
         items = nil
         start = calendarDay(.now)
         guard let answer = await model.proposal(from: start) else { return }
-        (goal, items) = (answer.goal, answer.plan.map { Item(body: $0) })
+        let split = model.log?.split(answer.plan) ?? (plan: answer.plan, own: [])
+        (goal, own, items) = (answer.goal, split.own, split.plan.map { Item(body: $0) })
     }
 
     private func accept(_ items: [Item]) async {
-        if await model.accept(items.map(\.body), from: start) { model.todayPath = [.week(0)] }
+        if await model.accept(items.map(\.body), from: start) { model.leaveRunPlan() }
     }
 }

@@ -170,6 +170,8 @@ public struct Log: Codable, Equatable, Sendable {
     /// Hybrid training (klift ADR 0033). No profile: the first questions are not answered yet.
     public var profile: TrainingProfile?
     public internal(set) var runs: [Run]
+    /// Races from before the 400 days of `runs` (klift ADR 0053). Nil from a server that doesn't send them.
+    public internal(set) var olderRaces: [Run]?
     /// Pilates, yoga and others (klift ADR 0046).
     public internal(set) var activities: [Activity]
     /// The schedule. Never training: nothing here counts.
