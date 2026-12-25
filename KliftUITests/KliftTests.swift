@@ -169,6 +169,7 @@ final class KliftTests: XCTestCase {
         app.swipeUp()
         let other = button(startingWith: "Other exercises")
         XCTAssert(other.waitForExistence(timeout: 5))
+        if other.frame.minY < app.navigationBars["Make me a routine"].frame.maxY { app.swipeDown(velocity: .slow) } // it went under the title
         let first = app.staticTexts["Barbell curl"]
         XCTAssert(first.waitForExistence(timeout: 5) || any(containing: "Barbell curl").exists)
         XCTAssert(other.label.contains("1 of"))
