@@ -36,6 +36,9 @@ struct TodayCard: View {
                 heading("Start a session", "What you log here fills your week, your records and the muscle map.")
                 buttons("Start session", "Start session") { onEmptySession() }
             }
+            if model.openSession == nil, !log.routineGroups.isEmpty {
+                Button("Make me a routine", systemImage: "wand.and.stars") { model.isMakingRoutine = true }.buttonStyle(QuietButton(height: isShort ? 44 : 52))
+            }
         }
         .foregroundStyle(.white)
         .padding(.vertical, 8)
@@ -173,9 +176,10 @@ struct SessionClock: View {
 
 /// A button on the dark platform that isn't the main one.
 struct QuietButton: ButtonStyle {
+    var height = 52.0
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(.white.opacity(isEnabled ? 1 : 0.5)).frame(maxWidth: .infinity, minHeight: 52).padding(.horizontal, 12)
+        configuration.label.font(.headline).lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(.white.opacity(isEnabled ? 1 : 0.5)).frame(maxWidth: .infinity, minHeight: height).padding(.horizontal, 12)
             .background(.white.opacity(configuration.isPressed ? 0.24 : 0.12), in: .capsule).contentShape(.capsule)
     }
 }

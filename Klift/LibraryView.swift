@@ -16,9 +16,6 @@ struct LibraryView: View {
     @State private var muscle: MuscleChoice?
     @State private var isCreating = false
     @State private var isSearching = false
-    @State private var isMaking = false
-    /// What Klift made. The editor opens after this sheet is gone: two at once don't show.
-    @State private var made: RoutineDraft?
 
     var body: some View {
         List {
@@ -30,7 +27,7 @@ struct LibraryView: View {
             if let log = model.log {
                 switch shelf {
                 case .exercises: ExerciseRows(log: log, query: query, group: group, muscle: muscle)
-                case .routines: RoutineRows(log: log, query: query, isMaking: $isMaking)
+                case .routines: RoutineRows(log: log, query: query)
                 case .wods: WodRows(log: log, query: query)
                 }
             }
@@ -44,7 +41,7 @@ struct LibraryView: View {
                 Menu("New", systemImage: "plus") {
                     Button("New exercise", systemImage: "dumbbell") { isCreating = true }
                     Button("New routine", systemImage: "list.bullet.rectangle") { model.routineDraft = RoutineDraft() }
-                    if model.log?.routineGroups.isEmpty == false { Button("Make me a routine", systemImage: "wand.and.stars") { isMaking = true } }
+                    if model.log?.routineGroups.isEmpty == false { Button("Make me a routine", systemImage: "wand.and.stars") { model.isMakingRoutine = true } }
                     Button("Log a class WOD", systemImage: "stopwatch") { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
                 }
                 if shelf == .exercises, let all = model.log?.exercises {
@@ -59,9 +56,6 @@ struct LibraryView: View {
             }
         }
         .onChange(of: shelf) { (query, isSearching) = ("", false) } // or the keyboard covers half of a small screen
-        .sheet(isPresented: $isMaking, onDismiss: { if let made { (model.routineDraft, self.made) = (made, nil) } }) {
-            if let log = model.log { RoutineMakerView(log) { made = $0 } }
-        }
         .sheet(isPresented: $isCreating) {
             NavigationStack {
                 NewExerciseView(name: "") { _ in isCreating = false }
@@ -115,7 +109,6 @@ private struct RoutineRows: View {
     @Environment(AppModel.self) private var model
     let log: Log
     let query: String
-    @Binding var isMaking: Bool
 
     var body: some View {
         let words = query.trimmingCharacters(in: .whitespaces)
@@ -130,7 +123,7 @@ private struct RoutineRows: View {
                 }
                 .buttonStyle(.borderless)
             }
-            if !log.routineGroups.isEmpty { Button("Make me a routine", systemImage: "wand.and.stars") { isMaking = true } }
+            if !log.routineGroups.isEmpty { Button("Make me a routine", systemImage: "wand.and.stars") { model.isMakingRoutine = true } }
             Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
         } footer: {
             if log.routines.isEmpty { Note { Text("A routine is a list of lifts and WODs you do more often. You can also save a session as a routine, from its menu.") } }

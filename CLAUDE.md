@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047 and 0048 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048 and 0050 first.
 
 ## Rules
 
@@ -43,7 +43,10 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   heaviest set with the best of at least as many reps ten weeks ago; `Log.work` is weight × reps per seven days (klift ADR 0044). The first is
   about strength and the second about how much you did: never mix them, and never call work a record.
 - "Make me a routine" (klift ADR 0047): `RoutineMaker.swift` makes it by fixed rules from `log.routineGroups`, the server's list. `RoutineMakerView` only shows
-  it: Edit opens it in the routine editor, Start now saves it and opens the session. Nothing is saved before that. `last` in the list are muscles that go at the end. `routine-groups.json` in the tests is that list: make it again when the list changes.
+  it: Edit opens it in the routine editor, Start now saves it and opens the session. Nothing is saved before that. `last` in the list are muscles that go at the end.
+  `RoutineMaker.choices` gives up to eight for the same answers (klift ADR 0050), always the same ones: `Dice`, never `shuffled()`. Open it with
+  `model.isMakingRoutine`, from Today and from Library.
+  `routine-groups.json` in the tests is that list: make it again when the list changes.
 - A WOD counts as 3 to 6 sets for its muscles (klift ADR 0048), by `Log.sets(of:)`, the same as `wodSets` in `web/app.js`. `Log.work` turns lifts and WODs into `Work`, and everything that counts muscles uses it.
   Ask `Log.muscles(of:)` for a result: a named WOD has its own, a class WOD has them in its result. Nil = a server that doesn't know them.
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.

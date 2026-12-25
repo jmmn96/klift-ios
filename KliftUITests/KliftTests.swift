@@ -142,6 +142,35 @@ final class KliftTests: XCTestCase {
         shot("x in the list")
     }
 
+    /// On Today too, and other exercises for the same muscles (klift #136)
+    @MainActor
+    func testOtherExercises() throws {
+        try launch()
+        let make = app.buttons["Make me a routine"]
+        XCTAssert(make.waitForExistence(timeout: 5))
+        sleep(3) // the drawings and the log
+        shot("0 today")
+        XCTAssert(make.isHittable && make.frame.maxY <= app.tabBars.firstMatch.frame.minY) // in view without scrolling, also on an iPhone SE
+        make.tap()
+        XCTAssert(app.buttons["Arms"].waitForExistence(timeout: 5))
+        app.buttons["Arms"].tap()
+        app.swipeUp()
+        let other = button(startingWith: "Other exercises")
+        XCTAssert(other.waitForExistence(timeout: 5))
+        let first = app.staticTexts["Barbell curl"]
+        XCTAssert(first.waitForExistence(timeout: 5) || any(containing: "Barbell curl").exists)
+        XCTAssert(other.label.contains("1 of"))
+        shot("9 first")
+        other.tap()
+        XCTAssert(other.label.contains("2 of"))
+        XCTAssertFalse(any(containing: "Barbell curl").exists)
+        shot("8 second")
+        button(startingWith: "Start now").tap()
+        XCTAssert(app.navigationBars["Make me a routine"].waitForNonExistence(timeout: 10))
+        openTab("Today")
+        XCTAssertFalse(make.exists) // not while a session is open
+    }
+
     /// An exercise by the muscle it works: typed or chosen, in the Library and when adding one (klift #123)
     @MainActor
     func testFindByMuscle() throws {
