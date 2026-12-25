@@ -9,10 +9,6 @@ struct WeightView: View {
     }
 }
 
-/// The body with the work of 7, 30 or 90 days, and the sets for each muscle.
-struct MuscleMapView: View {
-    var body: some View { List { MusclesSections() }.navigationTitle("Muscles").navigationBarTitleDisplayMode(.inline) }
-}
 
 private struct WeightSections: View {
     @Environment(AppModel.self) private var model
@@ -72,87 +68,119 @@ private struct WeightSections: View {
     }
 }
 
-private struct MusclesSections: View {
+/// The body with the work of 7, 30 or 90 days, then the muscles that were worked, most first. A muscle opens in place, from the list or
+/// from the body, and shows the exercises and WODs that worked it.
+struct MuscleMapView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var days = 7
-    @State private var isFront = true
     @State private var selected: Muscle?
 
     var body: some View {
-        if let log = model.log {
-            let work = MuscleWork(log, days: days, until: .now), worked = work.sets.count { $0.value > 0 }
-            let bodyType = Binding { log.settings.bodyType ?? "" } set: { type in Task { await model.setBodyType(type) } }
-            Section {
-                Picker("Period", selection: $days) { ForEach([7, 30, 90], id: \.self) { Text("\($0) days") } }.pickerStyle(.segmented)
-                if log.settings.bodyType == nil {
-                    Text("Which body should the map show? It is saved to your account.")
-                    HStack {
-                        Button("Male") { bodyType.wrappedValue = "male" }
-                        Button("Female") { bodyType.wrappedValue = "female" }
+        ScrollViewReader { scroll in
+            List {
+                if let log = model.log {
+                    let work = MuscleWork(log, days: days, until: model.now)
+                    map(log, work) { muscle in
+                        selected = selected == muscle ? nil : muscle
+                        if selected != nil { withAnimation { scroll.scrollTo(work.ranked.contains(muscle) ? muscle.id : "rest", anchor: .center) } }
                     }
-                    .buttonStyle(.bordered)
-                    .disabled(model.isBusy)
-                } else {
-                    Picker("View", selection: $isFront) {
-                        Text("Front").tag(true)
-                        Text("Back").tag(false)
-                    }
-                    .pickerStyle(.segmented)
-                    BodyMap(isMale: log.settings.bodyType == "male", isFront: isFront, work: work, selected: selected) { selected = selected == $0 ? nil : $0 }
-                        .frame(height: 420)
-                        .frame(maxWidth: .infinity)
-                    HStack {
-                        Text("0")
-                        LinearGradient(colors: [.heat(0), .heat(1)], startPoint: .leading, endPoint: .trailing).frame(height: 8).clipShape(.capsule)
-                        Text("\(Int(work.target.rounded()))+ sets")
-                    }
-                    .font(.footnote).foregroundStyle(Color.quiet)
-                    .accessibilityHidden(true)
-                }
-            } header: {
-                Text(worked > 0 ? "\(worked) of \(Muscle.allCases.count) muscles worked" : "Muscles worked")
-            } footer: {
-                Note {
-                    Text("Working sets from your sessions. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. A WOD counts as 3 to 6 sets: more when it is long or hard. Full red is 15 sets a week or more.")
-                }
-            }
-            .listRowSeparator(.hidden)
-            if let selected {
-                Section("\(selected.name): \(sets(work.sets[selected])) of \(Int(work.target.rounded())) sets") {
-                    ForEach(work.sources[selected] ?? []) { InfoRow(title: $0.name, detail: ($0.isWod ? "WOD · " : "") + ($0.isPrimary ? "Primary" : "Secondary"), value: sets($0.sets)) }
-                    if work.sources[selected] == nil { Text("No logged lift or WOD worked this muscle in the last \(days) days").foregroundStyle(Color.quiet) }
-                }
-            }
-            Section("Sets per muscle") {
-                ForEach(Muscle.allCases.sorted { (work.sets[$0] ?? 0, $1.name) > (work.sets[$1] ?? 0, $0.name) }) { muscle in
-                    Button { selected = selected == muscle ? nil : muscle } label: {
-                        HStack(spacing: 12) {
-                            Text(muscle.name).frame(width: 100, alignment: .leading)
-                            ProgressView(value: min(1, (work.sets[muscle] ?? 0) / work.target)).tint(.kliftRed)
-                            Text(sets(work.sets[muscle])).fontWeight(.medium).monospacedDigit().frame(width: 40, alignment: .trailing)
+                    list(work)
+                    if log.settings.bodyType != nil {
+                        Section {
+                            Picker("Body on the map", selection: bodyType(log)) {
+                                Text("Male").tag("male")
+                                Text("Female").tag("female")
+                            }
+                            .disabled(model.isBusy)
                         }
                     }
-                    .foregroundStyle(work.sets[muscle] == nil ? .secondary : .primary)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(muscle.name)
-                    .accessibilityValue("\(sets(work.sets[muscle])) sets")
-                    .accessibilityAddTraits(selected == muscle ? [.isButton, .isSelected] : .isButton)
-                }
-                if !work.unmapped.isEmpty {
-                    Text("Not counted, because no muscles are set: \(work.unmapped.joined(separator: ", "))").font(.footnote).foregroundStyle(Color.quiet)
                 }
             }
-            if log.settings.bodyType != nil {
-                Section {
-                    Picker("Body on the map", selection: bodyType) {
-                        Text("Male").tag("male")
-                        Text("Female").tag("female")
-                    }
-                    .disabled(model.isBusy)
+        }
+        .navigationTitle("Muscles")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func bodyType(_ log: Log) -> Binding<String> { Binding { log.settings.bodyType ?? "" } set: { type in Task { await model.setBodyType(type) } } }
+
+    private func map(_ log: Log, _ work: MuscleWork, onTap: @escaping (Muscle) -> Void) -> some View {
+        Section {
+            Picker("Period", selection: $days) { ForEach([7, 30, 90], id: \.self) { Text("\($0) days") } }.pickerStyle(.segmented)
+            if let type = log.settings.bodyType {
+                HStack(spacing: 24) { ForEach([true, false], id: \.self) { BodyMap(isMale: type == "male", isFront: $0, work: work, selected: selected, onTap: onTap) } }
+                    .frame(height: 290)
+                    .frame(maxWidth: .infinity)
+                HStack {
+                    Text("0")
+                    LinearGradient(colors: [.heat(0), .heat(1)], startPoint: .leading, endPoint: .trailing).frame(height: 8).clipShape(.capsule)
+                    Text("\(Int(work.target.rounded()))+ sets")
                 }
+                .font(.footnote).foregroundStyle(Color.quiet)
+                .accessibilityHidden(true)
+            } else {
+                Text("Which body should the map show? It is saved to your account.")
+                HStack {
+                    Button("Male") { bodyType(log).wrappedValue = "male" }
+                    Button("Female") { bodyType(log).wrappedValue = "female" }
+                }
+                .buttonStyle(.bordered)
+                .disabled(model.isBusy)
+            }
+        }
+        .listRowSeparator(.hidden)
+    }
+
+    private func list(_ work: MuscleWork) -> some View {
+        let ranked = work.ranked, rest = Muscle.allCases.filter { !ranked.contains($0) }
+        return Section {
+            if ranked.isEmpty { Text("Nothing worked a muscle in the last \(days) days").foregroundStyle(Color.quiet) }
+            ForEach(ranked) { muscle in
+                row(muscle, work).id(muscle.id)
+                if selected == muscle {
+                    ForEach(work.sources[muscle] ?? []) { source in
+                        InfoRow(title: source.name, detail: (source.isWod ? "WOD · " : "") + (source.isPrimary ? "Primary" : "Secondary, counted half"), value: sets(source.sets))
+                            .padding(.leading, 16)
+                    }
+                    NavigationLink("Weeks and exercises for \(muscle.name.lowercased())", value: Route.muscle(muscle)).padding(.leading, 16)
+                }
+            }
+            if !ranked.isEmpty, !rest.isEmpty { Text("Not worked: \(rest.map { $0.name.lowercased() }.formatted(.list(type: .and)))").foregroundStyle(Color.quiet).id("rest") }
+            if !work.unmapped.isEmpty { Text("Not counted, because no muscles are set: \(work.unmapped.joined(separator: ", "))").foregroundStyle(Color.quiet) }
+        } header: {
+            Text(ranked.isEmpty ? "Muscles worked" : "\(ranked.count) of \(Muscle.allCases.count) muscles worked")
+        } footer: {
+            Note {
+                Text("Working sets from your sessions, most first. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. A WOD counts as 3 to 6 sets: more when it is long or hard. Full red is 15 sets a week or more.")
             }
         }
     }
 
-    private func sets(_ value: Double?) -> String { plain(((value ?? 0) * 10).rounded() / 10) }
+    private func row(_ muscle: Muscle, _ work: MuscleWork) -> some View {
+        let count = work.sets[muscle] ?? 0, amount = "\(sets(count)) \(count == 1 ? "set" : "sets")", isOpen = selected == muscle
+        return Button { withAnimation { selected = isOpen ? nil : muscle } } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                    layout {
+                        Text(muscle.name).font(.headline)
+                        if !textSize.isAccessibilitySize { Spacer() }
+                        Text(amount).monospacedDigit().fontWeight(.medium)
+                    }
+                    ProgressView(value: min(1, count / work.target)).tint(.kliftRed)
+                }
+                Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet).rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
+            .contentShape(.rect)
+        }
+        .foregroundStyle(Color.primary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(muscle.name)
+        .accessibilityValue(amount + (isOpen ? ", open" : ""))
+        .accessibilityHint(isOpen ? "Closes it" : "Shows what worked it")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { withAnimation { selected = isOpen ? nil : muscle } }
+    }
+
+    private func sets(_ value: Double) -> String { plain((value * 10).rounded() / 10) }
 }

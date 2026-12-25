@@ -39,6 +39,11 @@ public struct MuscleWork: Sendable {
     public var target: Double { fullAt ?? Self.weeklyTarget * Double(days) / 7 }
     private var fullAt: Double?
 
+    /// The muscles that were worked, most sets first.
+    public var ranked: [Muscle] {
+        Muscle.allCases.filter { sets[$0] ?? 0 > 0 }.sorted { (sets[$1]!, $0.name) < (sets[$0]!, $1.name) }
+    }
+
     public init(_ log: Log, days: Int, until now: Date) {
         self.init(log, from: calendarDay(now, addingDays: 1 - days), to: calendarDay(now), days: days)
     }
