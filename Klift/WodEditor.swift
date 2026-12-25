@@ -7,6 +7,7 @@ struct WodEditor: View {
     @State private var isPicking = false
     @State private var isDiscarding = false
     @State private var isDeleting = false
+    @State private var isChoosingMuscles = false
 
     var body: some View {
         NavigationStack {
@@ -58,12 +59,28 @@ struct WodEditor: View {
                     Text(best.isEmpty ? "First time logging this one" : "Your best: " + best.map { "\($0.scaleName) \($0.score) (\(shortDay($0.performedOn)))" }.joined(separator: ", "))
                         .foregroundStyle(Color.quiet)
                 }
+                if wod.primaryMuscles != nil { // an older server doesn't know them
+                    Section("Muscles") {
+                        MuscleLines(muscles: wod.muscles)
+                        if wod.isCustom { Button("Change muscles", systemImage: "pencil") { isChoosingMuscles = true } }
+                    }
+                    .sheet(isPresented: $isChoosingMuscles) { MusclesView(name: wod.name, choice: wod.muscles) { await model.setMuscles($0, of: wod) } }
+                }
             } else {
                 Section {
                     TextField("Title", text: text(\.title))
                     TextField("Workout as written", text: text(\.text), axis: .vertical).lineLimit(3...10)
                     Picker("Scored by", selection: Binding { draft.type } set: { model.wodDraft?.type = $0 }) { ForEach(ScoreType.allCases) { Text($0.name).tag($0) } }
                     if draft.resultId == nil { Toggle("Save as a named WOD", isOn: Binding { draft.savesAsNamed } set: { model.wodDraft?.savesAsNamed = $0 }) }
+                }
+                Section {
+                    NavigationLink {
+                        Form { MuscleRows(muscles: Binding { model.wodDraft?.muscles ?? WorkedMuscles() } set: { model.wodDraft?.muscles = $0 }) }
+                            .navigationTitle("Muscles").navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        let names = Muscle.names(draft.muscles.primaryMuscles + draft.muscles.secondaryMuscles)
+                        InfoRow(title: "Muscles (optional)", detail: names.isEmpty ? "Choose them and this WOD counts on the body map" : names)
+                    }
                 }
             }
             Section("Score") {

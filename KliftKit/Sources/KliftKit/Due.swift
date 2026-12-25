@@ -24,18 +24,17 @@ public struct DueMuscles: Sendable {
             .sorted { (sets[$0] ?? 0, -(lately.sets[$0] ?? 0), $0.rawValue) < (sets[$1] ?? 0, -(lately.sets[$1] ?? 0), $1.rawValue) }.prefix(3))
 
         let due = muscles
-        func works(_ exercises: [Int]) -> [(muscle: Muscle, points: Double)] {
-            let done = Set(exercises).compactMap(log.exercise)
+        func works(_ done: [WorkedMuscles]) -> [(muscle: Muscle, points: Double)] {
             return due.map { muscle in
                 (muscle, done.reduce(0) { $0 + ($1.primaryMuscles.contains(muscle.rawValue) ? 1 : $1.secondaryMuscles.contains(muscle.rawValue) ? 0.5 : 0) })
             }.filter { $0.points > 0 }.sorted { $0.points > $1.points }
         }
-        let sessions = log.repeatable(at: now, limit: .max).map { ($0.name, Suggestion.Source.session($0), log.entries(in: $0.id).map(\.exercise.id)) }
-        let routines = log.routines.map { ($0.name, Suggestion.Source.routine($0), $0.items.compactMap(\.exerciseId)) }
+        let sessions = log.repeatable(at: now, limit: .max).map { ($0.name, Suggestion.Source.session($0), Set(log.entries(in: $0.id).map(\.exercise.id)).compactMap(log.exercise).map(\.muscles)) } // starting it again plans its lifts only
+        let routines = log.routines.map { ($0.name, Suggestion.Source.routine($0), Set($0.items.compactMap(\.exerciseId)).compactMap(log.exercise).map(\.muscles) + Set($0.items.compactMap(\.wodId)).compactMap(log.wod).map(\.muscles)) }
         var best: (rank: (Int, Double), suggestion: Suggestion)?
-        for (_, source, exercises) in routines + sessions { // sessions come oldest first: on a tie, the one done longest ago
+        for (_, source, muscles) in routines + sessions { // sessions come oldest first: on a tie, the one done longest ago
             // More of the due muscles first, then how much it works them
-            let found = works(exercises), rank = (found.count, found.reduce(0) { $0 + $1.points })
+            let found = works(muscles), rank = (found.count, found.reduce(0) { $0 + $1.points })
             if rank > best?.rank ?? (0, 0) { best = (rank, Suggestion(source: source, works: found.map(\.muscle))) }
         }
         suggestion = best?.suggestion

@@ -135,7 +135,7 @@ struct WeekView: View {
         } header: {
             Text("Muscles")
         } footer: {
-            Note { Text("Working sets. A muscle that only helps counts half. WODs don't count, because Klift doesn't know which muscles they work.") }
+            Note { Text("Working sets. A muscle that only helps counts half. A WOD counts as 3 to 6 sets: more when it is long or hard.") }
         }
     }
 }

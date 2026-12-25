@@ -62,17 +62,14 @@ public struct TrainingWeek: Sendable {
 
     /// 0 is this week, -1 last week.
     public init(_ log: Log, week: Int = 0, now: Date) {
-        let dates = thisWeek(now, addingWeeks: week), known = Dictionary(log.exercises.map { ($0.id, $0) }) { first, _ in first }
+        let dates = thisWeek(now, addingWeeks: week)
         let entries = log.entries.filter { dates.contains($0.performedOn) }, sessions = log.latestSessions.filter { dates.contains($0.performedOn) }
         var perDay: [String: [MuscleGroup: Double]] = [:]
-        for entry in entries {
-            let exercise = known[entry.exercise.id] ?? entry.exercise
-            let count = entry.sets.reduce(0.0) { $0 + ($1.isWarmup ? 0 : $1.side == nil ? 1 : 0.5) }
-            guard count > 0 else { continue }
+        for item in log.work(entries, log.results.filter { dates.contains($0.performedOn) }) {
             for group in MuscleGroup.allCases {
                 let keys = Set(group.muscles.map(\.rawValue))
-                let share = keys.isDisjoint(with: exercise.primaryMuscles) ? (keys.isDisjoint(with: exercise.secondaryMuscles) ? 0 : 0.5) : 1
-                if share > 0 { perDay[entry.performedOn, default: [:]][group, default: 0] += count * share }
+                let share = keys.isDisjoint(with: item.muscles.primaryMuscles) ? (keys.isDisjoint(with: item.muscles.secondaryMuscles) ? 0 : 0.5) : 1
+                if share > 0 { perDay[item.day, default: [:]][group, default: 0] += item.sets * share }
             }
         }
         func ranked(_ sets: [MuscleGroup: Double]) -> [MuscleGroup] {

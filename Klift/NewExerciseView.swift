@@ -21,7 +21,7 @@ struct NewExerciseView: View {
                 }
                 Toggle("One side at a time", isOn: $new.unilateral)
             }
-            MuscleRows(new: $new)
+            MuscleRows(muscles: $new.muscles)
         }
         .disabled(model.isBusy)
         .navigationTitle("New exercise")
@@ -37,15 +37,15 @@ struct NewExerciseView: View {
 }
 
 /// Tap a muscle to make it primary, secondary, or neither.
-private struct MuscleRows: View {
-    @Binding var new: NewExercise
+struct MuscleRows: View {
+    @Binding var muscles: WorkedMuscles
 
     var body: some View {
         Section {
             ForEach(Muscle.allCases) { muscle in
-                let role = new.isPrimary(muscle) ? "Primary" : new.isSecondary(muscle) ? "Secondary" : ""
-                Button { new.next(muscle) } label: {
-                    LabeledContent(muscle.name) { Text(role).fontWeight(new.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(new.isPrimary(muscle) ? Color.primary : Color.quiet) }
+                let role = muscles.isPrimary(muscle) ? "Primary" : muscles.isSecondary(muscle) ? "Secondary" : ""
+                Button { muscles.next(muscle) } label: {
+                    LabeledContent(muscle.name) { Text(role).fontWeight(muscles.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(muscles.isPrimary(muscle) ? Color.primary : Color.quiet) }
                 }
                 .tint(.primary)
             }
@@ -59,32 +59,39 @@ private struct MuscleRows: View {
     }
 }
 
-/// Changes the muscles of an exercise you made. The built-in ones come from Klift.
+/// Changes the muscles of an exercise or a WOD you made. The built-in ones come from Klift.
 struct MusclesView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var choice: NewExercise
-    private let exercise: Exercise
-
-    init(exercise: Exercise) {
-        self.exercise = exercise
-        _choice = State(initialValue: NewExercise(exercise))
-    }
+    let name: String
+    @State var choice: WorkedMuscles
+    let save: (WorkedMuscles) async -> Bool
 
     var body: some View {
         NavigationStack {
             Form {
                 if let problem = model.problem { Problem(problem) }
-                MuscleRows(new: $choice)
+                MuscleRows(muscles: $choice)
             }
             .disabled(model.isBusy)
-            .navigationTitle(exercise.name)
+            .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { if await model.setMuscles(choice, of: exercise.id) { dismiss() } } }.disabled(model.isBusy) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { if await save(choice) { dismiss() } } }.disabled(model.isBusy) }
             }
         }
         .onAppear { model.problem = nil }
+    }
+}
+
+/// The primary and secondary muscles as rows, or that there are none.
+struct MuscleLines: View {
+    let muscles: WorkedMuscles
+
+    var body: some View {
+        if muscles.isEmpty { Text("No muscles set") }
+        if !muscles.primaryMuscles.isEmpty { LabeledContent("Primary", value: Muscle.names(muscles.primaryMuscles)) }
+        if !muscles.secondaryMuscles.isEmpty { LabeledContent("Secondary", value: Muscle.names(muscles.secondaryMuscles)) }
     }
 }

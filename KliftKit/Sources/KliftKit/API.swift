@@ -120,7 +120,7 @@ public actor API {
         var draft = draft, made: Wod?
         _ = try draft.body() // say what is missing before anything is sent
         if draft.wodId == nil, draft.savesAsNamed, draft.resultId == nil {
-            let wod = try await createWod(name: draft.title.trimmed, type: draft.type, text: draft.text.trimmed)
+            let wod = try await createWod(name: draft.title.trimmed, type: draft.type, text: draft.text.trimmed, muscles: draft.muscles)
             draft.named(wod.id)
             made = wod
             try await keep(draft)
@@ -213,19 +213,22 @@ public actor API {
     public func deleteResult(_ id: UUID) async throws { try await delete("wod-results/\(id.uuidString.lowercased())") }
 
     /// One that was made before, but whose answer got lost, is found by its name.
-    private func createWod(name: String, type: ScoreType, text: String) async throws -> Wod {
-        struct Body: Encodable { let name: String; let scoreType: ScoreType; let description: String }
+    private func createWod(name: String, type: ScoreType, text: String, muscles: WorkedMuscles) async throws -> Wod {
+        struct Body: Encodable { let name: String; let scoreType: ScoreType; let description: String; let primaryMuscles, secondaryMuscles: [String] }
         do {
-            return try decode(try await write("POST", "wods", Body(name: name, scoreType: type, description: text)))
+            return try decode(try await write("POST", "wods", Body(name: name, scoreType: type, description: text, primaryMuscles: muscles.primaryMuscles, secondaryMuscles: muscles.secondaryMuscles)))
         } catch KliftError.notConfirmed {
             guard let made = try await log().wods.first(where: { $0.name == name && $0.category == "custom" }) else { throw KliftError.notConfirmed }
             return made
         }
     }
 
-    public func setMuscles(_ choice: NewExercise, of exercise: Int) async throws -> Exercise {
-        struct Body: Encodable { let primaryMuscles, secondaryMuscles: [String] }
-        return try decode(try await write("PUT", "exercises/\(exercise)/muscles", Body(primaryMuscles: choice.primaryMuscles, secondaryMuscles: choice.secondaryMuscles)))
+    public func setMuscles(_ choice: WorkedMuscles, of exercise: Exercise) async throws -> Exercise {
+        try decode(try await write("PUT", "exercises/\(exercise.id)/muscles", choice))
+    }
+
+    public func setMuscles(_ choice: WorkedMuscles, of wod: Wod) async throws -> Wod {
+        try decode(try await write("PUT", "wods/\(wod.id)/muscles", choice))
     }
 
     /// Every lift as CSV (klift ADR 0015).

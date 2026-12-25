@@ -35,11 +35,26 @@ private let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].f
 
     @Test func makesAnExerciseAndChangesItsMuscles() async throws {
         var new = NewExercise(name: "Klift test \(UUID().uuidString.prefix(8))")
-        new.next(.quads)
+        new.muscles.next(.quads)
         let made = try await api.create(new)
         #expect(made.custom && made.primaryMuscles == ["quads"])
-        new.next(.quads)
-        #expect(try await api.setMuscles(new, of: made.id).secondaryMuscles == ["quads"])
+        new.muscles.next(.quads)
+        #expect(try await api.setMuscles(new.muscles, of: made).secondaryMuscles == ["quads"])
         await #expect(throws: KliftError.refused("'\(made.name)' already exists")) { try await api.create(new) }
+    }
+
+    @Test func aClassWodAndANamedOneKeepTheirMuscles() async throws {
+        let log = try await api.log(), title = "Klift test \(UUID().uuidString.prefix(8))"
+        #expect(log.wods.filter { !$0.isCustom }.allSatisfy { !$0.muscles.primaryMuscles.isEmpty })
+        var draft = WodDraft(session: nil, today: calendarDay(.now))
+        (draft.title, draft.minutes) = (title, "5")
+        draft.muscles.next(.chest)
+        let once = try await api.save(draft, in: log) { _ in }
+        #expect(once.wod == nil && once.result.primaryMuscles == ["chest"])
+        draft.savesAsNamed = true
+        let named = try await api.save(draft, in: try await api.log()) { _ in }, wod = try #require(named.wod)
+        #expect(wod.primaryMuscles == ["chest"] && named.result.wodId == wod.id && named.result.primaryMuscles == [])
+        #expect(try await api.setMuscles(WorkedMuscles(primary: ["lats"], secondary: ["abs"]), of: wod).muscles == WorkedMuscles(primary: ["lats"], secondary: ["abs"]))
+        for result in [once.result, named.result] { try await api.deleteResult(result.id) }
     }
 }
