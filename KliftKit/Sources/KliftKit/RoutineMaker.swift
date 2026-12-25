@@ -13,6 +13,8 @@ public struct RoutineGroup: Codable, Equatable, Identifiable, Sendable {
     public let key: String
     public let name: String
     let muscles: [String]
+    /// Muscles that get something once the others had an exercise, at the end: calves on a leg day. Older servers don't send it.
+    let last: [String]?
     let picks: [Pick]
     public var id: String { key }
 }
@@ -111,15 +113,16 @@ public struct RoutineMaker: Equatable, Sendable {
 
         var muscles: [String] = []
         for muscle in groups.flatMap(\.muscles) where !muscles.contains(muscle) { muscles.append(muscle) }
+        let last = groups.flatMap { $0.last ?? [] }.filter { !muscles.contains($0) }
         let week = MuscleWork(log, days: 7, until: now).sets
         var room: [String: Double] = [:]
-        for key in muscles {
+        for key in muscles + last {
             let done = Muscle(rawValue: key).flatMap { week[$0] } ?? 0
             room[key] = min(Self.enoughSets, max(Self.fewestSets, Self.mostInAWeek - done))
             if room[key]! < Self.enoughSets, let muscle = Muscle(rawValue: key) { trainedLately.append((muscle, done)) }
         }
 
-        var sets: [String: Double] = [:], patterns = Set<String>(), time = 0.0
+        var sets: [String: Double] = [:], trained = Set<String>(), patterns = Set<String>(), time = 0.0
         func fits(_ exercise: Exercise, _ count: Int, _ cost: Double) -> Bool {
             guard time + cost <= Double(wish.minutes) + Self.minutesOverTime else { return false }
             return [(exercise.primaryMuscles, 1.0), (exercise.secondaryMuscles, 0.5)].allSatisfy { keys, weight in
@@ -127,9 +130,11 @@ public struct RoutineMaker: Equatable, Sendable {
             }
         }
         func next() -> (Item, RoutineGroup.Pick, Double)? {
+            let isWaiting = muscles.contains { muscle in !trained.contains(muscle) && picks.contains { known[$0.exerciseId]!.primaryMuscles.contains(muscle) } }
+            let now = muscles + (isWaiting ? [] : last)
             // First another kind of movement for the muscle with the fewest sets so far, then more of the same kind
             for again in [false, true] {
-                for muscle in muscles.enumerated().sorted(by: { (sets[$0.element] ?? 0, $0.offset) < (sets[$1.element] ?? 0, $1.offset) }).map(\.element) {
+                for muscle in now.enumerated().sorted(by: { (sets[$0.element] ?? 0, $0.offset) < (sets[$1.element] ?? 0, $1.offset) }).map(\.element) {
                     for pick in picks where patterns.contains(pick.pattern) == again && !items.contains(where: { $0.id == pick.exerciseId }) {
                         let exercise = known[pick.exerciseId]!
                         guard exercise.primaryMuscles.contains(muscle) else { continue }
@@ -147,9 +152,12 @@ public struct RoutineMaker: Equatable, Sendable {
             items.append(item)
             patterns.insert(pick.pattern)
             time += cost
+            trained.formUnion(item.exercise.primaryMuscles)
             for key in item.exercise.primaryMuscles { sets[key, default: 0] += Double(item.sets) }
             for key in item.exercise.secondaryMuscles { sets[key, default: 0] += Double(item.sets) / 2 }
         }
+        func isLast(_ item: Item) -> Bool { !Set(item.exercise.primaryMuscles).isDisjoint(with: last) && Set(item.exercise.primaryMuscles).isDisjoint(with: muscles) }
+        items = items.filter { !isLast($0) } + items.filter(isLast)
         minutes = Int(time.rounded())
         name = Self.name(groups, in: log)
     }

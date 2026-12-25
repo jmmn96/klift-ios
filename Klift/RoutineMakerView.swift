@@ -8,8 +8,9 @@ extension RoutineMaker.Setup {
 }
 
 /// "Make me a routine" (klift ADR 0047): a few taps, and the routine shows at once. The rules are in `RoutineMaker`. Nothing is saved here:
-/// it opens in the routine editor.
+/// it opens in the routine editor, or "Start now" saves it and opens the session.
 struct RoutineMakerView: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @AppStorage("makerSetup") private var setup = RoutineMaker.Setup.gym
     @AppStorage("makerMinutes") private var minutes = 45
@@ -17,6 +18,9 @@ struct RoutineMakerView: View {
     @AppStorage("makerOneSided") private var oneSided = false
     @State private var groups: Set<String> = []
     @State private var isNew: Bool
+    /// What "Start now" got done, for when it has to try again: the draft that was sent, then the saved routine.
+    @State private var sent: RoutineDraft?
+    @State private var saved: Routine?
     private let log: Log
     private let onMade: (RoutineDraft) -> Void
 
@@ -25,12 +29,16 @@ struct RoutineMakerView: View {
         _isNew = State(initialValue: RoutineMaker.looksNew(log))
     }
 
-    private var made: RoutineMaker {
-        RoutineMaker(.init(groups, minutes: minutes, setup: setup, isNew: isNew, noBarbell: setup == .gym && noBarbell, oneSided: oneSided), log: log, now: .now)
+    private var wish: RoutineMaker.Wish { .init(groups, minutes: minutes, setup: setup, isNew: isNew, noBarbell: setup == .gym && noBarbell, oneSided: oneSided) }
+
+    private func start(_ made: RoutineMaker) async {
+        if saved == nil { saved = await model.save(sent ?? RoutineDraft(made)) { sent = $0 } }
+        guard let saved, await model.start(saved) else { return }
+        dismiss()
     }
 
     var body: some View {
-        let made = made
+        let made = RoutineMaker(wish, log: log, now: .now)
         NavigationStack {
             Form {
                 Section("What do you want to train?") {
@@ -48,22 +56,36 @@ struct RoutineMakerView: View {
                 }
                 if !groups.isEmpty { result(made) }
             }
-            .safeAreaInset(edge: .bottom) {
-                if !made.items.isEmpty {
-                    Button { onMade(RoutineDraft(made)); dismiss() } label: {
-                        VStack(spacing: 2) {
-                            Text("Use this routine").font(.title3.weight(.semibold))
-                            Text("\(counted(made.items.count, "exercise")) · about \(duration(made.minutes))").font(.subheadline) // it can be below the screen
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                    }
-                        .mainAction().padding(.horizontal).padding(.bottom, 8)
-                }
-            }
+            .disabled(model.isBusy)
+            .safeAreaInset(edge: .bottom) { if !made.items.isEmpty { buttons(made) } }
+            .onChange(of: wish) { (sent, saved, model.problem) = (nil, nil, nil) }
+            .onAppear { model.problem = nil }
             .navigationTitle("Make me a routine")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(model.isBusy) } }
         }
+        .interactiveDismissDisabled(model.isBusy)
+    }
+
+    private func buttons(_ made: RoutineMaker) -> some View {
+        VStack(spacing: 8) {
+            if let problem = model.problem { Problem(problem).padding(12).background(.background, in: .rect(cornerRadius: 12)) }
+            HStack(spacing: 8) {
+                Button { Task { await start(made) } } label: {
+                    VStack(spacing: 2) {
+                        Text("Start now").font(.title3.weight(.semibold))
+                        Text("\(counted(made.items.count, "exercise")) · about \(duration(made.minutes))").font(.subheadline) // they can be below the screen
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                }
+                .mainAction()
+                Button { onMade(RoutineDraft(made)); dismiss() } label: { Text("Edit").font(.title3.weight(.semibold)).frame(minWidth: 56, minHeight: 40) }
+                    .controlSize(.large).filledAction()
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .disabled(model.isBusy)
+        }
+        .padding(.horizontal).padding(.bottom, 8)
     }
 
     @ViewBuilder private func result(_ made: RoutineMaker) -> some View {
@@ -88,7 +110,8 @@ struct RoutineMakerView: View {
                         ForEach(made.trainedLately, id: \.muscle) { muscle, sets in
                             Text("\(muscle.name) had \(plain(sets)) sets in the last 7 days, so this has fewer. Above about 20 a week, more sets add little.")
                         }
-                        Text("Take a weight you could lift 2 or 3 more times. For growth, train a muscle about twice a week. You can change everything on the next screen.")
+                        Text("Take a weight you could lift 2 or 3 more times. For growth, train a muscle about twice a week.")
+                        Text("Start now also saves it under Routines. Edit lets you change everything first.")
                         Text("This is for healthy adults. With an injury, an illness or a pregnancy, or under 18, ask a professional first.")
                     }
                 }
