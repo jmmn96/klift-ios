@@ -13,7 +13,7 @@ struct RunEditor: View {
                 form(draft)
                     .disabled(model.isBusy)
                     .scrollDismissesKeyboard(.interactively)
-                    .navigationTitle(draft.runId == nil ? "Log a run" : "Change run")
+                    .navigationTitle("\(draft.runId == nil ? "Log a" : "Change") \(draft.kind == .race ? "race" : "run")")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
@@ -37,6 +37,7 @@ struct RunEditor: View {
             Section {
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.runDraft?.day = calendarDay($0) }, in: ...Date.now, displayedComponents: .date)
                 Picker("Kind", selection: Binding { draft.kind } set: { model.runDraft?.kind = $0 }) { ForEach(RunKind.allCases) { Text($0 == .other ? "Other" : $0.name).tag($0) } }
+                if draft.kind == .race { TextField("Name of the race, such as Reading Half", text: text(\.title)) }
             }
             Section {
                 number("Distance in km", "8.2", \.distance, decimal: true)
@@ -96,7 +97,7 @@ struct RunRow: View {
                 KindIcon(symbol: "figure.run", isDone: true)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(title ?? run.kind.name).font(day == nil ? .body : .headline)
+                        Text(title ?? run.name).font(day == nil ? .body : .headline)
                         Spacer(minLength: 8)
                         if let day { Text(day).font(.subheadline).foregroundStyle(Color.quiet) } else { board(kilometres(run.distanceM)) }
                     }

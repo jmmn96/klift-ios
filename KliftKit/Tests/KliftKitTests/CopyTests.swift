@@ -27,8 +27,8 @@ import Testing
         let copy = LogCopy(folder: folder), file = folder.appending(path: "log-copy.json")
         try copy.save(try log())
         let text = try String(contentsOf: file, encoding: .utf8)
-        #expect(text.contains(#""version":4"#))
-        try text.replacingOccurrences(of: #""version":4"#, with: #""version":2"#).write(to: file, atomically: true, encoding: .utf8)
+        #expect(text.contains(#""version":5"#))
+        try text.replacingOccurrences(of: #""version":5"#, with: #""version":2"#).write(to: file, atomically: true, encoding: .utf8)
         #expect(copy.load() == nil)
     }
 }

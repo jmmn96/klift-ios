@@ -198,7 +198,7 @@ struct TrainingRows: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        ForEach(day.runs) { RunRow(run: $0, title: $0.kind.name, day: name) }
+        ForEach(day.runs) { RunRow(run: $0, title: $0.name, day: name) }
         ForEach(day.activities) { ActivityRow(activity: $0, day: name) }
         if showsPlans { ForEach(day.planned) { PlannedRow(workout: $0, log: log, day: showsDay ? name : nil) } }
     }

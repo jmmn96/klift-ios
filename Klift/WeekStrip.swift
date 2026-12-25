@@ -44,7 +44,7 @@ extension TrainingWeek.Day {
     /// "Monday 21 December, today, done: Snatch + squat"
     var spoken: String {
         let name = (calendarDate(day) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
-        let done = sessions.map(\.name) + runs.map(\.kind.name) + activities.map(\.name), plans = day >= calendarDay(.now) ? planned.map(\.body.name) : []
+        let done = sessions.map(\.name) + runs.map(\.name) + activities.map(\.name), plans = day >= calendarDay(.now) ? planned.map(\.body.name) : []
         return [name, day == calendarDay(.now) ? "today" : nil, done.isEmpty ? nil : "done: " + done.joined(separator: ", "), plans.isEmpty ? nil : "planned: " + plans.joined(separator: ", ")]
             .compactMap(\.self).joined(separator: ", ")
     }

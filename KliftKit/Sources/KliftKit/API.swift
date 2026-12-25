@@ -153,8 +153,8 @@ public actor API {
         let body = try draft.body()
         func replace(_ id: UUID) async throws -> Run { try decode(try await write("PUT", "runs/\(id.uuidString.lowercased())", body)) }
         if let id = draft.runId { return try await replace(id) }
-        let before = draft.before ?? Set(log.runs.map(\.id))
-        func arrived(_ log: Log) -> Run? { log.runs.first { !before.contains($0.id) && $0.source == "manual" } }
+        let before = draft.before ?? Set(log.allRuns.map(\.id))
+        func arrived(_ log: Log) -> Run? { log.allRuns.first { !before.contains($0.id) && $0.source == "manual" } }
         if draft.before != nil {
             if let made = arrived(try await self.log()) { return try await replace(made.id) }
         } else {
@@ -298,6 +298,7 @@ public actor API {
     struct EntryBody: Encodable { let sessionId: UUID; let exerciseId: Int; let notes: String; let sets: [LiftSet] }
 
     /// For the requests in other files.
+    func get<T: Decodable>(_ path: String) async throws -> T { try decode(try await read(try await request(path))) }
     func put<T: Decodable>(_ path: String, _ body: some Encodable) async throws -> T { try decode(try await write("PUT", path, body)) }
     func remove(_ path: String) async throws { try await delete(path) }
 

@@ -6,7 +6,7 @@ import Foundation
 public struct LogCopy: Sendable {
     private struct Kept: Codable { let version: Int; let log: Log }
     /// Raise it when `Log` changes shape. An older copy is then ignored.
-    private static let version = 4
+    private static let version = 5
 
     private let file: URL
     public init(folder: URL = .applicationSupportDirectory) { file = folder.appending(path: "log-copy.json") }
