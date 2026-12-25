@@ -30,7 +30,7 @@ extension KliftError: LocalizedError {
         case .signInFailed(let why): "Sign-in did not finish: \(why)"
         case .offline: "Klift can't be reached. Check your connection and try again."
         case .noAnswer: "Klift took too long to answer. Try again."
-        case .notConfirmed: "Klift didn't confirm that this was saved. It is still on your phone: tap Save again."
+        case .notConfirmed: "Klift didn't confirm that this was saved. It is still on your phone: try again."
         case .databaseAsleep: "The database is still waking up. Try again in a moment."
         case .server(let status): "The server answered with an error (\(status)). Try again."
         case .locked: "Klift can't read the lift you were logging yet. Unlock the iPhone and try again."

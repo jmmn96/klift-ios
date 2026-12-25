@@ -9,11 +9,13 @@ struct SetCell: View {
     let reps: String
     let isWarmup: Bool
     let state: State
+    /// The weight still has to be chosen: "BW" would be wrong for a dumbbell.
+    var isMissing = false
     var height = 60.0
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(weight > 0 ? plain(weight) : "BW").font(.system(size: height * 0.42, weight: .semibold).width(.condensed)).monospacedDigit()
+            Text(weight > 0 ? plain(weight) : isMissing ? "kg?" : "BW").font(.system(size: height * 0.42, weight: .semibold).width(.condensed)).monospacedDigit()
             Text("× \(reps.isEmpty ? "–" : reps)\(isWarmup ? " W" : "")").font(.caption2).monospacedDigit()
         }
         .lineLimit(1).minimumScaleFactor(0.6)
@@ -42,6 +44,8 @@ struct LiftBoard<Trailing: View>: View {
     let onTap: (Int) -> Void
     @ViewBuilder let trailing: Trailing
 
+    private func isMissing(_ weight: Double) -> Bool { weight == 0 && !isDone && exercise.hasWeight }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -55,8 +59,8 @@ struct LiftBoard<Trailing: View>: View {
             }
             LazyVGrid(columns: SetCell.columns(sets.count), spacing: 6) {
                 ForEach(Array(sets.enumerated()), id: \.offset) { index, set in
-                    Button { onTap(index) } label: { SetCell(weight: set.weight, reps: String(set.reps), isWarmup: set.isWarmup, state: isDone ? .done : index == current ? .current : .planned) }
-                        .accessibilityLabel("\(exercise.name), set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weight > 0 ? "\(plain(set.weight)) kg times " : "")\(set.reps)\(isDone ? "" : ", planned")")
+                    Button { onTap(index) } label: { SetCell(weight: set.weight, reps: String(set.reps), isWarmup: set.isWarmup, state: isDone ? .done : index == current ? .current : .planned, isMissing: isMissing(set.weight)) }
+                        .accessibilityLabel("\(exercise.name), set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weight > 0 ? "\(plain(set.weight)) kg times " : isMissing(set.weight) ? "no weight yet, times " : "")\(set.reps)\(isDone ? "" : ", planned")")
                 }
             }
             .buttonStyle(.plain)

@@ -112,7 +112,8 @@ struct SetFocus: View {
             LazyVGrid(columns: SetCell.columns(sets.count), spacing: 6) {
                 ForEach(sets, id: \.element.id) { index, set in
                     cell(index, set) {
-                        SetCell(weight: parseNumber(set.weight) ?? 0, reps: set.reps, isWarmup: set.isWarmup, state: set.isDone ? .done : set.id == current.id ? .current : .planned, height: 48)
+                        SetCell(weight: parseNumber(set.weight) ?? 0, reps: set.reps, isWarmup: set.isWarmup, state: set.isDone ? .done : set.id == current.id ? .current : .planned,
+                                isMissing: set.weight.trimmingCharacters(in: .whitespaces).isEmpty && exercise.hasWeight, height: 48)
                     }
                 }
             }
