@@ -302,7 +302,9 @@ final class AppModel: LiftActions {
     }
 
     /// Starts a session now, or adds one for an earlier day. A plan lists what to do in it.
-    func startSession(title: String, on day: String? = nil, plan items: [PlanItem] = []) async {
+    /// True when the session is there.
+    @discardableResult
+    func startSession(title: String, on day: String? = nil, plan items: [PlanItem] = []) async -> Bool {
         await run {
             let known = Set(self.log?.sessions.map(\.id) ?? [])
             let session: TrainingSession
@@ -326,9 +328,10 @@ final class AppModel: LiftActions {
         await startSession(title: session.title, plan: log.planToRepeat(session.id))
     }
 
-    func start(_ routine: Routine) async {
-        guard let log else { return }
-        await startSession(title: routine.name, plan: log.plan(of: routine))
+    @discardableResult
+    func start(_ routine: Routine) async -> Bool {
+        guard let log else { return false }
+        return await startSession(title: routine.name, plan: log.plan(of: routine))
     }
 
     func start(_ suggestion: DueMuscles.Suggestion) async {
@@ -616,6 +619,18 @@ final class AppModel: LiftActions {
             self.log?.put(routine)
             self.routineDraft = nil
         }
+    }
+
+    /// Saves a routine without opening the editor. `keep` gets the draft with a mark, so that trying again doesn't make a second one.
+    func save(_ draft: RoutineDraft, keep: @escaping @MainActor (RoutineDraft) -> Void) async -> Routine? {
+        var saved: Routine?
+        await run {
+            guard let log = self.log else { return }
+            let routine = try await self.api.save(draft, in: log) { marked in await MainActor.run { keep(marked) } }
+            self.log?.put(routine)
+            saved = routine
+        }
+        return saved
     }
 
     func deleteRoutine(_ id: UUID) async {

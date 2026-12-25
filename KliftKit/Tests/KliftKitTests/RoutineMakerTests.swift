@@ -78,11 +78,22 @@ import Testing
         #expect(lines(make(rows, ["back"], noBarbell: true))[1] == "Single-arm DB row 3 × 10 each side" && lines(make(rows, ["back"]))[1] == "Seated cable row 3 × 10")
     }
 
-    @Test func legsWithMachines() throws {
+    @Test func legsWithMachinesAndCalvesLast() throws {
         let log = try log()
+        #expect(lines(make(log, ["legs"])) == ["Back squat 3 × 10", "Romanian deadlift 3 × 10", "Leg extension 2 × 12", "Glute bridge 2 × 15", "Calf raise 2 × 12"])
+        #expect(lines(make(log, ["legs"], isNew: true)) == ["Leg press 2 × 10", "DB Romanian deadlift 2 × 10", "Leg extension 2 × 12", "Leg curl 2 × 12", "Calf raise 2 × 12"])
+        #expect(lines(make(log, ["legs"], 60, .dumbbells)).allSatisfy { !$0.hasPrefix("Leg ") && !$0.hasPrefix("Calf") })
+        // with another group too: last of all, and never before every muscle of both groups had an exercise
+        let both = make(log, ["legs", "chest"], 60)
+        #expect(both.items.last?.exercise.name == "Calf raise" && lines(both).contains("Bench press 3 × 10"))
+        #expect(!lines(make(log, ["glutes"], 60)).contains { $0.hasPrefix("Calf") })
+    }
+
+    @Test func aServerWithoutLastMuscles() throws {
+        let older = Self.list.replacingOccurrences(of: #""last":["calves"],"#, with: "").replacingOccurrences(of: #""last":[],"#, with: "")
+        #expect(older != Self.list && !older.contains(#""last""#))
+        let log = try API.decoder.decode(Log.self, from: Data(#"{"bests":{},\#(rest),\#(older.dropFirst().dropLast()),"sessions":[],"entries":[],"results":[]}"#.utf8))
         #expect(lines(make(log, ["legs"])) == ["Back squat 3 × 10", "Romanian deadlift 3 × 10", "Leg extension 2 × 12", "Leg curl 2 × 12", "Glute bridge 2 × 15"])
-        #expect(lines(make(log, ["legs"], isNew: true)).prefix(4) == ["Leg press 2 × 10", "DB Romanian deadlift 2 × 10", "Leg extension 2 × 12", "Leg curl 2 × 12"])
-        #expect(!lines(make(log, ["legs"], 60, .dumbbells)).contains { $0.hasPrefix("Leg ") })
     }
 
     @Test func oneArmOrLegAtATime() throws {
@@ -147,6 +158,11 @@ import Testing
         let sets = [PlannedSets(sets: 1, reps: 10, weightKg: nil, isWarmup: true), PlannedSets(sets: 2, reps: planned, weightKg: nil, isWarmup: false)].sets(for: squat, lastTime: last)
         #expect(sets.map(\.weight) == ["60", weight, weight]) // a warm-up follows as before
         #expect([PlannedSets(sets: 1, reps: planned, weightKg: 80, isWarmup: false)].sets(for: squat, lastTime: last).map(\.weight) == ["80"])
+    }
+
+    @Test func whatNeedsAWeight() throws {
+        let needs = try log().exercises.filter(\.hasWeight).map(\.name)
+        #expect(["DB bench press", "Leg press", "Triceps pushdown", "Goblet squat"].allSatisfy(needs.contains) && !needs.contains("Push-up") && !needs.contains("Back extension"))
     }
 
     @Test func anOlderCopyOrServerHasNoGroups() throws {
