@@ -3,7 +3,7 @@ import SwiftUI
 import WebKit
 
 /// Still pictures of the lifts, for lists. The web app's own drawing code makes them, in a web view nobody sees
-/// (klift ADR 0032), once a day. They are kept in the caches folder, so they show without a connection too.
+/// (klift ADR 0032), once a day and after an update of the app. They are kept in the caches folder, so they show without a connection too.
 @Observable
 final class Drawings: NSObject, WKScriptMessageHandler {
     static let shared = Drawings()
@@ -11,6 +11,7 @@ final class Drawings: NSObject, WKScriptMessageHandler {
     private(set) var pictures: [String: UIImage] = [:]
     @ObservationIgnored private var view: WKWebView?
     private let folder = URL.cachesDirectory.appending(path: "drawings")
+    private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
 
     override private init() {
         super.init()
@@ -21,7 +22,8 @@ final class Drawings: NSObject, WKScriptMessageHandler {
 
     func update(_ exercises: [Exercise], from web: URL) {
         let last = UserDefaults.standard.double(forKey: "drawingsDate")
-        guard view == nil, Date.now.timeIntervalSince1970 - last > 86_400 || pictures.isEmpty else { return }
+        let isUpdated = UserDefaults.standard.string(forKey: "drawingsBuild") != build
+        guard view == nil, isUpdated || Date.now.timeIntervalSince1970 - last > 86_400 || pictures.isEmpty else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "picture")
@@ -32,7 +34,10 @@ final class Drawings: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: String], let name = body["name"] else {
-            if message.body as? Bool == true { UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "drawingsDate") }
+            if message.body as? Bool == true {
+                UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "drawingsDate")
+                UserDefaults.standard.set(build, forKey: "drawingsBuild")
+            }
             view?.configuration.userContentController.removeAllScriptMessageHandlers()
             view = nil // done, or no connection: another time
             return
