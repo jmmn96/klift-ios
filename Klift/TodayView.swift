@@ -118,7 +118,7 @@ struct TodayView: View {
                         .frame(height: 190).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    if due.muscles.isEmpty { Text(log.entries.isEmpty && log.results.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week").font(.headline) }
+                    if due.muscles.isEmpty { Text(log.entries.isEmpty && log.results.isEmpty && log.runs.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week").font(.headline) }
                     ForEach(due.muscles) { muscle in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(muscle.name).font(.headline)

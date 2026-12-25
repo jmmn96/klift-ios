@@ -44,7 +44,7 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
         let week = TrainingWeek(log, now: noon)
         #expect(week.days.map(\.isTrained) == [true, true, false, false, true, true, false]) // the 21st and the 25th have a session
         #expect(week.trainedDays == 4 && week.runs == 2 && week.runM == 29_000 && week.minutes == 60)
-        #expect(week.days[3].planned.count == 1 && week.days[6].planned.count == 1 && week.groups.isEmpty)
+        #expect(week.days[3].planned.count == 1 && week.days[6].planned.count == 1 && week.groups.map(\.group) == [.legs])
         #expect(TrainingWeek(log, week: -1, now: noon).trainedDays == 0 && log.firstWeek(now: noon) == -2)
         #expect(log.lastWeek(now: noon) == 4)
     }

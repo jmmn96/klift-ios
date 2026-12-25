@@ -35,7 +35,7 @@ struct MuscleView: View {
                     .padding(.vertical, 8)
                 }
                 Section("What worked it") {
-                    ForEach(work.sources[muscle] ?? []) { InfoRow(title: $0.name, detail: [$0.isWod ? "WOD" : nil, $0.isPrimary ? nil : "Counted half"].compactMap(\.self).joined(separator: " · "), value: plain(($0.sets * 10).rounded() / 10)) }
+                    ForEach(work.sources[muscle] ?? []) { InfoRow(title: $0.name, detail: [$0.kind.label, $0.isPrimary ? nil : "Counted half"].compactMap(\.self).joined(separator: " · "), value: plain(($0.sets * 10).rounded() / 10)) }
                     if work.sources[muscle] == nil { Text("Nothing in the last 7 days").foregroundStyle(Color.quiet) }
                 }
                 Section("Exercises for it") {

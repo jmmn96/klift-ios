@@ -16,14 +16,20 @@ public enum Muscle: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Working sets per muscle (klift ADR 0014): a primary muscle counts 1, a secondary ½, a set on one side ½. Warm-ups don't count.
-/// A WOD counts as 3 to 6 sets (klift ADR 0048): `Log.sets(of:)`.
+/// A WOD counts as 3 to 6 sets (klift ADR 0048), a run as up to 4 (klift ADR 0051): `Log.sets(of:)`.
 public struct MuscleWork: Sendable {
     public struct Source: Identifiable, Sendable {
         public let name: String
         public internal(set) var sets: Double
         public let isPrimary: Bool
-        public let isWod: Bool
-        public var id: String { (isWod ? "wod " : "lift ") + name }
+        public let kind: Kind
+        public var id: String { "\(kind) \(name)" }
+    }
+
+    public enum Kind: Sendable {
+        case lift, wod, run
+        /// What a list says next to its name. A lift needs nothing.
+        public var label: String? { switch self { case .lift: nil; case .wod: "WOD"; case .run: "Run" } }
     }
 
     /// Working sets a week that count as full red.
@@ -49,12 +55,14 @@ public struct MuscleWork: Sendable {
     }
 
     init(_ log: Log, from: String, to: String, days: Int) {
-        self.init(log.work(log.entries.filter { (from...to).contains($0.performedOn) }, log.results.filter { (from...to).contains($0.performedOn) }), days: days)
+        let range = from...to
+        self.init(log.work(log.entries.filter { range.contains($0.performedOn) }, log.results.filter { range.contains($0.performedOn) },
+                           log.runs.filter { range.contains($0.performedOn) }), days: days)
     }
 
-    /// The work of one session alone.
+    /// The work of one session alone. A run is never in one.
     public init(_ log: Log, session: UUID) {
-        self.init(log.work(log.entries(in: session), log.results(in: session)), days: 1)
+        self.init(log.work(log.entries(in: session), log.results(in: session), []), days: 1)
         fullAt = max(3, sets.values.max() ?? 0)
     }
 
@@ -67,7 +75,7 @@ public struct MuscleWork: Sendable {
             }
             for (keys, weight) in [(item.muscles.primaryMuscles, 1.0), (item.muscles.secondaryMuscles, 0.5)] {
                 for muscle in keys.compactMap(Muscle.init) {
-                    let source = Source(name: item.name, sets: item.sets * weight, isPrimary: weight == 1, isWod: item.isWod)
+                    let source = Source(name: item.name, sets: item.sets * weight, isPrimary: weight == 1, kind: item.kind)
                     sets[muscle, default: 0] += source.sets
                     if let i = sources[muscle]?.firstIndex(where: { $0.id == source.id }) {
                         sources[muscle]![i].sets += source.sets
@@ -81,16 +89,19 @@ public struct MuscleWork: Sendable {
     }
 }
 
-/// One lift or WOD that was done, as work for the muscles.
+/// One lift, WOD or run that was done, as work for the muscles.
 struct Work {
     let name: String
     let day: String
     let sets: Double
     let muscles: WorkedMuscles
-    let isWod: Bool
+    let kind: MuscleWork.Kind
 }
 
 extension Log {
+    /// The same as "Run" in `app/wod_muscles.py` in klift.
+    private static let runMuscles = WorkedMuscles(primary: ["quads", "calves"], secondary: ["glutes", "hamstrings"])
+
     /// 3, or 4 for a hard one (RPE 8.5 or more). Above that it follows the time, 3 for every 30 minutes, up to 6. The time is the one it
     /// took, else the time cap of the named WOD. Not known: no more than the 3 or 4.
     public func sets(of result: WodResult) -> Double {
@@ -98,12 +109,19 @@ extension Log {
         return min(6, max((result.rpe ?? 0) >= 8.5 ? 4 : 3, Double(seconds ?? 0) / 600))
     }
 
-    func work(_ entries: [Entry], _ results: [WodResult]) -> [Work] {
+    /// By its time: 1 for every 30 minutes, up to 3. A hard one (tempo, intervals, a race, or RPE 8.5 or more) 2, up to 4.
+    public func sets(of run: Run) -> Double {
+        let isHard = [.tempo, .intervals, .race].contains(run.kind) || (run.rpe ?? 0) >= 8.5
+        return isHard ? min(4, Double(run.durationS) / 900) : min(3, Double(run.durationS) / 1800)
+    }
+
+    func work(_ entries: [Entry], _ results: [WodResult], _ runs: [Run]) -> [Work] {
         let known = Dictionary(exercises.map { ($0.id, $0) }) { first, _ in first }
         return entries.compactMap { entry in
             let exercise = known[entry.exercise.id] ?? entry.exercise
             let count = entry.sets.reduce(0.0) { $0 + ($1.isWarmup ? 0 : $1.side == nil ? 1 : 0.5) }
-            return count > 0 ? Work(name: exercise.name, day: entry.performedOn, sets: count, muscles: exercise.muscles, isWod: false) : nil
-        } + results.map { Work(name: $0.title, day: $0.performedOn, sets: sets(of: $0), muscles: muscles(of: $0), isWod: true) }
+            return count > 0 ? Work(name: exercise.name, day: entry.performedOn, sets: count, muscles: exercise.muscles, kind: .lift) : nil
+        } + results.map { Work(name: $0.title, day: $0.performedOn, sets: sets(of: $0), muscles: muscles(of: $0), kind: .wod) }
+            + runs.map { Work(name: $0.kind.name, day: $0.performedOn, sets: sets(of: $0), muscles: Self.runMuscles, kind: .run) }
     }
 }
