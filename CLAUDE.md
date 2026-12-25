@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048 and 0050 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050 and 0051 first.
 
 ## Rules
 
@@ -47,6 +47,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `RoutineMaker.choices` gives up to eight for the same answers (klift ADR 0050), always the same ones: `Dice`, never `shuffled()`. Open it with
   `model.isMakingRoutine`, from Today and from Library.
   `routine-groups.json` in the tests is that list: make it again when the list changes.
+- A run counts for the quads and calves, and half for the glutes and hamstrings (klift ADR 0051): 1 set for every 30 minutes, up to 3; a hard one 2, up to 4.
+  `Log.sets(of:)` for a run, the same as `runSets` in `web/app.js`. The check-in doesn't count runs as leg work.
 - A WOD counts as 3 to 6 sets for its muscles (klift ADR 0048), by `Log.sets(of:)`, the same as `wodSets` in `web/app.js`. `Log.work` turns lifts and WODs into `Work`, and everything that counts muscles uses it.
   Ask `Log.muscles(of:)` for a result: a named WOD has its own, a class WOD has them in its result. Nil = a server that doesn't know them.
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.

@@ -85,12 +85,31 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
         let log = try API.decoder.decode(Log.self, from: Data(json.utf8)), work = MuscleWork(log, days: 7, until: noon)
         #expect(work.sets == [.quads: 9, .lats: 10.5, .abs: 4.5, .chest: 3])
         #expect(work.ranked == [.lats, .quads, .abs, .chest]) // most first, and none that did nothing
-        #expect(work.sources[.lats]?.map(\.name) == ["Fran", "Class"] && work.sources[.lats]?.allSatisfy(\.isWod) == true)
+        #expect(work.sources[.lats]?.map(\.name) == ["Fran", "Class"] && work.sources[.lats]?.allSatisfy { $0.kind == .wod } == true)
         #expect(work.unmapped == ["Monday"])
         #expect(MuscleWork(log, session: UUID(uuidString: monday)!).sets == work.sets && MuscleWork(log, days: 4, until: noon).sets.isEmpty)
         #expect(DueMuscles(log, now: noon).muscles == [.chest, .abs])
         let week = TrainingWeek(log, now: noon)
         #expect(week.groups.map(\.group) == [.back, .legs, .core, .chest] && week.groups.map(\.sets) == [10.5, 9, 4.5, 3] && week.sets == 0)
+    }
+
+    @Test func aRunCountsForTheLegsByItsTime() throws {
+        func run(_ n: Int, _ minutes: Int, _ kind: String = "easy", rpe: String = "null", on day: String = "2026-12-22") -> String {
+            #"{"id":"00000000-0000-0000-0002-00000000000\#(n)","performed_on":"\#(day)","started_at":null,"distance_m":8000,"duration_s":\#(minutes * 60),"kind":"\#(kind)","ascent_m":null,"avg_hr":null,"rpe":\#(rpe),"notes":"","source":"manual","external_id":null,"created_at":"2026-12-22T10:00:00Z"}"#
+        }
+        func log(_ runs: [String]) throws -> Log {
+            try API.decoder.decode(Log.self, from: Data(logJSON([]).replacingOccurrences(of: #""runs":[]"#, with: #""runs":[\#(runs.joined(separator: ","))]"#).utf8))
+        }
+        let all = try log([run(1, 45), run(2, 90, "long"), run(3, 150, "long"), run(4, 45, "tempo"), run(5, 90, "race"), run(6, 30, rpe: "9"), run(7, 30, "other", rpe: "8")])
+        #expect(all.runs.map(all.sets) == [1.5, 3, 3, 3, 4, 2, 1])
+        // The week of someone who runs three times: 40 easy, 40 tempo, 90 long
+        let week = try log([run(1, 40), run(2, 40, "tempo", on: "2026-12-23"), run(3, 90, "long", on: "2026-12-24"), run(4, 60, on: "2026-12-10")])
+        let work = MuscleWork(week, days: 7, until: noon)
+        #expect(work.ranked == [.calves, .quads, .glutes, .hamstrings] && abs((work.sets[.quads] ?? 0) - 7) < 0.001 && abs((work.sets[.glutes] ?? 0) - 3.5) < 0.001)
+        #expect(work.sources[.quads]?.map(\.name) == ["Long run", "Tempo run", "Easy run"] && work.sources[.quads]?.first?.kind.label == "Run")
+        let days = TrainingWeek(week, now: noon)
+        #expect(days.groups.map(\.group) == [.legs] && days.groups[0].days == 3 && days.sets == 0 && days.days[1].groups == [.legs])
+        #expect(DueMuscles(week, now: noon).muscles == [.glutes, .hamstrings, .calves]) // running alone is not enough work for the legs; three are named
     }
 
     @Test func aLongOrHardWodIsMoreSets() throws {

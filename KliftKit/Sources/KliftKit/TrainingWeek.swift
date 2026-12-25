@@ -65,7 +65,7 @@ public struct TrainingWeek: Sendable {
         let dates = thisWeek(now, addingWeeks: week)
         let entries = log.entries.filter { dates.contains($0.performedOn) }, sessions = log.latestSessions.filter { dates.contains($0.performedOn) }
         var perDay: [String: [MuscleGroup: Double]] = [:]
-        for item in log.work(entries, log.results.filter { dates.contains($0.performedOn) }) {
+        for item in log.work(entries, log.results.filter { dates.contains($0.performedOn) }, log.runs.filter { dates.contains($0.performedOn) }) {
             for group in MuscleGroup.allCases {
                 let keys = Set(group.muscles.map(\.rawValue))
                 let share = keys.isDisjoint(with: item.muscles.primaryMuscles) ? (keys.isDisjoint(with: item.muscles.secondaryMuscles) ? 0 : 0.5) : 1
