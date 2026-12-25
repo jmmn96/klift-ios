@@ -32,10 +32,22 @@ final class KliftTests: XCTestCase {
         // Then the suggestion, because nothing is planned, and the muscles that are due
         XCTAssert(button(startingWith: "Start Pull day").isHittable)
         scrollTo(button(containing: "of 15 sets"))
-        XCTAssert(app.staticTexts["Due"].exists)
+        XCTAssert(app.buttons["Due"].exists)
         button(containing: "of 15 sets").tap()
+        // The body, then every worked muscle, most first. One opens in place and shows its lifts and WODs
+        XCTAssert(any(containing: "muscles worked").waitForExistence(timeout: 5))
+        shot("s1 muscles")
+        app.buttons["Quads"].firstMatch.tap()
+        XCTAssert(any(containing: "Fran").waitForExistence(timeout: 5))
+        XCTAssert(any(containing: "Back squat").exists)
+        shot("s2 what worked it")
+        let more = button(startingWith: "Weeks and exercises for quads")
+        scrollTo(more)
+        more.tap()
         XCTAssert(app.staticTexts["Sets a week"].waitForExistence(timeout: 5))
         shot("s muscle")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(any(containing: "muscles worked").waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
 
         openTab("Library")

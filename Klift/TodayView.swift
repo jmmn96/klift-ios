@@ -37,7 +37,18 @@ struct TodayView: View {
                 // After the card: above it, Start was under the tab bar for everyone who hasn't answered yet
                 if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
                 alsoToday(log)
-                Section("Due") { body(due, log) }.listRowSeparator(.hidden)
+                Section { body(due, log) } header: {
+                    Button { model.todayPath.append(.muscles) } label: {
+                        HStack(spacing: 4) {
+                            Text("Due")
+                            Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Color.quiet).accessibilityHidden(true)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows every muscle and what worked it")
+                }
+                .listRowSeparator(.hidden)
                 if log.showsRuns { schedule(log) }
                 if let record = log.latestRecord {
                     Section("Latest record") {
@@ -90,7 +101,7 @@ struct TodayView: View {
         }
     }
 
-    /// The last 7 days on the body, next to the muscles that had little work.
+    /// The last 7 days on the body, next to the muscles that had little work. A tap shows them all, and what worked them.
     @ViewBuilder private func body(_ due: DueMuscles, _ log: Log) -> some View {
         if log.settings.bodyType == nil {
             Text("Which body should the map show? It is saved to your account.").foregroundStyle(Color.quiet)
@@ -100,30 +111,26 @@ struct TodayView: View {
             }
             .buttonStyle(.bordered)
         }
-        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 20))
-        layout {
-            if let type = log.settings.bodyType {
-                HStack(spacing: 10) {
-                    ForEach([true, false], id: \.self) { isFront in
-                        BodyMap(isMale: type == "male", isFront: isFront, work: due.week) { model.todayPath.append(.muscle($0)) }
-                    }
+        NavigationLink(value: Route.muscles) {
+            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 20))
+            layout {
+                if let type = log.settings.bodyType {
+                    HStack(spacing: 10) { ForEach([true, false], id: \.self) { BodyMap(isMale: type == "male", isFront: $0, work: due.week) { _ in } } }
+                        .frame(height: 190).allowsHitTesting(false).accessibilityHidden(true)
                 }
-                .frame(height: 190)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                if due.muscles.isEmpty { Text(log.entries.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week").font(.headline) }
-                ForEach(due.muscles) { muscle in
-                    Button { model.todayPath.append(.muscle(muscle)) } label: {
+                VStack(alignment: .leading, spacing: 12) {
+                    if due.muscles.isEmpty { Text(log.entries.isEmpty && log.results.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week").font(.headline) }
+                    ForEach(due.muscles) { muscle in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(muscle.name).font(.headline)
                             Text("\(plain(((due.week.sets[muscle] ?? 0) * 10).rounded() / 10)) of \(Int(due.week.target)) sets").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                        .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
         }
     }
 

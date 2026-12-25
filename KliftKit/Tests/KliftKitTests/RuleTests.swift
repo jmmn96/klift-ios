@@ -70,6 +70,7 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
         let work = MuscleWork(log, days: 7, until: noon)
         #expect(work.sets == [.quads: 2, .abs: 1])
         #expect(work.sources[.abs]?.first?.isPrimary == false)
+        #expect(MuscleWork(log, days: 4, until: noon).ranked.isEmpty)
         #expect(MuscleWork(log, days: 4, until: noon).sets.isEmpty) // the 21st is 4 days before the 25th
         #expect(!MuscleWork(log, days: 5, until: noon).sets.isEmpty)
     }
@@ -83,6 +84,7 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
         let json = logJSON([], results: results).replacingOccurrences(of: #""time_cap_s":null"#, with: #""time_cap_s":null,"primary_muscles":["quads","lats"],"secondary_muscles":["abs"]"#)
         let log = try API.decoder.decode(Log.self, from: Data(json.utf8)), work = MuscleWork(log, days: 7, until: noon)
         #expect(work.sets == [.quads: 9, .lats: 10.5, .abs: 4.5, .chest: 3])
+        #expect(work.ranked == [.lats, .quads, .abs, .chest]) // most first, and none that did nothing
         #expect(work.sources[.lats]?.map(\.name) == ["Fran", "Class"] && work.sources[.lats]?.allSatisfy(\.isWod) == true)
         #expect(work.unmapped == ["Monday"])
         #expect(MuscleWork(log, session: UUID(uuidString: monday)!).sets == work.sets && MuscleWork(log, days: 4, until: noon).sets.isEmpty)
