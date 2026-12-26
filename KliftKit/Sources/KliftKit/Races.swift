@@ -10,6 +10,11 @@ public struct CityRace: Codable, Identifiable, Equatable, Sendable {
     public let name, place: String
     public let distancesM: [Int]
     public let url: URL
+    /// The last day to enter, and if that is only the organiser's usual rule (klift ADR 0054). Nil when they don't say it, or for a server that doesn't know it.
+    public let closesOn: String?
+    public let closesUsually: Bool?
+    /// "open", "full" or "later", on the day Klift checked. Ask `entry(now:)`.
+    public let entries: String?
 
     /// Hours and minutes there.
     public var start: DateComponents? {

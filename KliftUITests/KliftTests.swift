@@ -536,6 +536,86 @@ final class KliftTests: XCTestCase {
         shot("9 on the board")
     }
 
+    /// A race whose entries close within a week: the reminder, the banner on Today, and a race that is full (klift ADR 0054)
+    @MainActor
+    func testRaceReminder() async throws {
+        try await seedRuns(plans: false)
+        let list = try await send("GET", "races"), races = try XCTUnwrap(list["races"] as? [[String: Any]]), cities = try XCTUnwrap(list["cities"] as? [[String: Any]])
+        func text(_ race: [String: Any], _ key: String) -> String { race[key] as? String ?? "" }
+        let open = races.filter { text($0, "entries") == "open" && text($0, "held_on") > day(0) }
+        guard let soon = open.first(where: { text($0, "closes_on") >= day(0) && text($0, "closes_on") <= day(7) }), let full = races.first(where: { text($0, "entries") == "full" && text($0, "held_on") > day(0) })
+        else { throw XCTSkip("no race closes within a week: go through app/races.py") }
+        var shown = 0 // the month: it stays when the city changes
+        func choose(_ race: [String: Any]) throws {
+            scrollUpTo(button(startingWith: "City"))
+            button(startingWith: "City").tap()
+            app.buttons[text(try XCTUnwrap(cities.first { text($0, "id") == text(race, "city") }), "name")].tap()
+            // the rows are below the screen on an iPhone SE, so count the months
+            let first = Calendar.current.dateInterval(of: .month, for: .now)!.start, on = try Date(text(race, "held_on"), strategy: .iso8601.year().month().day())
+            let month = Calendar.current.dateComponents([.month], from: first, to: on).month ?? 0
+            for _ in 0..<abs(month - shown) { app.buttons[month > shown ? "Later month" : "Earlier month"].tap() }
+            shown = month
+            let row = button(startingWith: text(race, "name"))
+            scrollTo(row)
+            row.tap()
+        }
+        try launch()
+        XCTAssertFalse(any(containing: "Entries close").exists)
+        openTab("Run")
+        app.segmentedControls.buttons["Races"].tap()
+        XCTAssert(any(containing: "Choose a city").waitForExistence(timeout: 10))
+        try choose(full)
+        XCTAssert(any(containing: "Full. Some races").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Remind me before entries close"].exists)
+        sleep(1)
+        shot("1 full")
+        try choose(soon)
+        let remind = app.buttons["Remind me before entries close"]
+        XCTAssert(remind.waitForExistence(timeout: 5))
+        scrollTo(remind)
+        shot("2 open")
+        remind.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"] // asked once
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        XCTAssert(any(containing: "On Today until entries close").waitForExistence(timeout: 5))
+        XCTAssertFalse(remind.exists)
+        shot("3 reminder on")
+
+        openTab("Today")
+        let banner = button(containing: text(soon, "name")), close = button(startingWith: "Close the reminder for")
+        XCTAssert(banner.waitForExistence(timeout: 5))
+        shot("4 banner")
+        XCTAssert(banner.isHittable && close.isHittable) // seen without scrolling
+        if ProcessInfo.processInfo.environment["KLIFT_LARGE_TEXT"] == nil { // the banner doesn't push Start under the tab bar, on an iPhone SE too. `isHittable` doesn't see that
+            XCTAssertLessThanOrEqual(button(startingWith: "Start ").firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY)
+        }
+        // It is kept on the phone, and the race opens from it
+        app.terminate()
+        try launch()
+        XCTAssert(banner.waitForExistence(timeout: 10))
+        scrollTo(banner)
+        banner.tap()
+        XCTAssert(any(containing: "On Today until entries close").waitForExistence(timeout: 10))
+        shot("5 opened from the banner")
+        openTab("Today")
+        scrollTo(close)
+        close.tap()
+        XCTAssert(close.waitForNonExistence(timeout: 5))
+        shot("6 closed")
+        // One further ahead gets a notification, and no banner yet
+        if let ahead = open.first(where: { text($0, "closes_on") > day(9) }) {
+            openTab("Run")
+            try choose(ahead)
+            scrollTo(remind)
+            remind.tap()
+            XCTAssert(any(containing: "Klift reminds you on").waitForExistence(timeout: 5))
+            shot("7 further ahead")
+            openTab("Today")
+            sleep(1)
+            XCTAssertFalse(close.exists)
+        }
+    }
+
     /// Straight to the test server, for what is set up before the app opens.
     @MainActor
     @discardableResult

@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051 and 0053 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 and 0054 first.
 
 ## Rules
 
@@ -65,6 +65,10 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `RunTab` (klift ADR 0053) has two parts. *Runs*: `RunStats` counts real runs; what is planned is always next to them and never in them. In `WeeksChart` the number is the
   height of the bar. *Races* (`RacesView.swift`): `RaceList` is the server's list by hand (`GET /races`), kept as a `KeptFile` and asked for once a day. The city you choose
   stays on this phone (`raceCity`): never send it. One race a day in the plan: yours takes the place of Klift's (`Log.kliftRace`), and `Log.split` keeps it out of the next proposal.
+- Race reminders (klift ADR 0054): `RaceReminders.swift` has the rules, `RaceReminderViews.swift` the banner and `RaceAlerts`. A local notification a week before
+  `closesOn` at 10:00, and the banner on Today until that day (the soonest above the card, others below: Start stays in view); never for a race that is full. Which races you follow is a `KeptFile`: never send it. Every
+  new list goes through `AppModel.use`, which moves or drops them. In the background that only works while the iPhone is unlocked: the tokens can't be read otherwise.
+  No day from the organiser = no reminder, and the app says so. `testRaceReminder` needs a race that closes within a week, or it is skipped.
 - A race is a `Run` of kind `race` with a `title`. `Log.races` has all of them: `runs` goes back 400 days, `olderRaces` has the ones from before. The scoreboard shows real times:
   the best is the fastest race within 3% of the distance (`RaceDistance`), never one worked out from another distance.
 - Paces (klift ADR 0035) come from the server with the plan: a range in s/km on a run, or on its steps. `GoalCheck` is what they are based
