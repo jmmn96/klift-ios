@@ -40,11 +40,11 @@ public struct Bests: Codable, Equatable, Sendable {
 
     public mutating func add(_ sets: [LiftSet], on day: String) {
         for set in sets {
+            if set.isWarmup { continue }
             guard set.weightKg > 0 else {
                 bestRepsBodyweight = max(bestRepsBodyweight ?? 0, set.reps)
                 continue
             }
-            if set.isWarmup { continue }
             let new = RepMax(reps: set.reps, weightKg: set.weightKg, performedOn: day, rpe: set.rpe)
             if let i = repMaxes.firstIndex(where: { $0.reps == set.reps }) {
                 let old = repMaxes[i]

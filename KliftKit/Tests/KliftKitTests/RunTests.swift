@@ -180,6 +180,20 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
         #expect(await SaveTests().calls(http).filter { $0.hasPrefix("POST") }.count == 1)
     }
 
+    @Test func aLaterTryTakesOnlyARunOfThatDay() async throws {
+        actor Kept { var drafts: [RunDraft] = []; func add(_ draft: RunDraft) { drafts.append(draft) } }
+        let kept = Kept(), other = run(8, "2026-12-24", 5000)
+        _ = try? await SaveTests().api(FakeHTTP([("{}", 200), ("", 504)])).save(draft(), in: log()) { await kept.add($0) }
+        var again = try #require(await kept.drafts.last)
+        again.distance = "9" // corrected before trying again
+        let elsewhere = FakeHTTP([(json(runs: [other]), 200), (made, 201)])
+        _ = try await SaveTests().api(elsewhere).save(again, in: log()) { _ in }
+        #expect(await SaveTests().calls(elsewhere) == ["GET bootstrap", "POST runs"])
+        let arrived = FakeHTTP([(json(runs: [other, made]), 200), (made, 200)])
+        _ = try await SaveTests().api(arrived).save(again, in: log()) { _ in }
+        #expect(await SaveTests().calls(arrived) == ["GET bootstrap", "PUT 00000000-0000-0000-0001-000000000007"])
+    }
+
     @Test func theProfileGoesBackWhole() async throws {
         let http = FakeHTTP([("{}", 200), (profile, 200)])
         let old = try #require(try log(profile: profile).profile)

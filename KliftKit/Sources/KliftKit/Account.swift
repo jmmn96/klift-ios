@@ -40,6 +40,9 @@ public actor Account {
         return try await task.value
     }
 
+    /// Before a sign-out: whoever waits for a new token stops waiting. The sign-in itself stays.
+    public func stopRefreshing() { refreshing?.cancel() }
+
     /// Clears the phone first, then revokes the refresh token (klift ADR 0017). Offline, the phone
     /// is still cleared and the token dies when it expires.
     public func signOut() async throws {

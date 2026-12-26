@@ -111,6 +111,9 @@ public actor API {
         } catch KliftError.notConfirmed {
             guard let fresh = try? await self.log(), let arrived = fresh.arrived(body, before) else { throw KliftError.notConfirmed }
             return try await match(arrived, body)
+        } catch {
+            if draft.before == nil, Self.neverArrived(error) { try? await keep(draft) }
+            throw error
         }
     }
 
@@ -133,14 +136,18 @@ public actor API {
             before = tried
             if let arrived = try await self.log().arrived(body, before) { return (try await match(arrived, body), made) }
         } else {
-            draft.before = before
-            try await keep(draft)
+            var marked = draft
+            marked.before = before
+            try await keep(marked)
         }
         do {
             return (try decode(try await write("POST", "wod-results", body)), made)
         } catch KliftError.notConfirmed {
             guard let fresh = try? await self.log(), let arrived = fresh.arrived(body, before) else { throw KliftError.notConfirmed }
             return (try await match(arrived, body), made)
+        } catch {
+            if draft.before == nil, Self.neverArrived(error) { try? await keep(draft) }
+            throw error
         }
     }
 
@@ -154,7 +161,7 @@ public actor API {
         func replace(_ id: UUID) async throws -> Run { try decode(try await write("PUT", "runs/\(id.uuidString.lowercased())", body)) }
         if let id = draft.runId { return try await replace(id) }
         let before = draft.before ?? Set(log.allRuns.map(\.id))
-        func arrived(_ log: Log) -> Run? { log.allRuns.first { !before.contains($0.id) && $0.source == "manual" } }
+        func arrived(_ log: Log) -> Run? { log.allRuns.first { !before.contains($0.id) && $0.source == "manual" && $0.performedOn == body.performedOn } }
         if draft.before != nil {
             if let made = arrived(try await self.log()) { return try await replace(made.id) }
         } else {
@@ -167,6 +174,9 @@ public actor API {
         } catch KliftError.notConfirmed {
             guard let fresh = try? await self.log(), let made = arrived(fresh) else { throw KliftError.notConfirmed }
             return try await replace(made.id)
+        } catch {
+            if draft.before == nil, Self.neverArrived(error) { try? await keep(draft) }
+            throw error
         }
     }
 
@@ -272,6 +282,9 @@ public actor API {
         } catch KliftError.notConfirmed {
             guard let fresh = try? await self.log(), let made = arrived(fresh) else { throw KliftError.notConfirmed }
             return made
+        } catch {
+            if draft.before == nil, Self.neverArrived(error) { try? await keep(draft) }
+            throw error
         }
     }
 
@@ -364,6 +377,17 @@ public actor API {
         case 500, 502, 503, 504: throw KliftError.notConfirmed
         case 409, 422: throw (try? JSONDecoder().decode(Refusal.self, from: answer.body)).map { KliftError.refused($0.detail) } ?? .server(answer.status)
         default: throw KliftError.server(answer.status)
+        }
+    }
+
+    /// The server said no, or was never asked. Then the draft loses its mark: with it, a later try could take something
+    /// that was logged on another device for this one, and write over it. A draft that already had its mark keeps it: that
+    /// earlier try may still have arrived.
+    private static func neverArrived(_ error: any Error) -> Bool {
+        switch error as? KliftError {
+        case .refused, .notSignedIn, .offline, .noAnswer, .databaseAsleep, .locked: true // a save without an answer is `notConfirmed`
+        case .server: (error as? KliftError)?.isFinal == true
+        case .notConfirmed, .badAnswer, .signInFailed, nil: false
         }
     }
 

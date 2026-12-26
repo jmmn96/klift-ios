@@ -7,6 +7,16 @@ public struct SavedSignIn: Codable, Equatable, Sendable {
     var refreshToken: String?
     var expiresAt: Date
     var config: SignInConfig
+
+    /// Whose sign-in this is: the `sub` of the access token. The server checks the token; this only says whose work is on the phone.
+    public var userId: String? {
+        struct Claims: Decodable { let sub: String }
+        let parts = accessToken.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        let text = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let whole = text.padding(toLength: (text.count + 3) / 4 * 4, withPad: "=", startingAt: 0)
+        return Data(base64Encoded: whole).flatMap { try? JSONDecoder().decode(Claims.self, from: $0) }?.sub
+    }
 }
 
 public protocol TokenStore: Sendable {

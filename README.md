@@ -49,6 +49,7 @@ Without a server the tests are skipped. CI does not run them:
       -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'
 
 `KLIFT_HOURS_LATER=5` makes a debug build think it is five hours later, for a session you forgot to finish.
+`KLIFT_LOCAL_USER=ana` makes a debug build with a local server take Ana for the one who is signed in: another name finds none of her drafts.
 Debug builds also use that server when `KLIFT_LOCAL_SERVER` is set in the scheme's environment, until you sign out.
 
 ## Layout
