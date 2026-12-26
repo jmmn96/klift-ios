@@ -42,6 +42,8 @@ public struct PlannedBody: Codable, Equatable, Sendable {
     public var source = "self"
     public var status = "planned"
     public var steps: [RunStep] = []
+    /// The day of the weekly plan it takes the place of (klift ADR 0056).
+    public var weeklyOn: String?
 
     public init(on day: String, _ kind: PlannedKind) { (plannedOn, self.kind) = (day, kind) }
 
@@ -80,6 +82,13 @@ public struct PlannedBody: Codable, Equatable, Sendable {
         (distanceM, runKind, title, steps) = (metres, kind, source == "self" ? title : "", [])
     }
 
+    /// Another routine brings its name, unless you gave this day a name of its own.
+    public mutating func choose(_ routine: Routine?, in log: Log) {
+        let old = log.routines.first { $0.id == routineId }
+        if title.trimmed.isEmpty || title == old?.name { title = routine?.name ?? "" }
+        routineId = routine?.id
+    }
+
     /// Only what fits its kind goes to the server.
     func checked() throws -> PlannedBody {
         var body = self
@@ -89,6 +98,7 @@ public struct PlannedBody: Codable, Equatable, Sendable {
             (body.paceFastS, body.paceSlowS) = (nil, nil)
         }
         if kind != .gym { body.routineId = nil }
+        if kind != .gym, kind != .crossfit { body.weeklyOn = nil }
         if let distanceM = body.distanceM, !(1...500_000).contains(distanceM) { throw DraftProblem(message: "Check the distance") }
         return body
     }
@@ -204,7 +214,7 @@ extension Log {
 
     /// An accepted plan takes the place of what Klift planned from `day` on and is still to do, as on the server.
     public mutating func accept(_ new: [PlannedWorkout], from day: String) {
-        planned.removeAll { $0.body.plannedOn >= day && $0.body.source != "self" && $0.body.status == "planned" }
+        planned.removeAll { $0.body.plannedOn >= day && $0.body.source != "self" && $0.body.status == "planned" && $0.body.weeklyOn == nil }
         planned += new
     }
 
@@ -220,16 +230,22 @@ extension Log {
         }
     }
 
-    /// Still to do on that day.
+    /// Still to do on that day, with what repeats every week.
     public func toDo(on day: String) -> [PlannedWorkout] {
-        planned.filter { $0.body.plannedOn == day && $0.body.status == "planned" && !isDone($0) }
+        (planned + weekly(on: day)).filter { $0.body.plannedOn == day && $0.body.status == "planned" && !isDone($0) && isShown($0) }
     }
+
+    /// Someone with "Weights only" has gym days, but no runs.
+    private func isShown(_ workout: PlannedWorkout) -> Bool { profile?.level != .lifts || workout.body.kind != .run }
 
     /// The first day after today with something on it.
     public func nextPlanned(now: Date) -> (day: String, workouts: [PlannedWorkout])? {
-        let today = calendarDay(now)
-        guard let day = planned.filter({ $0.body.plannedOn > today && $0.body.status == "planned" }).map(\.body.plannedOn).min() else { return nil }
-        return (day, toDo(on: day))
+        let today = calendarDay(now), weekly = hasGymWeek ? (1..<Self.weeksAhead * 7).map { calendarDay(now, addingDays: $0) } : []
+        for day in Set(planned.map(\.body.plannedOn).filter { $0 > today } + weekly).sorted() {
+            let workouts = toDo(on: day)
+            if !workouts.isEmpty { return (day, workouts) }
+        }
+        return nil
     }
 
     /// Klift's plan reaches past today.

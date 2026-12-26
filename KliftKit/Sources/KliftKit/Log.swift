@@ -172,7 +172,7 @@ public struct Log: Codable, Equatable, Sendable {
     public private(set) var entries: [Entry]
     public private(set) var results: [WodResult]
     public private(set) var wods: [Wod]
-    public private(set) var routines: [Routine]
+    public internal(set) var routines: [Routine]
     /// What "Make me a routine" chooses from (klift ADR 0047).
     public private(set) var routineGroups: [RoutineGroup]
     public private(set) var bodyweight: [WeighIn]
@@ -187,6 +187,8 @@ public struct Log: Codable, Equatable, Sendable {
     public internal(set) var activities: [Activity]
     /// The schedule. Never training: nothing here counts.
     public internal(set) var planned: [PlannedWorkout]
+    /// The routine of each gym day (klift ADR 0056). Nil from a server or a copy that doesn't know them: ask `gymDays`.
+    public internal(set) var gymWeek: [GymDay]?
 
     public func exercise(_ id: Int) -> Exercise? { exercises.first { $0.id == id } }
     public func wod(_ id: Int) -> Wod? { wods.first { $0.id == id } }

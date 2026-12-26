@@ -93,6 +93,8 @@ public struct RoutineMaker: Equatable, Sendable {
         /// Done in the last six weeks.
         let lately: Set<Int>
         let week: [Muscle: Double]
+        /// What the other days of a gym week already have: a muscle with little goes first, after the main lifts. Empty for a single routine.
+        var carried: [Muscle: Double] = [:]
 
         init(_ log: Log, now: Date) {
             self.log = log
@@ -101,6 +103,12 @@ public struct RoutineMaker: Equatable, Sendable {
             lately = Set(log.entries.filter { $0.performedOn >= since }.map(\.exercise.id))
             week = MuscleWork(log, days: 7, until: now).sets
         }
+
+        /// For a week that repeats, the days before this one count, and not what was done lately.
+        init(_ log: Log, now: Date, week: [Muscle: Double]) {
+            let base = Base(log, now: now)
+            (self.log, known, lately, self.week, carried) = (log, base.known, base.lately, week, week)
+        }
     }
 
     /// The first routine for these answers.
@@ -108,8 +116,13 @@ public struct RoutineMaker: Equatable, Sendable {
 
     /// Different routines for the same answers: the first one, then each time the one that has the least in common with the one before.
     /// What is saved under Routines already goes last: who asks again wants something new.
-    public static func choices(_ wish: Wish, log: Log, now: Date) -> [RoutineMaker] {
-        let base = Base(log, now: now), first = RoutineMaker(wish, base, shuffle: 0)
+    public static func choices(_ wish: Wish, log: Log, now: Date) -> [RoutineMaker] { choices(wish, Base(log, now: now)) }
+
+    /// For a day of a gym week: `week` is what the days before it have.
+    static func choices(_ wish: Wish, log: Log, now: Date, week: [Muscle: Double]) -> [RoutineMaker] { choices(wish, Base(log, now: now, week: week)) }
+
+    private static func choices(_ wish: Wish, _ base: Base) -> [RoutineMaker] {
+        let log = base.log, first = RoutineMaker(wish, base, shuffle: 0)
         guard !first.items.isEmpty else { return [first] }
         let saved = Set(log.routines.map { Set($0.items.compactMap(\.exerciseId)) })
         func size(_ made: RoutineMaker) -> Int { made.items.reduce(0) { $0 + $1.sets } }
@@ -191,9 +204,11 @@ public struct RoutineMaker: Equatable, Sendable {
         func next() -> (Item, RoutineGroup.Pick, Double)? {
             let isWaiting = muscles.contains { muscle in !trained.contains(muscle) && picks.contains { known[$0.exerciseId]!.primaryMuscles.contains(muscle) } }
             let turnOf = muscles + (isWaiting ? [] : last)
+            // The first two are the main lifts, with 3 sets. After them, what had little on the other days of the week
+            func had(_ key: String) -> Double { items.count < 2 ? 0 : Muscle(rawValue: key).flatMap { base.carried[$0] } ?? 0 }
             // First another kind of movement for the muscle with the fewest sets so far, then more of the same kind
             for again in [false, true] {
-                for muscle in turnOf.enumerated().sorted(by: { (sets[$0.element] ?? 0, $0.offset) < (sets[$1.element] ?? 0, $1.offset) }).map(\.element) {
+                for muscle in turnOf.enumerated().sorted(by: { (sets[$0.element] ?? 0, had($0.element), $0.offset) < (sets[$1.element] ?? 0, had($1.element), $1.offset) }).map(\.element) {
                     for pick in picks where patterns.contains(pick.pattern) == again && !items.contains(where: { $0.id == pick.exerciseId }) {
                         let exercise = known[pick.exerciseId]!
                         guard exercise.primaryMuscles.contains(muscle) else { continue }

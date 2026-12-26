@@ -25,7 +25,7 @@ struct WeekView: View {
             }
             .navigationTitle("Your week")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: max(week.days[0].day, calendarDay(.now)), .run), title: "Add to schedule") { await model.save($0) } }
+            .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: max(week.days[0].day, calendarDay(.now)), log.showsRuns ? .run : .gym), title: "Add to schedule") { await model.save($0) } }
         }
     }
 
@@ -39,7 +39,7 @@ struct WeekView: View {
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            Button("Later week", systemImage: "chevron.right") { number += 1 }.disabled(number >= (log.showsRuns ? log.lastWeek(now: .now) : 0))
+            Button("Later week", systemImage: "chevron.right") { number += 1 }.disabled(number >= (log.hasSchedule ? log.lastWeek(now: .now) : 0))
         }
         .labelStyle(.iconOnly).font(.title3.weight(.semibold)).buttonStyle(.borderless)
     }
@@ -53,7 +53,7 @@ struct WeekView: View {
             ForEach(full) { TrainingRows(day: $0, log: log, showsDay: true) }
             if full.isEmpty { Text(number > 0 ? "Nothing planned" : number == 0 ? "Nothing yet this week" : "No training this week").foregroundStyle(Color.quiet) }
             else if !rest.isEmpty { Text("Rest on \(names.formatted(.list(type: .and)))").foregroundStyle(Color.quiet) }
-            if log.showsRuns, number >= 0 { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
+            if log.hasSchedule, number >= 0 { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
         } header: {
             HStack(alignment: .firstTextBaseline) {
                 Text(number > 0 ? "Planned" : number == 0 ? "Day by day" : "What you did")

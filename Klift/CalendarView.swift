@@ -38,13 +38,13 @@ struct CalendarView: View {
                     Button("Log a run", systemImage: "figure.run") { model.runDraft = RunDraft(today: calendarDay(.now)) }
                     Button("Log an activity", systemImage: "figure.mixed.cardio") { model.activityDraft = ActivityDraft(today: calendarDay(.now)) }
                     Button("Add a past session", systemImage: "calendar") { isAddingPast = true }
-                    if model.log?.showsRuns == true { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
+                    if model.log?.hasSchedule == true { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
                 }
             }
         }
         .sheet(isPresented: $isAddingPast) { SessionForm(session: nil) }
         .sheet(isPresented: $isPlanning) {
-            PlanEditor(PlannedBody(on: max(picked ?? "", calendarDay(.now)), .run), title: "Add to schedule") { await model.save($0) }
+            PlanEditor(PlannedBody(on: max(picked ?? "", calendarDay(.now)), model.log?.showsRuns == true ? .run : .gym), title: "Add to schedule") { await model.save($0) }
         }
     }
 
@@ -54,11 +54,17 @@ struct CalendarView: View {
         if let picked, let day = days.first(where: { $0.day == picked }) {
             Section(dayText(day.day)) {
                 TrainingRows(day: day, log: log)
-                if !day.isTrained, day.planned.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet).id(Self.nothing) }
-                if log.showsRuns, day.day >= calendarDay(.now) { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
+                // Not only in the menu of the row: this is what people open a gym day for
+                ForEach(day.planned.filter { $0.body.kind == .gym }) { gym in
+                    Button(gym.body.routineId == nil ? "Choose a routine for this day" : "Another routine for this day", systemImage: "list.bullet.rectangle") { model.changingPlan = gym }.disabled(model.isBusy)
+                }
+                let skipped = day.day >= calendarDay(.now) ? log.skipped(on: day.day) : []
+                ForEach(skipped) { SkippedRow(workout: $0) }
+                if !day.isTrained, day.planned.isEmpty, skipped.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet).id(Self.nothing) }
+                if log.hasSchedule, day.day >= calendarDay(.now) { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
             }
         } else {
-            if month == 0, log.showsRuns { comingUp(log) }
+            if month == 0, log.hasSchedule || log.gymWeek != nil { comingUp(log) }
             weeks(shown, log)
         }
     }
@@ -73,9 +79,11 @@ struct CalendarView: View {
 
     private func comingUp(_ log: Log) -> some View {
         Section("Coming up") {
-            let plans = log.upcoming(now: .now, limit: 5)
+            // The whole week ahead, and at least three
+            let all = log.upcoming(now: .now), last = calendarDay(.now, addingDays: 7), plans = all.prefix(max(3, all.count { $0.body.plannedOn < last }))
             ForEach(plans) { PlannedRow(workout: $0, log: log, day: dayText($0.body.plannedOn)) }
             if plans.isEmpty { Text("Nothing planned").foregroundStyle(Color.quiet) }
+            GymWeekLink(log: log)
             if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
         }
     }
@@ -201,6 +209,20 @@ struct TrainingRows: View {
         ForEach(day.runs) { RunRow(run: $0, title: $0.name, day: name) }
         ForEach(day.activities) { ActivityRow(activity: $0, day: name) }
         if showsPlans { ForEach(day.planned) { PlannedRow(workout: $0, log: log, day: showsDay ? name : nil) } }
+    }
+}
+
+/// A gym day of the weekly plan that you skip on this date.
+private struct SkippedRow: View {
+    @Environment(AppModel.self) private var model
+    let workout: PlannedWorkout
+
+    var body: some View {
+        HStack {
+            Text("\(workout.body.name) skipped").foregroundStyle(Color.quiet)
+            Spacer()
+            Button("Bring back") { Task { await model.mark(workout, "planned") } }.buttonStyle(.bordered).disabled(model.isBusy).accessibilityLabel("Bring back \(workout.body.name)")
+        }
     }
 }
 

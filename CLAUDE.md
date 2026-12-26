@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053, 0054 and 0055 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0056 first.
 
 ## Rules
 
@@ -49,6 +49,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `RoutineMaker.choices` gives up to eight for the same answers (klift ADR 0050), always the same ones: `Dice`, never `shuffled()`. Open it with
   `model.isMakingRoutine`, from Today and from Library.
   `routine-groups.json` in the tests is that list: make it again when the list changes.
+- Gym days repeat every week (klift ADR 0056). `Log.weekly(on:)` makes the days that have no row, with an id made from the date (`isWeekly`); `toDo(on:)` and `upcoming` have them in it.
+  Saving one of them is always a POST with `weeklyOn`: only `AppModel.save` decides that. Ask `hasSchedule`, not `showsRuns`, for what is about planned days: "Weights only" has gym days too.
+  `GymWeekPlan` makes a routine for each day with `RoutineMaker.choices` and one count of sets for the week.
 - A run counts for the quads and calves, and half for the glutes and hamstrings (klift ADR 0051): 1 set for every 30 minutes, up to 3; a hard one 2, up to 4.
   `Log.sets(of:)` for a run, the same as `runSets` in `web/app.js`. The check-in doesn't count runs as leg work.
 - A WOD counts as 3 to 6 sets for its muscles (klift ADR 0048), by `Log.sets(of:)`, the same as `wodSets` in `web/app.js`. `Log.work` turns lifts and WODs into `Work`, and everything that counts muscles uses it.

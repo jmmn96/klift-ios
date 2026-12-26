@@ -14,7 +14,7 @@ struct PlannedRow: View {
         HStack {
             KindIcon(symbol: plan.symbol, isDone: false)
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
-                    detail: ["Planned", plan.runKind == .race && !plan.title.isEmpty ? plan.distanceM.map(distanceName) ?? "" : "", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+                    detail: ["Planned", plan.kind == .gym && plan.name != plan.kind.name ? plan.kind.name : "", plan.runKind == .race && !plan.title.isEmpty ? plan.distanceM.map(distanceName) ?? "" : "", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", routine.map(log.contents) ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
                 if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) } }
                 else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
@@ -26,6 +26,14 @@ struct PlannedRow: View {
             .accessibilityLabel("Options for \(plan.name)")
             .disabled(model.isBusy)
         }
+    }
+}
+
+extension Log {
+    /// "Back squat, Bench press, 4 more"
+    func contents(of routine: Routine) -> String {
+        let names = routine.items.compactMap { item in item.exerciseId.flatMap(exercise)?.name ?? item.wodId.flatMap(wod)?.name }
+        return (names.prefix(3) + (names.count > 3 ? ["\(names.count - 3) more"] : [])).joined(separator: ", ")
     }
 }
 
@@ -49,9 +57,11 @@ struct PlanOptions: View {
                 Button("Another day…", action: onChange)
             }
         }
-        Button("Skip", systemImage: "forward.end") { Task { await model.mark(workout, "skipped") } }
-        Button("Change", systemImage: "pencil", action: onChange)
-        Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } }
+        Button(workout.body.weeklyOn == nil ? "Skip" : "Skip this time", systemImage: "forward.end") { Task { await model.mark(workout, "skipped") } }
+        Button(workout.body.weeklyOn == nil ? "Change" : "Change this time", systemImage: "pencil", action: onChange)
+        // A day of the weekly plan has nothing to delete, only what you changed on this date
+        if workout.body.weeklyOn == nil { Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } } }
+        else if !workout.isWeekly { Button("Back to my usual week", systemImage: "arrow.uturn.backward") { Task { await model.deletePlanned(workout.id) } } }
     }
 }
 
@@ -86,7 +96,7 @@ struct PlanEditor: View {
             Form {
                 if let problem = problem ?? model.problem { Problem(problem) }
                 Section {
-                    if !kindIsFixed { Picker("What", selection: $plan.kind) { ForEach(PlannedKind.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
+                    if !kindIsFixed, plan.weeklyOn == nil { Picker("What", selection: $plan.kind) { ForEach(PlannedKind.allCases.filter { $0 != .run || model.log?.showsRuns == true }) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
                     DatePicker("Date", selection: Binding { calendarDate(plan.plannedOn) ?? .now } set: { plan.plannedOn = calendarDay($0) }, displayedComponents: .date)
                 }
                 if plan.kind == .run {
@@ -103,10 +113,14 @@ struct PlanEditor: View {
                             else if plan.pace != nil { Text("With another kind, the pace goes away.") }
                         }
                     }
-                } else if plan.kind == .gym, let routines = model.log?.routines, !routines.isEmpty {
-                    Picker("Routine", selection: $plan.routineId) {
-                        Text("None").tag(UUID?.none)
-                        ForEach(routines) { Text($0.name).tag(UUID?.some($0.id)) }
+                } else if plan.kind == .gym, let log = model.log, !log.routines.isEmpty {
+                    Section {
+                        Picker("Routine", selection: Binding { plan.routineId } set: { id in plan.choose(log.routines.first { $0.id == id }, in: log) }) {
+                            Text("None").tag(UUID?.none)
+                            ForEach(log.routines) { Text($0.name).tag(UUID?.some($0.id)) }
+                        }
+                    } footer: {
+                        Note { if plan.weeklyOn != nil { Text("Only for this date. The other weeks stay as they are.") } }
                     }
                 }
                 if plan.kind == .other {
