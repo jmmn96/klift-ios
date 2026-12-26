@@ -12,8 +12,21 @@ struct RaceRows: View {
 
     var body: some View {
         if let next = log.nextRace(now: model.now) { Section { NextRace(race: next.body, now: model.now) }.listRowBackground(Color.rubber) }
+        lists
         calendar
         RaceScores(log: log, most: 5)
+    }
+
+    /// With the one you are furthest with.
+    @ViewBuilder private var lists: some View {
+        if let list = model.raceList, list.series?.isEmpty == false {
+            let furthest = list.furthest(log, now: model.now)
+            Section {
+                NavigationLink(value: Route.raceLists) {
+                    Label { InfoRow(title: "Race lists", detail: furthest.map { "\($0.series.name): \($0.summary)" } ?? "SuperHalfs, European marathons and more") } icon: { Image(systemName: "medal") }
+                }
+            }
+        }
     }
 
     @ViewBuilder private var calendar: some View {

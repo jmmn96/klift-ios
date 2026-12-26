@@ -34,6 +34,8 @@ public struct Run: Codable, Identifiable, Equatable, Sendable {
     public let rpe: Double?
     /// The race it was (klift ADR 0053). Nil from a server that doesn't know names.
     public let title: String?
+    /// Which race of the lists it was (klift ADR 0057). Empty when it is none, nil from a server that doesn't know them.
+    public let raceKey: String?
     public let notes: String
     public let source: String
     public let externalId: String?
@@ -63,6 +65,8 @@ public struct RunBody: Encodable, Equatable, Sendable {
     public var ascentM, avgHr: Int?
     public var rpe: Double?
     public var title = ""
+    /// Nil leaves it as it is on the server.
+    public var raceKey: String?
     public var notes = ""
     public var source: String?
     public var externalId: String?
@@ -79,6 +83,8 @@ public struct RunDraft: Codable, Equatable, Sendable {
     /// Only a race has a name. Optional, or a run that was being typed before an update would not open again.
     private var raceName: String?
     public var title: String { get { raceName ?? "" } set { raceName = newValue } }
+    /// A race of the lists that it was. "" takes it off, nil leaves it.
+    public var raceKey: String?
     private var ascentM: Int?
     private var startedAt: Date?
     private var startedOn: String?
@@ -93,10 +99,16 @@ public struct RunDraft: Codable, Equatable, Sendable {
         (distance, title) = (plain(Double(metres) / 1000), race.name)
     }
 
-    public init(doing planned: PlannedWorkout, today: String) {
+    /// A race of a list that you ran, on a day you still have to choose.
+    public init(ran race: SeriesRace, today: String) {
+        (runId, plannedId, day, kind) = (nil, nil, today, .race)
+        (distance, title, raceKey) = (plain(Double(race.distanceM) / 1000), race.name, race.key)
+    }
+
+    public init(doing planned: PlannedWorkout, today: String, races: RaceList? = nil) {
         (runId, plannedId, day) = (nil, planned.id, min(planned.body.plannedOn, today))
         kind = planned.body.runKind ?? .easy
-        if kind == .race { title = planned.body.title }
+        if kind == .race { (title, raceKey) = (planned.body.title, races?.key(of: planned.body)) }
         distance = planned.body.distanceM.map { plain(Double($0) / 1000) } ?? ""
     }
 
@@ -127,7 +139,7 @@ public struct RunDraft: Codable, Equatable, Sendable {
         if name.unicodeScalars.count > 120 { throw DraftProblem(message: "Use a shorter name for the race") }
         // a run moved to another day has no start time that fits
         return RunBody(performedOn: day, startedAt: day == startedOn ? startedAt : nil, distanceM: Int((km * 1000).rounded()), durationS: time, kind: kind,
-                       ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, title: name, notes: notes.trimmed)
+                       ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, title: name, raceKey: kind == .race ? raceKey : nil, notes: notes.trimmed)
     }
 }
 

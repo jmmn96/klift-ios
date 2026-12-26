@@ -57,7 +57,7 @@ struct CalendarSpot: Equatable {
 }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces }
+enum Route: Hashable { case session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
 
 /// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037), and one for running for who runs with Klift (klift ADR 0053). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -181,6 +181,9 @@ private struct Routes: ViewModifier {
                 case .allRuns: AllRunsView()
                 case .plannedRuns: PlannedRunsView()
                 case .allRaces: AllRacesView()
+                case .raceLists: RaceListsView()
+                case .raceSeries(let id): RaceSeriesView(id: id)
+                case .listedRace(let series, let race): ListedRaceView(seriesId: series, key: race)
                 }
             }
     }

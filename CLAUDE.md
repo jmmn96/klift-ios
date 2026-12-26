@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0056 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0057 first.
 
 ## Rules
 
@@ -72,6 +72,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   stays on this phone (`raceCity`): never send it. One race a day in the plan: yours takes the place of Klift's (`Log.kliftRace`), and `Log.split` keeps it out of the next proposal.
 - `RunWeekView` on the Run tab: `RunWeek` has the days, and you hold a planned run and drag it to another one. `AppModel.move` moves any plan: `moving` shows it on its new day at once, moves
   wait for each other, and `MovedNote` has Undo. `Log.canMove` says where it can go. Moving works from "…" (`PlanOptions`) and with VoiceOver's actions too: keep all three.
+- Race lists (klift ADR 0057): `RaceSeries.swift` and `RaceListsView.swift`. `SeriesProgress` works it out from `Run.raceKey`; the lists come from `GET /races`. A key is only set by the person, or by a
+  planned race of a list. `RunBody.raceKey` nil = the server keeps what it has, "" = none. No logos, no ranking between people, and say that Klift isn't connected to the series.
 - The kind of a run from Apple Health comes from the server (klift ADR 0055): the app sends `easy` when no run was planned, and shows what comes back.
 - In a chart, check the value inside the closure of `AxisMarks`: iOS 27 calls it for every category, whatever `values` says.
 - Race reminders (klift ADR 0054): `RaceReminders.swift` has the rules, `RaceReminderViews.swift` the banner and `RaceAlerts`. A local notification a week before

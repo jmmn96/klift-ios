@@ -77,7 +77,7 @@ struct TodayCard: View {
         let details = [body.pace ?? "", body.stepText, body.notes].filter { !$0.isEmpty }
         if !details.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(details, id: \.self) { Text($0) } } }
         Button("How are you today?", systemImage: "heart.text.square") { onCheckIn(plan) }.buttonStyle(QuietButton()).accessibilityHint("Checks if today's run fits how you are")
-        buttons("Log this run", "Log this run", plan) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now)) }
+        buttons("Log this run", "Log this run", plan) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now), races: model.raceList) }
     }
 
     @ViewBuilder private func done(_ sessions: [TrainingSession], _ runs: [Run], _ others: [Activity]) -> some View {
