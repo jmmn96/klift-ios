@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 /// Taps through the app against a Klift server on this Mac (README.md: UI test). Skipped without one.
@@ -710,6 +711,80 @@ final class KliftTests: XCTestCase {
         }
         XCTAssertFalse(ids.contains(id))
         XCTAssertEqual(ids.count, 5) // only that one
+    }
+
+    /// What waits on the phone opens again for the same person. Someone else gets none of it, and nothing of it is sent for them.
+    @MainActor
+    func testAnotherPerson() async throws {
+        let (id, _) = try await startOnServer("Evening")
+        app.launchEnvironment["KLIFT_LOCAL_USER"] = "ana"
+        try launch(showing: app.buttons["Finish session"])
+        sleep(3) // the copy is written a moment after the log came in
+        let server = app.launchEnvironment["KLIFT_LOCAL_SERVER"]
+        func open(_ address: String?, as user: String) {
+            app.terminate()
+            app.launchEnvironment["KLIFT_LOCAL_SERVER"] = address
+            app.launchEnvironment["KLIFT_LOCAL_USER"] = user
+            app.launch()
+        }
+        app.buttons["Add lift"].tap()
+        find("back squat")
+        button(startingWith: "Back squat").tap()
+        XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 5))
+        app.buttons["Set 1 done"].tap()
+        open(server, as: "ana")
+        XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 10) || app.buttons["Set 2 done"].exists) // Ana's lift is open again
+        shot("1 the same person")
+        open(server, as: "ben")
+        XCTAssert(app.buttons["Finish session"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Set 2 done"].exists || app.buttons["skip-rest"].exists)
+        shot("2 someone else")
+
+        // Ben finishes without a connection, and Ana opens the app: his finish is not sent as hers
+        sleep(3)
+        open("http://localhost:9", as: "ben")
+        XCTAssert(app.buttons["Finish session"].waitForExistence(timeout: 10))
+        app.buttons["Finish session"].tap()
+        XCTAssert(app.staticTexts["Evening done"].waitForExistence(timeout: 5))
+        open(server, as: "ana")
+        XCTAssert(app.buttons["Finish session"].waitForExistence(timeout: 10))
+        sleep(4)
+        let session = try await send("GET", "sessions/" + id)
+        XCTAssert(session["ended_at"] is NSNull)
+    }
+
+    /// Sign out works while something waits for a server that says nothing.
+    @MainActor
+    func testSignOutWhileWaiting() async throws {
+        let silent = try NWListener(using: .tcp)
+        silent.newConnectionHandler = { $0.start(queue: .global()) } // takes the call, and never answers
+        silent.start(queue: .global())
+        defer { silent.cancel() }
+        for _ in 0..<50 where silent.port == nil || silent.port == .any { try await Task.sleep(for: .seconds(0.1)) }
+        let port = try XCTUnwrap(silent.port)
+        try launch()
+        sleep(3) // the copy is written a moment after the log came in
+        app.terminate()
+        app.launchEnvironment["KLIFT_LOCAL_SERVER"] = "http://localhost:\(port)"
+        app.launch()
+        let start = button(startingWith: "Start Pull day")
+        XCTAssert(start.waitForExistence(timeout: 10))
+        scrollTo(start)
+        start.tap() // it waits for the fresh log
+        sleep(1)
+        XCTAssertFalse(start.isEnabled)
+        app.navigationBars.buttons["Settings"].tap()
+        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        scrollTo(app.buttons["Sign out"])
+        app.buttons["Sign out"].tap()
+        sleep(1)
+        try XCTUnwrap(app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.first { $0.isHittable }).tap() // the question lies over the list
+        XCTAssert(app.buttons["Sign in"].waitForExistence(timeout: 8))
+        XCTAssert(app.buttons["Sign in"].isEnabled)
+        sleep(3) // nothing comes back
+        XCTAssert(app.buttons["Sign in"].exists)
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        shot("1 signed out")
     }
 
     /// The record of a lift, how it moved, and the work it got (klift ADR 0044).

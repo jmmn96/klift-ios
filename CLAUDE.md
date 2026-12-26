@@ -9,6 +9,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - The repo rules of `klift` hold here too: no personal data, team ids or tokens in the repo; never loosen security.
 - Tokens live only in the Keychain (`KliftKit/Sources/KliftKit/TokenStore.swift`). The API gets the access token only.
   Sign-out clears the phone, then revokes the refresh token (ADR 0017).
+- What is kept on the phone belongs to one person (`AppModel.owner`). When a sign-in ends by itself, the drafts wait for the same person; a sign-in
+  by anyone else clears them first. Something new that is kept goes in `AppModel.clearPhone()`.
 - Being offline or a server error never signs the user out. Only a refused refresh token does.
 - Product rules come from `klift`: kg everywhere, records are real rep maxes, warm-up sets don't count.
 - No third-party packages so far. Adding one needs a reason and an ADR.

@@ -108,6 +108,8 @@ final class AppModel: LiftActions {
     private let copies = LogCopy()
     private var copying: Task<Void, Never>?
     private var refreshing: Task<Void, any Error>?
+    /// What `run` is doing now. Sign out stops it.
+    private var working: Task<Bool, Never>?
     private let unsentFile = KeptFile<[Unsent]>("unsent")
     private var sending: Task<Void, any Error>?
     private var retrying: Task<Void, Never>?
@@ -124,10 +126,11 @@ final class AppModel: LiftActions {
         // Kept until you sign out: iOS starts the app without this setting for a button on the lock screen.
         if let given = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"] { UserDefaults.standard.set(given, forKey: "localServer") }
         let local = UserDefaults.standard.string(forKey: "localServer").flatMap(URL.init(string:))
+        let localUser = ProcessInfo.processInfo.environment["KLIFT_LOCAL_USER"]
         #else
-        let local: URL? = nil
+        let local: URL? = nil, localUser: String? = nil
         #endif
-        store = local == nil ? KeychainTokenStore() : LocalServerStore()
+        store = local == nil ? KeychainTokenStore() : LocalServerStore(user: localUser)
         account = Account(store: store, http: http)
         web = local ?? Self.server
         api = API(base: web, http: http, account: account)
@@ -156,7 +159,15 @@ final class AppModel: LiftActions {
     /// Again when the app comes to the front, for when it was started while locked.
     func readSignIn() {
         guard isSignedIn == nil else { return }
-        do { isSignedIn = try store.load() != nil } catch let error as KeychainError where error.isLocked {} catch { isSignedIn = false }
+        do {
+            let saved = try store.load()
+            // The app was closed between a new sign-in and the clearing that goes with it. No owner yet: an update of the app.
+            if let user = saved?.userId, user != owner {
+                if owner != nil { try clearPhone() }
+                owner = user
+            }
+            isSignedIn = saved != nil
+        } catch let error as KeychainError where error.isLocked {} catch { isSignedIn = false }
     }
 
     /// Set in Config/Local.xcconfig.
@@ -177,45 +188,81 @@ final class AppModel: LiftActions {
             let callback = try await browser.authenticate(using: attempt.url, callback: .customScheme(SignInAttempt.scheme),
                                                           preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
             try await self.account.finish(attempt, callback: callback)
+            // After a refused refresh token, what was being written waits here for the same person, and for nobody else.
+            let user = try self.store.load()?.userId
+            if user == nil || user != self.owner {
+                do { try self.clearPhone() } catch {
+                    try? await self.account.signOut()
+                    throw error
+                }
+            }
+            self.owner = user
             self.isSignedIn = true
         }
     }
 
+    /// Also while something waits for an answer, such as a database that is waking: that stops first, or its answer would
+    /// come in after the phone is cleared.
     func signOut() async {
+        stopWaiting() // first: who waits for one of these is not stopped by being cancelled itself
+        await account.stopRefreshing()
+        while let working {
+            working.cancel()
+            _ = await working.value
+        }
         await run(needsFresh: false) {
-            self.refreshing?.cancel()
-            self.copying?.cancel()
-            self.retrying?.cancel()
-            self.sending?.cancel()
-            try self.drafts.save(nil)
-            try self.plans.save(nil)
-            try self.wodDrafts.save(nil)
-            try self.routineDrafts.save(nil)
-            try self.runDrafts.save(nil)
-            try self.activityDrafts.save(nil)
-            try self.unsentFile.save(nil)
-            try self.raceFile.save(nil)
-            try self.reminderFile.save(nil)
-            (self.raceReminders, self.raceList, self.racesAskedOn) = ([], nil, nil)
-            RaceAlerts.shared.clear()
-            (self.unsent, self.wentOn) = ([], [:])
-            for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity"] { UserDefaults.standard.removeObject(forKey: key) }
-            (self.readsHealth, self.readsSleep, self.healthNote) = (false, false, nil)
+            try self.clearPhone()
             try await self.account.signOut()
-            self.plan = nil
+            self.owner = nil
             UserDefaults.standard.removeObject(forKey: "localServer") // debug builds only
-            RestClock.shared.stop()
-            RestClock.shared.show(nil)
             self.showSignIn()
         }
     }
 
+    /// Whose work is on this phone. It stays when the sign-in ends by itself, so that only the same person gets the drafts back.
+    private var owner: String? {
+        get { UserDefaults.standard.string(forKey: "owner") }
+        set { UserDefaults.standard.set(newValue, forKey: "owner") }
+    }
+
+    /// Everything that belongs to one person. Something new that is kept on the phone goes here too.
+    private func clearPhone() throws {
+        stopWaiting()
+        try drafts.save(nil)
+        try plans.save(nil)
+        try wodDrafts.save(nil)
+        try routineDrafts.save(nil)
+        try runDrafts.save(nil)
+        try activityDrafts.save(nil)
+        try unsentFile.save(nil)
+        try raceFile.save(nil)
+        try reminderFile.save(nil)
+        try copies.clear()
+        (raceReminders, raceList, racesAskedOn) = ([], nil, nil)
+        RaceAlerts.shared.clear()
+        (unsent, isWaiting, wentOn, plan) = ([], false, [:], nil)
+        (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
+        (readsHealth, readsSleep, healthNote) = (false, false, nil)
+        for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport"] { UserDefaults.standard.removeObject(forKey: key) }
+        RestClock.shared.stop()
+        RestClock.shared.show(nil)
+    }
+
+    private func stopWaiting() {
+        refreshing?.cancel()
+        copying?.cancel()
+        retrying?.cancel()
+        sending?.cancel()
+    }
+
     private func showSignIn() {
+        stopWaiting()
         (log, todayPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .today, false, false, nil)
         (calendar, calendarPath, run, runPath) = (CalendarSpot(), [], RunSpot(), [])
         try? copies.clear()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
+        (summary, changingPlan, isMakingRoutine) = (nil, nil, false)
     }
 
     // MARK: The log
@@ -249,6 +296,7 @@ final class AppModel: LiftActions {
         isRefreshing = true
         let task = Task {
             let fresh = try await self.freshLog()
+            try Task.checkCancellation() // signed out meanwhile
             self.isCopy = false // first: the copy on the phone is written when the log changes, but never from a copy
             if self.log == nil { _ = try self.open(fresh, isCopy: false) } else { self.log = fresh }
         }
@@ -910,6 +958,7 @@ final class AppModel: LiftActions {
             let new = log.missing(found, ignored: Set(UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []))
             for body in new {
                 let run = try await api.add(body)
+                guard readsHealth else { return } // signed out meanwhile
                 self.log?.put(run)
             }
             healthNote = found.isEmpty ? "No runs found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there."
@@ -966,23 +1015,27 @@ final class AppModel: LiftActions {
     /// False when it did not work. `problem` then says why. A change needs the fresh log first: made on the copy, it
     /// could be lost under the answer that is still on its way. Only finishing and deleting a session don't wait (klift ADR 0042).
     @discardableResult
-    private func run(needsFresh: Bool = true, _ work: () async throws -> Void) async -> Bool {
+    private func run(needsFresh: Bool = true, _ work: @escaping () async throws -> Void) async -> Bool {
         guard !isBusy else { return false }
         isBusy = true
         problem = nil
-        defer { isBusy = false }
-        do {
-            if needsFresh {
-                if isCopy || refreshing != nil { try await refresh() }
-                // first what is waiting, so an older finish never arrives after a newer change
-                if !unsent.isEmpty { do { try await send() } catch KliftError.notConfirmed, KliftError.server { } }
+        let task = Task {
+            defer { (isBusy, working) = (false, nil) }
+            do {
+                if needsFresh {
+                    if isCopy || refreshing != nil { try await refresh() }
+                    // first what is waiting, so an older finish never arrives after a newer change
+                    if !unsent.isEmpty { do { try await send() } catch KliftError.notConfirmed, KliftError.server { } }
+                }
+                try await work()
+                return true
+            } catch {
+                if !Task.isCancelled { show(error) }
+                return false
             }
-            try await work()
-            return true
-        } catch {
-            show(error)
-            return false
         }
+        working = task
+        return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
 
     private func show(_ error: any Error) {

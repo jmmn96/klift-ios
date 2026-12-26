@@ -229,6 +229,38 @@ actor Kept { private(set) var drafts: [LiftDraft] = []; func add(_ draft: LiftDr
         #expect(await calls(http) == ["GET bootstrap", "POST entries"])
     }
 
+    /// A mark that stays after a "no" would take a lift logged on another device for this one, and write over it.
+    @Test(arguments: [[("{}", 200), (#"{"detail":"No"}"#, 409)], [("{}", 200), ("", 401)], [("{}", 200), ("", 422)], []])
+    func aRefusedSaveLosesItsMark(_ answers: [(String, Int)]) async throws {
+        let kept = Kept(), draft = try oneSet()
+        await #expect(throws: KliftError.self) { try await api(FakeHTTP(answers)).save(draft, in: try log()) { await kept.add($0) } }
+        #expect(await kept.drafts.map { $0.before == nil } == [false, true])
+        let other = [mondaySquat, entry(6, in: today, on: "2026-12-25", squat, [set(80, 3)])]
+        let http = FakeHTTP([("{}", 200), (saved, 201)])
+        _ = try await api(http).save(try #require(await kept.drafts.last), in: try log(other)) { _ in }
+        #expect(await calls(http) == ["GET settings", "POST entries"])
+    }
+
+    /// The first try may still have arrived, so a "no" to the second one changes nothing.
+    @Test func anUnsureSaveKeepsItsMark() async throws {
+        let kept = Kept()
+        _ = try? await api(FakeHTTP([("{}", 200), ("", 504)])).save(try oneSet(), in: try log()) { await kept.add($0) }
+        let marked = try #require(await kept.drafts.last)
+        #expect(marked.before != nil)
+        let again = FakeHTTP([(logJSON(), 200), (#"{"detail":"No"}"#, 409)])
+        await #expect(throws: KliftError.refused("No")) { try await api(again).save(marked, in: try log()) { await kept.add($0) } }
+        #expect(await kept.drafts.count == 1)
+    }
+
+    @Test func warmUpsAreNoRecord() throws {
+        var bests = try #require(try log().bests[1])
+        func lift(_ sets: [String]) throws -> [LiftSet] { try API.decoder.decode(Entry.self, from: Data(entry(3, in: today, on: "2026-12-25", pullUp, sets).utf8)).sets }
+        bests.add(try lift([set(0, 20, warmup: true)]), on: "2026-12-25")
+        #expect(bests.bestRepsBodyweight == nil)
+        bests.add(try lift([set(0, 20, warmup: true), set(0, 12)]), on: "2026-12-25")
+        #expect(bests.bestRepsBodyweight == 12)
+    }
+
     @Test func finishKeepsTheOtherFields() async throws {
         let done = session(today, "2026-12-25", started: "\"2026-12-25T11:00:00Z\"", ended: "\"2026-12-25T12:00:00Z\"")
         let http = FakeHTTP([("{}", 200), (done, 200)])

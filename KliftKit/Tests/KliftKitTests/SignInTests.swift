@@ -121,6 +121,19 @@ func saved(expiresIn seconds: TimeInterval, refresh: String? = "r1") -> SavedSig
         #expect(store.load() == nil)
     }
 
+    @Test func knowsWhoseSignInItIs() {
+        func user(_ token: String) -> String? {
+            var signIn = saved(expiresIn: 60)
+            signIn.accessToken = token
+            return signIn.userId
+        }
+        func token(_ claims: String) -> String {
+            "h." + Data(claims.utf8).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") + ".s"
+        }
+        for name in ["a", "ab", "abc", "abcd", "ü?>~ñ"] { #expect(user(token(#"{"sub":"\#(name)","exp":1}"#)) == name) } // every length of padding
+        #expect(user("a1") == nil && user(token("{}")) == nil && user("h.%%%.s") == nil)
+    }
+
     @Test func signOutClearsThePhoneAndRevokes() async throws {
         let store = MemoryStore(saved(expiresIn: 3600)), http = FakeHTTP([("", 200)])
         try await account(store, http).signOut()
@@ -133,6 +146,15 @@ func saved(expiresIn seconds: TimeInterval, refresh: String? = "r1") -> SavedSig
         let store = MemoryStore(saved(expiresIn: 3600))
         try await account(store, FakeHTTP([])).signOut()
         #expect(store.load() == nil)
+    }
+
+    @Test func aStoppedRefreshEndsAtOnceAndKeepsTheSignIn() async throws {
+        let store = MemoryStore(saved(expiresIn: 10)), http = FakeHTTP([(fresh, 200)], delay: .seconds(20)), account = account(store, http)
+        let waiting = Task { try await account.accessToken() }
+        while await http.asked.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        await account.stopRefreshing()
+        await #expect(throws: CancellationError.self) { try await waiting.value }
+        #expect(store.load() != nil)
     }
 
     @Test func signOutDuringARefreshLeavesNothingBehind() async throws {
