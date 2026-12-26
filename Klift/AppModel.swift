@@ -68,6 +68,11 @@ final class AppModel: LiftActions {
     var wodDraft: WodDraft? {
         didSet { if wodDraft != oldValue { try? wodDrafts.save(wodDraft) } }
     }
+    /// The workout text that Apple's model is reading now.
+    private(set) var readingWod: String?
+    /// The one it could not read. Save tries again.
+    private(set) var unreadableWod: String?
+    @ObservationIgnored private var wodReading: Task<[WodMove]?, Never>?
     /// "Make me a routine" is open. It can be opened from Today and from Library.
     var isMakingRoutine = false
     /// The plan that "Change plan" shows.
@@ -246,6 +251,8 @@ final class AppModel: LiftActions {
         RaceAlerts.shared.clear()
         (unsent, isWaiting, wentOn, plan) = ([], false, [:], nil)
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
+        wodReading?.cancel()
+        (readingWod, unreadableWod) = (nil, nil)
         (readsHealth, readsSleep, healthNote) = (false, false, nil)
         for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
@@ -655,8 +662,55 @@ final class AppModel: LiftActions {
 
     // MARK: WODs, routines and your own exercises
 
+    /// The movements in a workout, or nil when the model could not. The same text is never read twice at once: the editor and
+    /// Save share the reading.
+    private func moves(in text: String) async -> [WodMove]? {
+        if text != readingWod {
+            wodReading?.cancel()
+            readingWod = text
+            wodReading = Task {
+                let moves = try? await WodReader.read(text)
+                if Task.isCancelled { return nil }
+                (readingWod, unreadableWod) = (nil, moves == nil ? text : nil)
+                return moves
+            }
+        }
+        return await wodReading?.value
+    }
+
+    /// Reads the text of the class WOD being written, for its muscles (klift ADR 0059). Nothing is sent but the muscles.
+    func readWod() async {
+        guard let draft = wodDraft, draft.needsReading, WodReader.isAvailable else { return }
+        let text = draft.text.trimmed
+        guard let moves = await moves(in: text), let log else { return }
+        wodDraft?.put(log.reading(of: moves, in: text))
+    }
+
+    /// Reads what is not read yet, but never holds up a save for more than 8 seconds. A failure saves without muscles.
+    private func readWodBeforeSaving() async {
+        let (done, finish) = AsyncStream.makeStream(of: Void.self)
+        Task { await readWod(); finish.yield() }
+        let limit = Task { try? await Task.sleep(for: .seconds(8)); finish.yield() }
+        for await _ in done { break }
+        limit.cancel()
+        // too late from here: what is sent stays as it is
+        wodReading?.cancel()
+        readingWod = nil
+    }
+
+    /// For a WOD of your own that has no muscles. False when no movement was found in its text.
+    func readMuscles(of wod: Wod) async -> Bool {
+        guard let moves = await moves(in: wod.description.trimmed), let log else { return false }
+        let muscles = log.reading(of: moves, in: wod.description).muscles
+        if muscles.isEmpty { return false }
+        await setMuscles(muscles, of: wod) // says what went wrong itself
+        return true
+    }
+
     func saveWod() async {
         await run {
+            try self.wodDraft?.check()
+            await self.readWodBeforeSaving()
             guard let draft = self.wodDraft, let log = self.log else { return }
             let saved = try await self.api.save(draft, in: log) { marked in
                 try await MainActor.run {
@@ -735,6 +789,7 @@ final class AppModel: LiftActions {
         }
     }
 
+    @discardableResult
     func setMuscles(_ choice: WorkedMuscles, of wod: Wod) async -> Bool {
         await run {
             let saved = try await self.api.setMuscles(choice, of: wod)

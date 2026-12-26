@@ -233,7 +233,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
 }
 
 extension String {
-    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+    public var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
 /// "102.5" and "102,5": a Spanish keypad types a comma.

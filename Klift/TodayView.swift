@@ -1,7 +1,7 @@
 import KliftKit
 import SwiftUI
 
-/// Today: this week, what to do now, then the muscles that are due and the schedule (klift ADR 0037).
+/// Today: this week, what to do now, then the muscles used in the last 7 days and the schedule (klift ADR 0037).
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
@@ -46,7 +46,7 @@ struct TodayView: View {
                 Section { body(due, log) } header: {
                     Button { model.todayPath.append(.muscles) } label: {
                         HStack(spacing: 4) {
-                            Text("Due")
+                            Text("Muscles used")
                             Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Color.quiet).accessibilityHidden(true)
                         }
                         .contentShape(.rect)
@@ -113,7 +113,7 @@ struct TodayView: View {
         }
     }
 
-    /// The last 7 days on the body, next to the muscles that had little work. A tap shows them all, and what worked them.
+    /// The last 7 days on the body, next to the four muscles worked most. A tap shows them all, and what worked them.
     @ViewBuilder private func body(_ due: DueMuscles, _ log: Log) -> some View {
         if log.settings.bodyType == nil {
             Text("Which body should the map show? It is saved to your account.").foregroundStyle(Color.quiet)
@@ -131,11 +131,14 @@ struct TodayView: View {
                         .frame(height: 190).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    if due.muscles.isEmpty { Text(log.entries.isEmpty && log.results.isEmpty && log.runs.isEmpty ? "Log a lift to see it on your body" : "Every muscle you train had work this week").font(.headline) }
-                    ForEach(due.muscles) { muscle in
+                    let worked = due.week.ranked.prefix(4)
+                    if worked.isEmpty { Text(log.entries.isEmpty && log.results.isEmpty && log.runs.isEmpty ? "Log a lift to see it on your body" : "Nothing in the last 7 days").font(.headline) }
+                    else { Text("Last 7 days").font(.subheadline).foregroundStyle(Color.quiet) }
+                    ForEach(worked) { muscle in
+                        let sets = ((due.week.sets[muscle] ?? 0) * 10).rounded() / 10
                         VStack(alignment: .leading, spacing: 2) {
                             Text(muscle.name).font(.headline)
-                            Text("\(plain(((due.week.sets[muscle] ?? 0) * 10).rounded() / 10)) of \(Int(due.week.target)) sets").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
+                            Text("\(plain(sets)) \(sets == 1 ? "set" : "sets")").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
                         }
                     }
                 }

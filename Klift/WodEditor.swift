@@ -8,6 +8,8 @@ struct WodEditor: View {
     @State private var isDiscarding = false
     @State private var isDeleting = false
     @State private var isChoosingMuscles = false
+    /// The named WOD whose text had no movement in it.
+    @State private var nothingFoundIn: Int?
 
     var body: some View {
         NavigationStack {
@@ -41,6 +43,8 @@ struct WodEditor: View {
 
     private func form(_ draft: WodDraft, _ log: Log) -> some View {
         let wod = draft.wodId.flatMap(log.wod)
+        // Read a moment after the typing stops. On the form: a row below the screen starts nothing.
+        let unread = draft.needsReading && WodReader.isAvailable ? draft.text.trimmed : ""
         return Form {
             if let problem = model.problem { Problem(problem) }
             Section {
@@ -79,19 +83,12 @@ struct WodEditor: View {
                     Section("Muscles") {
                         MuscleLines(muscles: wod.muscles)
                         if wod.isCustom { Button("Change muscles", systemImage: "pencil") { isChoosingMuscles = true } }
+                        if wod.isCustom, wod.muscles.isEmpty, !wod.description.trimmed.isEmpty, WodReader.isAvailable { fillIn(wod) }
                     }
                     .sheet(isPresented: $isChoosingMuscles) { MusclesView(name: wod.name, choice: wod.muscles) { await model.setMuscles($0, of: wod) } }
                 }
             } else {
-                Section {
-                    NavigationLink {
-                        Form { MuscleRows(muscles: Binding { model.wodDraft?.muscles ?? WorkedMuscles() } set: { model.wodDraft?.muscles = $0 }) }
-                            .navigationTitle("Muscles").navigationBarTitleDisplayMode(.inline)
-                    } label: {
-                        let names = Muscle.names(draft.muscles.primaryMuscles + draft.muscles.secondaryMuscles)
-                        InfoRow(title: "Muscles (optional)", detail: names.isEmpty ? "Choose them and this WOD counts on the body map" : names)
-                    }
-                }
+                classMuscles(draft)
             }
             Section("Notes") { TextField("Scaling, splits, how it felt", text: text(\.notes), axis: .vertical) }
             if draft.resultId != nil {
@@ -103,7 +100,59 @@ struct WodEditor: View {
                 }
             }
         }
+        .task(id: unread) {
+            guard !unread.isEmpty, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            await model.readWod()
+        }
     }
+
+    /// The muscles of a class WOD: read in its text, and to see and change.
+    private func classMuscles(_ draft: WodDraft) -> some View {
+        Section {
+            if draft.needsReading, model.readingWod == draft.text.trimmed {
+                reading
+            } else if draft.needsReading, model.unreadableWod == draft.text.trimmed {
+                quiet("The model could not read this. Choose the muscles yourself.")
+            } else if !draft.isChosenByHand, let read = draft.currentReading {
+                quiet(read.moves.isEmpty ? "No movements found in the text" : "Read: " + read.moves.map(\.label).joined(separator: ", "))
+                if !read.unknown.isEmpty { quiet("Not recognised: " + read.unknown.joined(separator: ", ")) }
+            }
+            NavigationLink {
+                Form { MuscleRows(muscles: Binding { model.wodDraft?.muscles ?? WorkedMuscles() } set: { model.wodDraft?.muscles = $0 }) }
+                    .navigationTitle("Muscles").navigationBarTitleDisplayMode(.inline)
+            } label: {
+                let names = Muscle.names(draft.muscles.primaryMuscles + draft.muscles.secondaryMuscles)
+                InfoRow(title: "Muscles", detail: names.isEmpty ? "Choose them and this WOD counts on the body map" : names)
+            }
+            if draft.isChosenByHand, !draft.text.trimmed.isEmpty, WodReader.isAvailable {
+                Button("Fill in from the workout", systemImage: "text.viewfinder") { model.wodDraft?.forgetChosen() }
+            }
+        } header: {
+            Text("Muscles")
+        } footer: {
+            if WodReader.isAvailable { Note { Text("Apple's model on this iPhone reads the movements and reps. Check them: it can be wrong.") } }
+        }
+    }
+
+    @ViewBuilder private func fillIn(_ wod: Wod) -> some View {
+        if model.readingWod == wod.description.trimmed {
+            reading
+        } else {
+            Button("Fill in from the workout", systemImage: "text.viewfinder") {
+                Task { nothingFoundIn = await model.readMuscles(of: wod) ? nil : wod.id }
+            }
+            if nothingFoundIn == wod.id { quiet(model.unreadableWod == wod.description.trimmed ? "The model could not read this. Choose the muscles yourself." : "No movements found in the text") }
+        }
+    }
+
+    private var reading: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            quiet("Reading your workout…")
+        }
+    }
+
+    private func quiet(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(Color.quiet) }
 
     @ViewBuilder private func score(_ draft: WodDraft) -> some View {
         switch draft.type {

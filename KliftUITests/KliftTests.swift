@@ -30,11 +30,12 @@ final class KliftTests: XCTestCase {
         app.swipeUp()
         shot("7 week below")
         app.navigationBars.buttons.firstMatch.tap()
-        // Then the suggestion, because nothing is planned, and the muscles that are due
+        // Then the suggestion, because nothing is planned, and the muscles used in the last 7 days
         XCTAssert(button(startingWith: "Start Pull day").isHittable)
-        scrollTo(button(containing: "of 15 sets"))
-        XCTAssert(app.buttons["Due"].exists)
-        button(containing: "of 15 sets").tap()
+        scrollTo(button(containing: "Last 7 days"))
+        XCTAssert(app.buttons["Muscles used"].exists)
+        shot("a2 muscles used")
+        button(containing: "Last 7 days").tap()
         // The body, then every worked muscle, most first. One opens in place and shows its lifts and WODs
         XCTAssert(any(containing: "muscles worked").waitForExistence(timeout: 5))
         shot("s1 muscles")
@@ -1134,6 +1135,58 @@ final class KliftTests: XCTestCase {
         shot("3 log a wod")
     }
 
+    /// The muscles of a typed WOD come from its text, and what is changed by hand wins (klift ADR 0059).
+    @MainActor
+    func testReadAWod() async throws {
+        try launch()
+        openTab("Library")
+        app.navigationBars.buttons["New"].tap()
+        app.buttons["Log a class WOD"].tap()
+        let title = app.textFields["Title"]
+        XCTAssert(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Reader test")
+        // by its placeholder: a field that grows isn't always a text field to XCTest
+        let workout = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Workout as written'")).firstMatch
+        workout.tap()
+        workout.typeText("3 rounds: 10 thrusters, 15 pull-ups") // one line: Return is awkward in this field
+        let row = button(startingWith: "Muscles, ")
+        scrollTo(row)
+        let footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Apple's model on this iPhone")).firstMatch
+        guard app.swipeUpUntil(footer) else { throw XCTSkip("no Apple Intelligence on this simulator") }
+        let read = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Read:'")).firstMatch
+        XCTAssert(read.waitForExistence(timeout: 30))
+        XCTAssert(read.label.contains("Thruster"), read.label)
+        shot("1 read")
+
+        scrollTo(row)
+        row.tap()
+        let quads = button(startingWith: "Quads")
+        scrollTo(quads)
+        XCTAssert(quads.label.contains("Primary"), quads.label)
+        let chest = button(startingWith: "Chest") // not the quads: the server is asked about those
+        scrollTo(chest)
+        let before = chest.label
+        chest.tap()
+        XCTAssertNotEqual(chest.label, before)
+        app.navigationBars["Muscles"].buttons.firstMatch.tap()
+        let fill = app.buttons["Fill in from the workout"]
+        scrollTo(fill) // only there once chosen by hand
+        fill.tap()
+        XCTAssert(read.waitForExistence(timeout: 30))
+
+        let minutes = app.textFields["Minutes"]
+        scrollTo(minutes)
+        minutes.tap()
+        minutes.typeText("7")
+        app.buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Log a WOD"].waitForNonExistence(timeout: 20))
+        let log = try await send("GET", "bootstrap")
+        let results = try XCTUnwrap(log["results"] as? [[String: Any]])
+        let saved = results.filter { $0["title"] as? String == "Reader test" }
+        XCTAssert(saved.contains { ($0["primary_muscles"] as? [String])?.contains("quads") == true }, "\(saved)")
+    }
+
     /// What you change goes on the screen at once, without anything else that redraws it (klift-ios #44).
     @MainActor
     func testSkipInTheCalendar() async throws {
@@ -1875,13 +1928,13 @@ final class KliftTests: XCTestCase {
         let named = app.switches["Save as a named WOD"]
         named.switches.firstMatch.exists ? named.switches.firstMatch.tap() : named.tap()
         // Its muscles, if you want: they count on the body map (klift ADR 0048)
-        scrollTo(button(startingWith: "Muscles (optional)"))
-        button(startingWith: "Muscles (optional)").tap()
+        scrollTo(button(startingWith: "Muscles, "))
+        button(startingWith: "Muscles, ").tap()
         XCTAssert(button(startingWith: "Chest").waitForExistence(timeout: 5))
         button(startingWith: "Chest").tap()
         shot("w2 muscles of a wod")
         app.navigationBars["Muscles"].buttons.firstMatch.tap()
-        XCTAssert(button(startingWith: "Muscles (optional), Chest").waitForExistence(timeout: 5))
+        XCTAssert(button(startingWith: "Muscles, Chest").waitForExistence(timeout: 5))
         scrollTo(app.textFields["Total reps"])
         app.textFields["Total reps"].tap()
         app.textFields["Total reps"].typeText("250")

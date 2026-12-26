@@ -41,9 +41,20 @@ public struct WodDraft: Codable, Equatable, Sendable {
     public var scale = Scale.rx
     public var rpe = ""
     public var notes = ""
-    /// Of a class WOD, or of the named one it is saved as. Kept as an optional, so a draft of an older version still opens.
-    public var muscles: WorkedMuscles { get { chosen ?? WorkedMuscles() } set { chosen = newValue } }
+    /// Of a class WOD, or of the named one it is saved as: those picked by hand, else what was read in the text. Kept as optionals,
+    /// so a draft of an older version still opens.
+    public var muscles: WorkedMuscles { get { chosen ?? currentReading?.muscles ?? WorkedMuscles() } set { chosen = newValue } }
+    /// Picked by hand, or saved before. It wins over a reading.
     private var chosen: WorkedMuscles?
+    public private(set) var reading: WodReading?
+    /// The reading, only while it is of the text as it is now.
+    public var currentReading: WodReading? { wodId == nil && reading?.text == text.trimmed ? reading : nil }
+    public var isChosenByHand: Bool { chosen != nil }
+    public var needsReading: Bool { wodId == nil && !text.trimmed.isEmpty && chosen == nil && currentReading == nil }
+    /// Ignored when the text has changed since it was read.
+    public mutating func put(_ reading: WodReading) { if reading.text == text.trimmed { self.reading = reading } }
+    /// Back to what the text says.
+    public mutating func forgetChosen() { chosen = nil }
     /// The results there were before the first try to save this one, as in `LiftDraft`.
     var before: Set<UUID>?
 
@@ -79,6 +90,9 @@ public struct WodDraft: Codable, Equatable, Sendable {
     public var isDirty: Bool {
         resultId != nil || !(title + text + minutes + seconds + rounds + reps + load + amount + rpe + notes).trimmed.isEmpty || !muscles.isEmpty
     }
+
+    /// Throws what is missing, so nobody waits for a reading to hear it.
+    public func check() throws { _ = try body() }
 
     private mutating func clearScore() { (minutes, seconds, rounds, reps, load, amount, isCapped) = ("", "", "", "", "", "", false) }
 
