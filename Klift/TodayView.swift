@@ -10,6 +10,8 @@ struct TodayView: View {
     @State private var name = ""
     @State private var isAskingHelp = false
     @State private var isPlanning = false
+    @State private var checking: PlannedWorkout?
+    @State private var isEnding = false
     @State private var isShort = false
 
     var body: some View {
@@ -33,7 +35,7 @@ struct TodayView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
                 RaceBanners(isSoonest: true)
-                Section { TodayCard(log: log, due: due, isShort: isShort, onEmptySession: ask) { isAddingPast = true } }
+                Section { TodayCard(log: log, due: due, isShort: isShort, onCheckIn: { checking = $0 }, onEnd: { isEnding = true }, onEmptySession: ask) { isAddingPast = true } }
                     .listRowBackground(Color.rubber)
                 // After the card: above it, Start was under the tab bar for everyone who hasn't answered yet
                 RaceBanners(isSoonest: false)
@@ -75,6 +77,9 @@ struct TodayView: View {
             Button("Cancel", role: .cancel) {}
             Button("Start") { Task { await model.startSession(title: name) } }
         }
+        // On the page and not on a row or its card: see `changingPlan` in KliftApp.swift
+        .sheet(item: $checking) { workout in if let log = model.log { CheckInView(workout: workout, log: log) } }
+        .sheet(isPresented: $isEnding) { SessionForm(session: model.openSession) }
         .sheet(isPresented: $isAddingPast) { SessionForm(session: nil) }
         .sheet(isPresented: $isAskingHelp) { HelpForm(nil) { if $0.level == .runs { model.todayPath.append(.runPlan) } } }
         .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: calendarDay(.now), .run), title: "Add to schedule") { await model.save($0) } }
@@ -88,7 +93,7 @@ struct TodayView: View {
             Section("Also today") {
                 ForEach(plans) { plan in
                     PlannedRow(workout: plan, log: log)
-                    if plan.body.kind == .run { CheckInButton(workout: plan, log: log) }
+                    if plan.body.kind == .run { CheckInButton { checking = plan } }
                 }
             }
         }

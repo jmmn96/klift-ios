@@ -149,13 +149,9 @@ struct CheckInView: View {
 
 /// Opens the check-in for today's run.
 struct CheckInButton: View {
-    let workout: PlannedWorkout
-    let log: Log
-    @State private var isOpen = false
+    let onOpen: () -> Void
 
     var body: some View {
-        Button("How are you today?", systemImage: "heart.text.square") { isOpen = true }
-            .accessibilityHint("Checks if today's run fits how you are")
-            .sheet(isPresented: $isOpen) { CheckInView(workout: workout, log: log) }
+        Button("How are you today?", systemImage: "heart.text.square", action: onOpen).accessibilityHint("Checks if today's run fits how you are")
     }
 }

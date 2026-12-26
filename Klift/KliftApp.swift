@@ -4,10 +4,14 @@ import UserNotifications
 
 @main
 struct KliftApp: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
     @Environment(\.scenePhase) private var phase
 
-    init() { UNUserNotificationCenter.current().delegate = AlertDelegate.shared }
+    /// The model is made here, not with the first screen: a button on the lock screen starts the app without one, and needs it at once.
+    init() {
+        _model = State(initialValue: AppModel())
+        UNUserNotificationCenter.current().delegate = AlertDelegate.shared
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -89,6 +93,8 @@ struct RootView: View {
         .foregroundStyle(Color.primary) // headings of lists too; a note under a list goes in `Note`
         .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
+        // Here and not on its row: iOS 26 makes a screen on a row again when a menu on it opens, which closes the menu and loses what you typed
+        .sheet(item: $model.changingPlan) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }
         .sheet(isPresented: $model.isMakingRoutine, onDismiss: openMade) {
             if let log = model.log { RoutineMakerView(log) { made = $0 } }
         }

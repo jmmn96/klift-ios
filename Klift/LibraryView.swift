@@ -32,7 +32,7 @@ struct LibraryView: View {
                 }
             }
         }
-        .searchable(text: $query, isPresented: $isSearching, prompt: shelf.prompt)
+        .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: shelf.prompt) // iOS 27 hides it otherwise
         .scrollDismissesKeyboard(.immediately)
         .autocorrectionDisabled()
         .navigationTitle("Library")

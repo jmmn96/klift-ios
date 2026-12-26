@@ -7,14 +7,13 @@ struct TodayCard: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @AppStorage("bar") private var bar = 20.0
     @ScaledMetric(relativeTo: .largeTitle) private var bigSize = 56.0
-    @State private var changing: PlannedWorkout?
-    @State private var checking: PlannedWorkout?
-    @State private var isEnding = false
     @State private var isDeleting = false
     let log: Log
     let due: DueMuscles
     /// A small screen: no bar, so the button stays in view.
     let isShort: Bool
+    let onCheckIn: (PlannedWorkout) -> Void
+    let onEnd: () -> Void
     let onEmptySession: () -> Void
     let onPastSession: () -> Void
 
@@ -25,7 +24,7 @@ struct TodayCard: View {
             case .forgotten(let session, let forgotten):
                 let isEmpty = log.entries(in: session.id).isEmpty && log.results(in: session.id).isEmpty
                 heading("Still training?", forgotten.reason(session, isEmpty: isEmpty, now: model.now))
-                ForgottenButtons(session: session, forgotten: forgotten, isEmpty: isEmpty, onFinish: { model.finish(session, at: $0) }, onEdit: { isEnding = true }, onDelete: { isDeleting = true })
+                ForgottenButtons(session: session, forgotten: forgotten, isEmpty: isEmpty, onFinish: { model.finish(session, at: $0) }, onEdit: onEnd, onDelete: { isDeleting = true })
             case .planned(let plan): if plan.body.kind == .run { run(plan) } else { gym(plan) }
             case .suggestion(let suggestion):
                 heading(suggestion.name, "Works your \(list(suggestion.works).lowercased())")
@@ -44,11 +43,7 @@ struct TodayCard: View {
         .padding(.vertical, 8)
         .environment(\.colorScheme, .dark)
         .disabled(model.isBusy)
-        // Here and not on the buttons: a sheet takes over the look of where it is opened, and the card is always dark
-        .sheet(item: $checking) { CheckInView(workout: $0, log: log) }
-        .sheet(isPresented: $isEnding) { SessionForm(session: model.openSession) }
         .modifier(DeleteSessionAlert(session: model.openSession, isPresented: $isDeleting))
-        .sheet(item: $changing) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }
     }
 
     // MARK: What it can be
@@ -81,7 +76,7 @@ struct TodayCard: View {
         if let distance = body.distanceM { bigText(kilometres(distance)) }
         let details = [body.pace ?? "", body.stepText, body.notes].filter { !$0.isEmpty }
         if !details.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(details, id: \.self) { Text($0) } } }
-        Button("How are you today?", systemImage: "heart.text.square") { checking = plan }.buttonStyle(QuietButton()).accessibilityHint("Checks if today's run fits how you are")
+        Button("How are you today?", systemImage: "heart.text.square") { onCheckIn(plan) }.buttonStyle(QuietButton()).accessibilityHint("Checks if today's run fits how you are")
         buttons("Log this run", "Log this run", plan) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now)) }
     }
 
@@ -148,7 +143,7 @@ struct TodayCard: View {
     /// Everything else you can start, and what you can do with the plan.
     private func more(_ plan: PlannedWorkout?) -> some View {
         Menu {
-            if let plan { Section(plan.body.name) { PlanOptions(workout: plan) { changing = plan } } }
+            if let plan { Section(plan.body.name) { PlanOptions(workout: plan) { model.changingPlan = plan } } }
             Button("Empty session", systemImage: "plus", action: onEmptySession)
             if !log.routines.isEmpty {
                 Section("Routines") { ForEach(log.routines) { routine in Button(routine.name) { Task { await model.start(routine) } } } }
