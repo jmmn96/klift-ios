@@ -1057,6 +1057,28 @@ final class KliftTests: XCTestCase {
     }
 
     /// Sore after a heavy day: today's hard run becomes an easy one, and only after you accept it (klift ADR 0038).
+    /// On iOS 26 a screen that belongs to a row is made again when a menu on it opens: the menu closes and what you typed is gone.
+    @MainActor
+    func testChangeAPlan() async throws {
+        let tomorrow = Date.now.addingTimeInterval(86_400).formatted(.iso8601.year().month().day())
+        try await send("PUT", "profile", ["level": "runs", "runs_per_week": 3])
+        try await send("POST", "planned", ["planned_on": tomorrow, "kind": "run", "run_kind": "long", "title": "Long run 9 km", "distance_m": 9_000, "source": "self"])
+        try launch()
+        scrollTo(app.buttons["Options for Long run 9 km"])
+        app.buttons["Options for Long run 9 km"].tap()
+        app.buttons["Change"].firstMatch.tap()
+        XCTAssert(app.navigationBars["Change plan"].waitForExistence(timeout: 5))
+        fill("Distance in km", "8", isFilled: true)
+        button(startingWith: "Kind").coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssert(app.buttons["Easy run"].waitForExistence(timeout: 5))
+        app.buttons["Easy run"].firstMatch.tap()
+        XCTAssert(button(startingWith: "Kind, Easy run").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields.matching(NSPredicate(format: "label CONTAINS 'Distance in km'")).firstMatch.value as? String, "8")
+        shot("P plan")
+        app.navigationBars["Change plan"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Change plan"].waitForNonExistence(timeout: 10))
+    }
+
     @MainActor
     func testCheckIn() async throws {
         let today = Date.now.formatted(.iso8601.year().month().day())
@@ -1081,7 +1103,7 @@ final class KliftTests: XCTestCase {
         let sore = button(startingWith: "Sore legs")
         scrollTo(sore)
         if !sore.label.contains("Very") {
-            sore.tap()
+            sore.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() // on the answer: the middle of the row doesn't open the menu
             app.buttons["Very"].firstMatch.tap()
         }
         if app.switches["Pain"].value as? String == "1" { app.switches["Pain"].switches.firstMatch.tap() } // the model is careful: very sore can be pain to it
@@ -1154,10 +1176,13 @@ final class KliftTests: XCTestCase {
             app.swipeUp(velocity: .slow)
             scrollTo(element)
         }
+        let number = element.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
         for _ in 0..<3 { // a tap on a list that still moves only stops it
-            if isFilled { element.tap(withNumberOfTaps: 3, numberOfTouches: 1) } else { element.tap() } // three taps select what is there
+            // On the number itself: only the right half of a row takes the cursor, and its middle is just outside it on iOS 27
+            number.tap()
             if element.wait(for: \.hasFocusForTyping, toEqual: true, timeout: 2) { break }
         }
+        if isFilled { number.doubleTap() } // selects what is there
         element.typeText(text)
     }
 
@@ -1290,9 +1315,14 @@ final class KliftTests: XCTestCase {
     /// After scrolling, the tab bar is one icon, the open tab. A tap on it brings the others back.
     @MainActor
     private func openTab(_ name: String) {
-        if !app.tabBars.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
-        let tab = app.tabBars.buttons[name]
-        if !tab.exists { app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch.tap() }
+        let tab = app.tabBars.buttons[name], collapsed = app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch
+        if !tab.exists, !collapsed.exists {
+            let isInSession = app.buttons.matching(NSPredicate(format: "label IN {'Finish session', 'Add lift'}")).firstMatch.waitForExistence(timeout: 2)
+            if isInSession { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
+            // iOS 27 doesn't tell XCTest about the one icon, so tap where it is
+            if !tab.waitForExistence(timeout: 2), !collapsed.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.94)).tap() }
+        }
+        if !tab.exists, collapsed.exists { collapsed.tap() }
         XCTAssert(tab.waitForExistence(timeout: 5))
         tab.tap()
     }

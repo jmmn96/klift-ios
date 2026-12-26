@@ -139,26 +139,32 @@ struct WodPicker: View {
 
     @Environment(AppModel.self) private var model
     @State private var query = ""
+    @State private var isTyping = false
     var namedOnly = false
     let onPick: (Wod?) -> Void
 
     var body: some View {
         let found = model.log?.searchWods(query) ?? []
         List {
-            if query.isEmpty, !namedOnly { Button("Class WOD: type it in", systemImage: "square.and.pencil") { onPick(nil) } }
+            if query.isEmpty, !namedOnly { Button("Class WOD: type it in", systemImage: "square.and.pencil") { pick(nil) } }
             ForEach(Self.groups, id: \.0) { key, name in
                 let wods = found.filter { $0.category == key }
                 if !wods.isEmpty {
                     Section(name) {
-                        ForEach(wods) { wod in Button { onPick(wod) } label: { InfoRow(title: wod.name, detail: firstLines(wod.description)) }.tint(.primary) }
+                        ForEach(wods) { wod in Button { pick(wod) } label: { InfoRow(title: wod.name, detail: firstLines(wod.description)) }.tint(.primary) }
                     }
                 }
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a WOD")
+        .searchable(text: $query, isPresented: $isTyping, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a WOD")
         .autocorrectionDisabled()
         .navigationTitle("Pick a WOD")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func pick(_ wod: Wod?) {
+        isTyping = false // or iOS 27 leaves the search field on the next screen
+        onPick(wod)
     }
 }
 
