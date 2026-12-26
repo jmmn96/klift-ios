@@ -66,7 +66,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   height of the bar. *Races* (`RacesView.swift`): `RaceList` is the server's list by hand (`GET /races`), kept as a `KeptFile` and asked for once a day. The city you choose
   stays on this phone (`raceCity`): never send it. One race a day in the plan: yours takes the place of Klift's (`Log.kliftRace`), and `Log.split` keeps it out of the next proposal.
 - Race reminders (klift ADR 0054): `RaceReminders.swift` has the rules, `RaceReminderViews.swift` the banner and `RaceAlerts`. A local notification a week before
-  `closesOn` at 10:00, and the banner on Today, below the card, until that day; never for a race that is full. Which races you follow is a `KeptFile`: never send it. Every
+  `closesOn` at 10:00, and the banner on Today until that day (the soonest above the card, others below: Start stays in view); never for a race that is full. Which races you follow is a `KeptFile`: never send it. Every
   new list goes through `AppModel.use`, which moves or drops them. In the background that only works while the iPhone is unlocked: the tokens can't be read otherwise.
   No day from the organiser = no reminder, and the app says so. `testRaceReminder` needs a race that closes within a week, or it is skipped.
 - A race is a `Run` of kind `race` with a `title`. `Log.races` has all of them: `runs` goes back 400 days, `olderRaces` has the ones from before. The scoreboard shows real times:

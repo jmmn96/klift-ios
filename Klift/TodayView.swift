@@ -32,10 +32,11 @@ struct TodayView: View {
                 Section { WeekStrip(log: log) }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                RaceBanners(isSoonest: true)
                 Section { TodayCard(log: log, due: due, isShort: isShort, onEmptySession: ask) { isAddingPast = true } }
                     .listRowBackground(Color.rubber)
                 // After the card: above it, Start was under the tab bar for everyone who hasn't answered yet
-                RaceBanners()
+                RaceBanners(isSoonest: false)
                 if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
                 alsoToday(log)
                 Section { body(due, log) } header: {

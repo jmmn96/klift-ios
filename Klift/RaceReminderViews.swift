@@ -64,29 +64,33 @@ final class RaceAlerts {
     }
 }
 
-/// On Today: the races you follow whose entries close within a week. A tap opens the race.
+/// On Today: the races you follow whose entries close within a week. A tap opens the race. The soonest is above the card, or nobody sees it on an
+/// iPhone SE; the others are below, or Start would be under the tab bar.
 struct RaceBanners: View {
     @Environment(AppModel.self) private var model
+    let isSoonest: Bool
 
     var body: some View {
-        let due = model.raceReminders.due(now: model.now)
+        let all = model.raceReminders.due(now: model.now), due = Array(isSoonest ? all.prefix(1) : all.dropFirst())
         if !due.isEmpty { Section { ForEach(due) { RaceBanner(race: $0.race) } } }
     }
 }
 
 private struct RaceBanner: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     let race: CityRace
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             Button { model.show(race) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: "flag.checkered").accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(race.closing(now: model.now)).font(.headline)
-                        Text("\(race.name) · \(dayText(race.heldOn))").font(.subheadline).foregroundStyle(Color.quiet)
+                        Text(race.closing(now: model.now, isShort: true)).font(.headline)
+                        Text("\(shortDay(race.heldOn)) · \(race.name)").font(.subheadline).foregroundStyle(Color.quiet)
                     }
+                    .lineLimit(textSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8) // two lines, or Start goes under the tab bar on an iPhone SE
                     .multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,7 +105,7 @@ private struct RaceBanner: View {
                 .padding(.vertical, -8).padding(.trailing, -12) // the tappable part is larger than the cross
                 .accessibilityLabel("Close the reminder for \(race.name)")
         }
-        .padding(.vertical, 4)
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
     }
 }
 
@@ -134,12 +138,15 @@ struct RaceReminderButton: View {
 
 extension CityRace {
     /// "Entries close on Mon 25 Jan". Usually is the organiser's word too: a rule for all their races.
-    func closing(now: Date) -> String {
+    /// Short: "Entries close Mon 25 Jan", for a day in the next week.
+    func closing(now: Date, isShort: Bool = false) -> String {
         guard case .closes(let day, let usually) = entry(now: now) else { return "Entries closed" }
         let close = usually ? "Entries usually close" : "Entries close"
         if day == calendarDay(now) { return usually ? "\(close) today" : "Last day to enter" }
-        return day == calendarDay(now, addingDays: 1) ? "\(close) tomorrow" : "\(close) on \(dayText(day))"
+        return day == calendarDay(now, addingDays: 1) ? "\(close) tomorrow" : isShort ? "\(close) \(weekday(day)) \(shortDay(day))" : "\(close) on \(dayText(day))"
     }
+
+    private func weekday(_ day: String) -> String { calendarDate(day)?.formatted(.dateTime.weekday(.abbreviated)) ?? "" }
 
     func entryText(now: Date) -> String {
         switch entry(now: now) {
