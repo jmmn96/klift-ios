@@ -8,7 +8,6 @@ struct PlannedRow: View {
     let log: Log
     /// The day in front, for lists of more than one day.
     var day: String?
-    @State private var isEditing = false
 
     var body: some View {
         let plan = workout.body, routine = plan.routineId.flatMap { id in log.routines.first { $0.id == id } }
@@ -20,14 +19,13 @@ struct PlannedRow: View {
                 if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) } }
                 else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
                 else if plan.kind == .other { Button("Log it", systemImage: "square.and.pencil") { model.activityDraft = ActivityDraft(doing: workout, today: calendarDay(.now)) } }
-                PlanOptions(workout: workout) { isEditing = true }
+                PlanOptions(workout: workout) { model.changingPlan = workout }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
             .accessibilityLabel("Options for \(plan.name)")
             .disabled(model.isBusy)
         }
-        .sheet(isPresented: $isEditing) { PlanEditor(plan, title: "Change plan") { await model.save($0, id: workout.id) } }
     }
 }
 

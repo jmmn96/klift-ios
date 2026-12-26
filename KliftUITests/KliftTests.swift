@@ -1057,6 +1057,28 @@ final class KliftTests: XCTestCase {
     }
 
     /// Sore after a heavy day: today's hard run becomes an easy one, and only after you accept it (klift ADR 0038).
+    /// On iOS 26 a screen that belongs to a row is made again when a menu on it opens: the menu closes and what you typed is gone.
+    @MainActor
+    func testChangeAPlan() async throws {
+        let tomorrow = Date.now.addingTimeInterval(86_400).formatted(.iso8601.year().month().day())
+        try await send("PUT", "profile", ["level": "runs", "runs_per_week": 3])
+        try await send("POST", "planned", ["planned_on": tomorrow, "kind": "run", "run_kind": "long", "title": "Long run 9 km", "distance_m": 9_000, "source": "self"])
+        try launch()
+        scrollTo(app.buttons["Options for Long run 9 km"])
+        app.buttons["Options for Long run 9 km"].tap()
+        app.buttons["Change"].firstMatch.tap()
+        XCTAssert(app.navigationBars["Change plan"].waitForExistence(timeout: 5))
+        fill("Distance in km", "8", isFilled: true)
+        button(startingWith: "Kind").coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssert(app.buttons["Easy run"].waitForExistence(timeout: 5))
+        app.buttons["Easy run"].firstMatch.tap()
+        XCTAssert(button(startingWith: "Kind, Easy run").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields.matching(NSPredicate(format: "label CONTAINS 'Distance in km'")).firstMatch.value as? String, "8")
+        shot("P plan")
+        app.navigationBars["Change plan"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Change plan"].waitForNonExistence(timeout: 10))
+    }
+
     @MainActor
     func testCheckIn() async throws {
         let today = Date.now.formatted(.iso8601.year().month().day())
@@ -1081,7 +1103,7 @@ final class KliftTests: XCTestCase {
         let sore = button(startingWith: "Sore legs")
         scrollTo(sore)
         if !sore.label.contains("Very") {
-            sore.tap()
+            sore.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() // on the answer: the middle of the row doesn't open the menu
             app.buttons["Very"].firstMatch.tap()
         }
         if app.switches["Pain"].value as? String == "1" { app.switches["Pain"].switches.firstMatch.tap() } // the model is careful: very sore can be pain to it

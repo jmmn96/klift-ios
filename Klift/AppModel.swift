@@ -64,6 +64,8 @@ final class AppModel: LiftActions {
     }
     /// "Make me a routine" is open. It can be opened from Today and from Library.
     var isMakingRoutine = false
+    /// The plan that "Change plan" shows.
+    var changingPlan: PlannedWorkout?
     var routineDraft: RoutineDraft? {
         didSet { if routineDraft != oldValue { try? routineDrafts.save(routineDraft) } }
     }
