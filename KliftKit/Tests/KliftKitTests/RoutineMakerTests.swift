@@ -237,6 +237,16 @@ import Testing
         #expect(try self.log(lifts, routines: routine([both[0]])).canBecomeRoutine(id))
     }
 
+    @Test func pastSessionsThatAreNoRoutineYet() throws {
+        let again = entry(2, in: today, on: "2026-12-25", squat, [set(105, 5)]), later = noon.addingTimeInterval(86_400 * 3)
+        #expect(try KliftKitTests.log([mondaySquat, again]).sessionsForRoutines(now: noon).map(\.performedOn) == ["2026-12-21"]) // the other one is still open
+        #expect(try KliftKitTests.log([mondaySquat, again]).sessionsForRoutines(now: later).map(\.performedOn) == ["2026-12-25"]) // the same exercises: only the newest
+        #expect(try KliftKitTests.log([mondaySquat]).sessionsForRoutines(now: later).map(\.performedOn) == ["2026-12-21"]) // nothing in the other one
+        let saved = #""routines":[{"id":"6F9619FF-8B86-4011-B42D-00CF4FC964B1","name":"Squats","items":[{"exercise_id":1,"wod_id":null,"sets":[]}],"created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-01T10:00:00Z"}]"#
+        let log = try API.decoder.decode(Log.self, from: Data(logJSON().replacingOccurrences(of: #""routines":[]"#, with: saved).utf8))
+        #expect(log.sessionsForRoutines(now: later).isEmpty)
+    }
+
     @Test func whatNeedsAWeight() throws {
         let needs = try log().exercises.filter(\.hasWeight).map(\.name)
         #expect(["DB bench press", "Leg press", "Triceps pushdown", "Goblet squat"].allSatisfy(needs.contains) && !needs.contains("Push-up") && !needs.contains("Back extension"))

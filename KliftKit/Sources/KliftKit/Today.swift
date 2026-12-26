@@ -51,24 +51,26 @@ public struct PreviewLine: Identifiable, Equatable, Sendable {
     /// The heaviest working set. 0 kg without weight.
     public let weight: Double
     public let reps: Int
+    /// "+2.5 kg", when it isn't the same as last time.
+    public var step: NextStep?
 
     /// "145 kg × 5" or "8 reps". Empty for a WOD, and for a lift you never did.
     public var top: String { reps == 0 ? "" : exercise?.text(weight, reps) ?? "" }
 }
 
 extension Log {
-    /// What a plan will fill in, with the weights from last time (klift ADR 0024).
-    public func preview(_ items: [PlanItem]) -> [PreviewLine] {
+    /// What a plan will fill in, with the next step from last time (klift ADR 0024, 0058).
+    public func preview(_ items: [PlanItem], now: Date = .now) -> [PreviewLine] {
         items.enumerated().compactMap { index, item in
             switch item {
             case .wod(let id): return wod(id).map { PreviewLine(id: index, name: $0.name, exercise: nil, sets: 0, weight: 0, reps: 0) }
             case .lift(let id, let lines):
                 guard let exercise = exercise(id) else { return nil }
                 var draft = LiftDraft(sessionId: UUID())
-                draft.pick(exercise, lastTime: lastTime(id), planned: lines)
+                pick(exercise, planned: lines, in: &draft, on: calendarDay(now))
                 let work = draft.sets.filter { !$0.isWarmup }.compactMap { set in parseNumber(set.reps).map { (weight: parseNumber(set.weight) ?? 0, reps: Int($0)) } }
                 let top = work.max { ($0.weight, $0.reps) < ($1.weight, $1.reps) }
-                return PreviewLine(id: index, name: exercise.name, exercise: exercise, sets: work.count, weight: top?.weight ?? 0, reps: top?.reps ?? 0)
+                return PreviewLine(id: index, name: exercise.name, exercise: exercise, sets: work.count, weight: top?.weight ?? 0, reps: top?.reps ?? 0, step: draft.stepToShow)
             }
         }
     }

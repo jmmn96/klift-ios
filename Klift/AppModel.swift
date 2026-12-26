@@ -625,8 +625,9 @@ final class AppModel: LiftActions {
     // MARK: The lift in the editor
 
     func pick(_ exercise: Exercise, planned: [PlannedSets] = []) {
-        guard let log, let draft, let session = log.session(draft.sessionId) else { return }
-        self.draft?.pick(exercise, lastTime: log.lastTime(exercise.id, before: session), planned: planned)
+        guard let log, var draft, let session = log.session(draft.sessionId) else { return }
+        log.pick(exercise, planned: planned, in: &draft, on: session.performedOn)
+        self.draft = draft
     }
 
     func saveLift() async {

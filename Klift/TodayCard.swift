@@ -19,7 +19,7 @@ struct TodayCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: isShort ? 12 : 16) {
-            switch log.firstCard(due, now: model.now, wentOn: model.wentOn) {
+            switch card {
             case .open(let session): open(session)
             case .forgotten(let session, let forgotten):
                 let isEmpty = log.entries(in: session.id).isEmpty && log.results(in: session.id).isEmpty
@@ -103,6 +103,17 @@ struct TodayCard: View {
         }
     }
 
+    private var card: FirstCard { log.firstCard(due, now: model.now, wentOn: model.wentOn) }
+
+    /// The session on the card, when it isn't a routine yet (#90).
+    private var toSave: TrainingSession? {
+        switch card {
+        case .suggestion(let suggestion): if case .session(let session) = suggestion.source, log.canBecomeRoutine(session.id) { session } else { nil }
+        case .done(let sessions, _, _): sessions.first { log.canBecomeRoutine($0.id) }
+        default: nil
+        }
+    }
+
     private func bigText(_ value: String) -> some View {
         let parts = value.split(separator: " ", maxSplits: 1)
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -113,7 +124,7 @@ struct TodayCard: View {
     }
 
     @ViewBuilder private func lines(_ items: [PlanItem]) -> some View {
-        let all = log.preview(items), shown = all.prefix(isShort ? 3 : 5), isLarge = textSize.isAccessibilitySize
+        let all = log.preview(items, now: model.now), shown = all.prefix(isShort ? 3 : 5), isLarge = textSize.isAccessibilitySize
         if !isShort, !isLarge, let top = all.first(where: { $0.exercise?.isBarbell == true && $0.weight > 0 }), let load = PlateLoad(total: top.weight, bar: bar) { BarView(plates: load.plates) }
         VStack(spacing: 8) {
             ForEach(shown) { line in
@@ -122,7 +133,14 @@ struct TodayCard: View {
                     Text(line.name).lineLimit(2)
                     if !isLarge { Spacer(minLength: 0) }
                     Text(line.sets > 0 ? counted(line.sets, "set") : "WOD").font(.subheadline).foregroundStyle(Color.quiet)
-                    if !line.top.isEmpty { board(line.top).lineLimit(1).frame(minWidth: isLarge ? nil : 96, alignment: isLarge ? .leading : .trailing) }
+                    if !line.top.isEmpty {
+                        HStack(spacing: 4) {
+                            if let step = line.step { Image(systemName: step.isUp ? "arrow.up" : "arrow.down").font(.caption.weight(.bold)).foregroundStyle(Color.quiet).accessibilityLabel(step.text) }
+                            board(line.top).lineLimit(1)
+                        }
+                        .frame(minWidth: isLarge ? nil : 96, alignment: isLarge ? .leading : .trailing)
+                        .fixedSize(horizontal: !isLarge, vertical: false) // a long name wraps, a weight is never cut off
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -144,6 +162,7 @@ struct TodayCard: View {
     private func more(_ plan: PlannedWorkout?) -> some View {
         Menu {
             if let plan { Section(plan.body.name) { PlanOptions(workout: plan) { model.changingPlan = plan } } }
+            if let session = toSave { Section { Button("Save as routine", systemImage: "list.bullet.rectangle") { model.routineDraft = RoutineDraft(from: session, in: log) } } }
             Button("Empty session", systemImage: "plus", action: onEmptySession)
             if !log.routines.isEmpty {
                 Section("Routines") { ForEach(log.routines) { routine in Button(routine.name) { Task { await model.start(routine) } } } }

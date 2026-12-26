@@ -108,6 +108,16 @@ extension Log {
         guard !lifts.isEmpty || !wods.isEmpty else { return false }
         return !routines.contains { Set($0.items.compactMap(\.exerciseId)) == lifts && Set($0.items.compactMap(\.wodId)) == wods }
     }
+
+    /// The past sessions that can become a routine, newest first. Of sessions with the same exercises and WODs only the newest.
+    public func sessionsForRoutines(now: Date) -> [TrainingSession] {
+        struct Contents: Hashable { var lifts = Set<Int>(), wods = Set<Int>() }
+        var contents: [UUID: Contents] = [:]
+        for entry in entries { if let id = entry.sessionId { contents[id, default: Contents()].lifts.insert(entry.exercise.id) } }
+        for result in results { if let id = result.sessionId, let wod = result.wodId { contents[id, default: Contents()].wods.insert(wod) } }
+        var seen = Set(routines.map { Contents(lifts: Set($0.items.compactMap(\.exerciseId)), wods: Set($0.items.compactMap(\.wodId))) })
+        return latestSessions.filter { session in !session.isOpen(at: now) && contents[session.id].map { seen.insert($0).inserted } == true }
+    }
 }
 
 extension [LiftSet] {

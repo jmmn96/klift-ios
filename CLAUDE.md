@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0057, 0059 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0059 first.
 
 ## Rules
 
@@ -29,6 +29,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`. A weight
   only follows from last time when that set had about as many reps (klift ADR 0047).
+- On top of that comes the next step (klift ADR 0058): `NextStep.swift`. The web app doesn't have it. Fill in a lift with `Log.pick(_:planned:in:on:)` or `Log.planned`, never with
+  `LiftDraft.pick` alone, or Today, the session and the lift show different numbers. `StepNote` shares its line with "Set 2 of 4": there is no height for a second one.
 - Today (`TodayView`) opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
   today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
 - An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
@@ -62,7 +64,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Some exercises are counted in seconds (klift ADR 0052): `Exercise.timed`, and the seconds are in `reps`. Show a number with `count`, `times` or `text` of the exercise, never with
   "reps" by hand. No 1RM, percentages or weight × seconds for them.
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.
-- A session becomes a routine from the summary, from a past session and from the menu, unless `Log.canBecomeRoutine` finds one with the same exercises (#69).
+- A session becomes a routine from the summary, the "…" of Today's card, Library ("From a past session", `Log.sessionsForRoutines`), a past session and its menu, unless `Log.canBecomeRoutine` finds one with the same exercises (#69, #90).
 - `LibraryView` has the exercises, the routines and the WODs. Today starts a routine from the "…" menu of its card.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Today asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done

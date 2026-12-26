@@ -89,8 +89,9 @@ struct StepRow: View {
     var body: some View {
         Group {
             if case .lift(let id, let lines) = step.item, let exercise = log.exercise(id) {
-                LiftBoard(exercise: exercise, detail: log.lastTime(id, before: session).map { "Last time \(dayText($0.performedOn))" } ?? "First time",
-                          sets: log.plannedSets(exercise, lines: lines, in: session), isDone: false, current: isNext ? 0 : nil, onTap: { model.begin(step, in: session, at: $0) }) { log(exercise.name) }
+                let filled = log.planned(exercise, lines: lines, in: session)
+                LiftBoard(exercise: exercise, detail: [log.lastTime(id, before: session).map { "Last time \(dayText($0.performedOn))" } ?? "First time", filled.stepToShow?.text ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
+                          sets: filled.numbers, isDone: false, current: isNext ? 0 : nil, onTap: { model.begin(step, in: session, at: $0) }) { log(exercise.name) }
             } else if case .wod(let id) = step.item, let wod = log.wod(id) {
                 HStack {
                     InfoRow(title: wod.name, detail: "WOD · \(firstLines(wod.description))")

@@ -70,6 +70,7 @@ struct LiftEditor: View {
             Section { load(draft, exercise) }
                 .listRowBackground(Color.rubber)
             Section {
+                if let step = draft.stepToShow { StepNote(step: step) }
                 ForEach(Array(draft.sets.enumerated()), id: \.element.id) { index, set in
                     row(index + 1, set, oneSided: exercise.unilateral)
                         .id(set.id)
@@ -79,7 +80,7 @@ struct LiftEditor: View {
             } footer: {
                 Note {
                     if draft.sets.contains(where: { $0.isSuggested && !$0.isDone }) {
-                        Text("Faded sets are from last time. Only the sets you tick or type in are saved.")
+                        Text("Faded sets are \(draft.stepToShow == nil ? "from last time" : "a suggestion"). Only the sets you tick or type in are saved.")
                     }
                 }
             }
