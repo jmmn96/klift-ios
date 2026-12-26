@@ -32,6 +32,7 @@ struct ExercisePicker: View {
     @State private var query = ""
     @State private var muscle: MuscleChoice?
     @State private var isCreating = false
+    @State private var isTyping = false
     let onPick: (Exercise) -> Void
 
     var body: some View {
@@ -51,7 +52,7 @@ struct ExercisePicker: View {
             }
         }
         .toolbar { ToolbarItem(placement: .primaryAction) { MuscleMenu(choice: $muscle) } }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or muscle")
+        .searchable(text: $query, isPresented: $isTyping, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name or muscle")
         .autocorrectionDisabled()
         .navigationTitle("Pick an exercise")
         .navigationBarTitleDisplayMode(.inline)
@@ -64,7 +65,10 @@ struct ExercisePicker: View {
     }
 
     private func row(_ exercise: Exercise) -> some View {
-        Button { onPick(exercise) } label: {
+        Button {
+            isTyping = false // or iOS 27 leaves the search field on the next screen
+            onPick(exercise)
+        } label: {
             HStack(spacing: 12) {
                 LiftPicture(exercise: exercise)
                 LabeledContent(exercise.name, value: exercise.category)

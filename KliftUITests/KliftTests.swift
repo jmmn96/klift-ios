@@ -1154,10 +1154,13 @@ final class KliftTests: XCTestCase {
             app.swipeUp(velocity: .slow)
             scrollTo(element)
         }
+        let number = element.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
         for _ in 0..<3 { // a tap on a list that still moves only stops it
-            if isFilled { element.tap(withNumberOfTaps: 3, numberOfTouches: 1) } else { element.tap() } // three taps select what is there
+            // On the number itself: only the right half of a row takes the cursor, and its middle is just outside it on iOS 27
+            number.tap()
             if element.wait(for: \.hasFocusForTyping, toEqual: true, timeout: 2) { break }
         }
+        if isFilled { number.doubleTap() } // selects what is there
         element.typeText(text)
     }
 
@@ -1290,9 +1293,13 @@ final class KliftTests: XCTestCase {
     /// After scrolling, the tab bar is one icon, the open tab. A tap on it brings the others back.
     @MainActor
     private func openTab(_ name: String) {
-        if !app.tabBars.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
-        let tab = app.tabBars.buttons[name]
-        if !tab.exists { app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch.tap() }
+        let tab = app.tabBars.buttons[name], collapsed = app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch
+        if !tab.exists, !collapsed.exists {
+            if app.buttons["Finish"].exists { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
+            // iOS 27 doesn't tell XCTest about the one icon, so tap where it is
+            if !tab.waitForExistence(timeout: 2), !collapsed.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.94)).tap() }
+        }
+        if !tab.exists, collapsed.exists { collapsed.tap() }
         XCTAssert(tab.waitForExistence(timeout: 5))
         tab.tap()
     }
