@@ -62,7 +62,7 @@ public struct TrainingWeek: Sendable {
 
     /// 0 is this week, -1 last week.
     public init(_ log: Log, week: Int = 0, now: Date) {
-        let dates = thisWeek(now, addingWeeks: week)
+        let dates = thisWeek(now, addingWeeks: week), today = calendarDay(now)
         let entries = log.entries.filter { dates.contains($0.performedOn) }, sessions = log.latestSessions.filter { dates.contains($0.performedOn) }
         var perDay: [String: [MuscleGroup: Double]] = [:]
         for item in log.work(entries, log.results.filter { dates.contains($0.performedOn) }, log.runs.filter { dates.contains($0.performedOn) }) {
@@ -79,7 +79,7 @@ public struct TrainingWeek: Sendable {
             Day(day: day, sessions: sessions.filter { $0.performedOn == day }.reversed(), groups: ranked(perDay[day] ?? [:]),
                 sets: entries.filter { $0.performedOn == day }.reduce(0) { $0 + $1.sets.count { !$0.isWarmup } }, wods: log.results.count { $0.performedOn == day },
                 runs: log.latestRuns.filter { $0.performedOn == day }.reversed(),
-                activities: log.latestActivities.filter { $0.performedOn == day }.reversed(), planned: log.toDo(on: day))
+                activities: log.latestActivities.filter { $0.performedOn == day }.reversed(), planned: log.toDo(on: day).filter { day >= today || !$0.isWeekly })
         }
         let total = perDay.values.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: +) }
         groups = ranked(total).map { group in Group(group: group, sets: total[group]!, days: perDay.values.count { $0[group] != nil }) }

@@ -45,14 +45,19 @@ extension Log {
     /// The months there is something in: from the first training to the last plan, and at least this month.
     public func months(now: Date) -> ClosedRange<Int> {
         func offset(_ day: String?) -> Int { day.map { TrainingMonth.offset(of: $0, now: now) } ?? 0 }
-        let ahead = showsRuns ? planned.filter { $0.body.status == "planned" }.map(\.body.plannedOn).max() : nil
-        return min(0, offset(trainedOn.min()))...max(0, offset(ahead))
+        let ahead = hasSchedule ? planned.filter { $0.body.status == "planned" }.map(\.body.plannedOn).max() : nil
+        return min(0, offset(trainedOn.min()))...max(0, offset(ahead), hasGymWeek ? offset(calendarDay(now, addingDays: Self.weeksAhead * 7)) : 0)
     }
 
-    /// What is planned from today on and still to do, the first day first. Nothing with "Weights only".
+    /// How far ahead a list goes with what repeats every week.
+    static let weeksAhead = 4
+
+    /// What is planned from today on and still to do, the first day first, with four weeks of what repeats every week. With "Weights only" there are
+    /// no runs in it.
     public func upcoming(now: Date, limit: Int = .max) -> [PlannedWorkout] {
-        guard showsRuns else { return [] }
-        let today = calendarDay(now), ahead = planned.filter { $0.body.plannedOn >= today && $0.body.status == "planned" && !isDone($0) }
+        guard hasSchedule else { return [] }
+        let today = calendarDay(now), all = planned + (0..<Self.weeksAhead * 7).flatMap { weekly(on: calendarDay(now, addingDays: $0)) }
+        let ahead = all.filter { $0.body.plannedOn >= today && $0.body.status == "planned" && !isDone($0) && (showsRuns || $0.body.kind != .run) }
         return Array(ahead.enumerated().sorted { ($0.element.body.plannedOn, $0.offset) < ($1.element.body.plannedOn, $1.offset) }.map(\.element).prefix(limit))
     }
 

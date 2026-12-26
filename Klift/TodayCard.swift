@@ -81,7 +81,7 @@ struct TodayCard: View {
     }
 
     @ViewBuilder private func done(_ sessions: [TrainingSession], _ runs: [Run], _ others: [Activity]) -> some View {
-        let next = log.showsRuns ? log.nextPlanned(now: .now) : nil
+        let next = log.hasSchedule ? log.nextPlanned(now: .now) : nil
         heading("\(sessions.first?.name ?? runs.first?.name ?? others.first?.name ?? "Training") done",
                 next.flatMap { next in next.workouts.first.map { "Next: \($0.body.name), \(dayText(next.day))" } } ?? "Nothing left to do today")
         HStack(spacing: 10) {

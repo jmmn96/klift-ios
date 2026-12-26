@@ -891,6 +891,7 @@ final class AppModel: LiftActions {
         await run {
             let saved = try await self.api.save(profile)
             self.log?.profile = saved
+            UserDefaults.standard.removeObject(forKey: "hasNotAskedAboutRuns")
         }
     }
 
@@ -911,8 +912,29 @@ final class AppModel: LiftActions {
     func save(_ plan: PlannedBody, id: UUID? = nil) async -> Bool {
         await run {
             guard let log = self.log else { return }
-            let saved = try await self.api.save(plan, id: id, in: log)
+            let isNew = id.map { id in log.toDo(on: plan.weeklyOn ?? plan.plannedOn).contains { $0.id == id && $0.isWeekly } } ?? true // a day of the weekly plan has no row yet
+            let saved = try await self.api.save(plan, id: isNew ? nil : id, in: log)
             self.log?.put(saved)
+        }
+    }
+
+    /// The gym days that repeat every week (klift ADR 0056).
+    @discardableResult
+    func saveGymWeek(_ week: GymWeekBody) async -> Bool {
+        let isFirst = log?.profile == nil
+        return await run {
+            let saved = try await self.api.save(week)
+            self.log?.put(saved)
+            if isFirst { UserDefaults.standard.set(true, forKey: "hasNotAskedAboutRuns") } // the server had to answer the first question: Today still asks it
+        }
+    }
+
+    /// The routines Klift made for the week. Their ids are made already, so trying again never makes a second one.
+    func accept(_ week: GymWeekPlan) async -> Bool {
+        guard let log else { return false }
+        do { return await saveGymWeek(try GymWeekBody(week, in: log, from: calendarDay(now))) } catch {
+            show(error)
+            return false
         }
     }
 
@@ -929,10 +951,14 @@ final class AppModel: LiftActions {
         while isBusy, moving[workout.id] == day { try? await Task.sleep(for: .milliseconds(100)) }
         guard moving[workout.id] == day else { return } // moved again meanwhile, or signed out
         defer { if moving[workout.id] == day { moving[workout.id] = nil } }
-        guard let now = log?.planned.first(where: { $0.id == workout.id }), now.body.plannedOn != day else { return }
+        guard let now = log?.planned.first(where: { $0.id == workout.id }) ?? (workout.isWeekly ? workout : nil), now.body.plannedOn != day else { return }
         var plan = now.body
         plan.plannedOn = day
-        if await save(plan, id: workout.id) { moved = isUndo ? nil : MovedPlan(id: workout.id, name: plan.name, day: day, from: now.body.plannedOn, isDragged: isDragged) }
+        if await save(plan, id: workout.id) {
+            // a day of the weekly plan has a row of its own from now on
+            let id = workout.isWeekly ? log?.planned.first { $0.body.weeklyOn == plan.weeklyOn && $0.body.kind == plan.kind }?.id ?? workout.id : workout.id
+            moved = isUndo ? nil : MovedPlan(id: id, name: plan.name, day: day, from: now.body.plannedOn, isDragged: isDragged)
+        }
     }
 
     func undoMove() async {

@@ -428,6 +428,121 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.tabBars.buttons["Today"].waitForExistence(timeout: 10))
     }
 
+    // MARK: The gym week (klift ADR 0056)
+
+    private func dayName(_ ahead: Int) -> String { Calendar.current.date(byAdding: .day, value: ahead, to: .now)!.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+    /// As it is in a list: "Mon 28 Dec", with the year when it is another one.
+    private func listed(_ ahead: Int) -> String {
+        let date = Calendar.current.date(byAdding: .day, value: ahead, to: .now)!, style = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+        return date.formatted(day(ahead).prefix(4) == day(0).prefix(4) ? style : style.year())
+    }
+    private func weekday(_ ahead: Int) -> Int { (Calendar.current.component(.weekday, from: Calendar.current.date(byAdding: .day, value: ahead, to: .now)!) + 5) % 7 + 1 }
+
+    /// A routine for a weekday shows in every week, and one date can be different.
+    @MainActor
+    func testGymWeek() async throws {
+        let log = try await send("GET", "bootstrap"), exercises = try XCTUnwrap(log["exercises"] as? [[String: Any]])
+        for (name, lift) in [("Heavy legs", "Back squat"), ("Push day", "Bench press")] {
+            let id = try XCTUnwrap(exercises.first { $0["name"] as? String == lift }?["id"])
+            try await send("POST", "routines", ["name": name, "items": [["exercise_id": id, "sets": [["reps": 5], ["reps": 5]]]]])
+        }
+        try launch()
+        openTab("Calendar")
+        scrollTo(app.buttons["Plan my gym week"])
+        app.buttons["Plan my gym week"].tap()
+        XCTAssert(app.navigationBars["My gym week"].waitForExistence(timeout: 5))
+        let name = Calendar.current.date(byAdding: .day, value: 2, to: .now)!.formatted(.dateTime.weekday(.wide))
+        let row = app.buttons[name]
+        XCTAssertEqual(row.value as? String, "No gym")
+        row.tap()
+        app.buttons["Heavy legs"].tap()
+        XCTAssert(app.buttons["Save my gym week"].waitForExistence(timeout: 5))
+        XCTAssertEqual(row.value as? String, "Heavy legs")
+        shot("1 my gym week")
+        app.buttons["Save my gym week"].tap()
+        XCTAssert(app.buttons["Save my gym week"].waitForNonExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // The next one, and the one a week later
+        XCTAssert(any(containing: "\(listed(2)): Heavy legs").waitForExistence(timeout: 5) || app.swipeUpUntil(any(containing: "\(listed(2)): Heavy legs")))
+        XCTAssert(any(containing: "\(listed(9)): Heavy legs").exists || app.swipeUpUntil(any(containing: "\(listed(9)): Heavy legs")))
+        shot("2 coming up")
+        openTab("Today")
+        scrollTo(any(containing: "Heavy legs"))
+        shot("3 on today")
+
+        // Another routine on one date
+        openTab("Calendar")
+        func open(_ ahead: Int) {
+            scrollUpTo(app.buttons["Earlier month"])
+            let cell = button(startingWith: dayName(ahead))
+            if !cell.exists { app.buttons["Later month"].tap() }
+            XCTAssert(cell.waitForExistence(timeout: 5))
+            cell.tap()
+        }
+        open(2)
+        let change = app.buttons["Another routine for this day"]
+        XCTAssert(change.waitForExistence(timeout: 5))
+        shot("4 one day")
+        change.tap()
+        XCTAssert(any(containing: "Only for this date").waitForExistence(timeout: 5))
+        button(startingWith: "Routine").tap()
+        app.buttons["Push day"].tap()
+        shot("5 another routine")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(any(containing: "Push day").waitForExistence(timeout: 10))
+
+        // And skipped, and brought back
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Push day' AND label BEGINSWITH 'Options'")).firstMatch.tap()
+        app.buttons["Skip this time"].tap()
+        let back = app.buttons["Bring back Push day"]
+        XCTAssert(back.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Nothing planned"].exists)
+        shot("6 skipped")
+        back.tap()
+        XCTAssert(change.waitForExistence(timeout: 10))
+        let planned = try await send("GET", "bootstrap")["planned"] as? [[String: Any]] ?? []
+        XCTAssertEqual(planned.map { $0["weekly_on"] as? String }, [day(2)]) // one row for one date, and none for the other weeks
+    }
+
+    /// Klift makes a routine for each gym day. Nothing is saved before you say so.
+    @MainActor
+    func testKliftMakesAGymWeek() async throws {
+        try launch()
+        openTab("Calendar")
+        scrollTo(app.buttons["Plan my gym week"])
+        app.buttons["Plan my gym week"].tap()
+        let make = app.buttons["Let Klift make my routines"]
+        scrollTo(make)
+        make.tap()
+        XCTAssert(app.navigationBars["Klift makes my gym week"].waitForExistence(timeout: 5))
+        let accept = button(startingWith: "Save my gym week")
+        XCTAssertFalse(accept.exists)
+        // The page behind it has the same names
+        for name in ["Monday", "Tuesday", "Thursday", "Friday"] { try XCTUnwrap(app.buttons.matching(identifier: name).allElementsBoundByIndex.first(where: \.isHittable)).tap() }
+        XCTAssert(accept.waitForExistence(timeout: 5))
+        XCTAssert(accept.label.contains("4 routines"))
+        shot("7 days")
+        let other = app.buttons["Other exercises for Monday"]
+        XCTAssert(other.exists || app.swipeUpUntil(other))
+        scrollTo(other)
+        shot("8 proposal")
+        other.tap()
+        XCTAssert(any(containing: "2 of").waitForExistence(timeout: 5))
+        let none = try await send("GET", "bootstrap")["routines"] as? [Any]
+        XCTAssertEqual(none?.count, 0)
+        accept.tap()
+        XCTAssert(app.navigationBars["Klift makes my gym week"].waitForNonExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["Monday"].value as? String, "Upper body A")
+        XCTAssertEqual(app.buttons["Friday"].value as? String, "Lower body B")
+        XCTAssertEqual(app.buttons["Sunday"].value as? String, "No gym")
+        shot("9 saved")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(any(containing: "Lower body").waitForExistence(timeout: 5))
+        let ahead = (1...7).first { weekday($0) == 1 }!
+        XCTAssert(any(containing: "\(listed(ahead)): Upper body A").exists || app.swipeUpUntil(any(containing: "\(listed(ahead)): Upper body A")))
+    }
+
     // MARK: The Run tab (klift ADR 0053)
 
     private func day(_ ahead: Int) -> String { Calendar.current.date(byAdding: .day, value: ahead, to: .now)!.formatted(.iso8601.year().month().day()) }

@@ -13,6 +13,8 @@ struct TodayView: View {
     @State private var checking: PlannedWorkout?
     @State private var isEnding = false
     @State private var isShort = false
+    /// Planning a gym week came before the question about runs.
+    @AppStorage("hasNotAskedAboutRuns") private var hasNotAsked = false
 
     var body: some View {
         List {
@@ -39,7 +41,7 @@ struct TodayView: View {
                     .listRowBackground(Color.rubber)
                 // After the card: above it, Start was under the tab bar for everyone who hasn't answered yet
                 RaceBanners(isSoonest: false)
-                if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
+                if log.profile == nil || (hasNotAsked && log.profile?.level == .lifts), !model.isCopy { HelpCard { isAskingHelp = true } }
                 alsoToday(log)
                 Section { body(due, log) } header: {
                     Button { model.todayPath.append(.muscles) } label: {
@@ -53,7 +55,7 @@ struct TodayView: View {
                     .accessibilityHint("Shows every muscle and what worked it")
                 }
                 .listRowSeparator(.hidden)
-                if log.showsRuns { schedule(log) }
+                if log.hasSchedule || log.gymWeek != nil { schedule(log) }
                 if let record = log.latestRecord {
                     Section("Latest record") {
                         NavigationLink(value: Route.records(record.entry.exercise.id)) {
@@ -81,8 +83,8 @@ struct TodayView: View {
         .sheet(item: $checking) { workout in if let log = model.log { CheckInView(workout: workout, log: log) } }
         .sheet(isPresented: $isEnding) { SessionForm(session: model.openSession) }
         .sheet(isPresented: $isAddingPast) { SessionForm(session: nil) }
-        .sheet(isPresented: $isAskingHelp) { HelpForm(nil) { if $0.level == .runs { model.todayPath.append(.runPlan) } } }
-        .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: calendarDay(.now), .run), title: "Add to schedule") { await model.save($0) } }
+        .sheet(isPresented: $isAskingHelp) { HelpForm(model.log?.profile) { if $0.level == .runs { model.todayPath.append(.runPlan) } } }
+        .sheet(isPresented: $isPlanning) { PlanEditor(PlannedBody(on: calendarDay(.now), model.log?.showsRuns == true ? .run : .gym), title: "Add to schedule") { await model.save($0) } }
     }
 
     /// What is planned for today besides the first card. While a session is going on, the gym plan is what you are doing.
@@ -101,10 +103,13 @@ struct TodayView: View {
 
     private func schedule(_ log: Log) -> some View {
         Section("Coming up") {
-            if let next = log.nextPlanned(now: .now) { ForEach(next.workouts) { PlannedRow(workout: $0, log: log, day: dayText(next.day)) } }
+            let next = log.nextPlanned(now: .now)
+            if let next { ForEach(next.workouts) { PlannedRow(workout: $0, log: log, day: dayText(next.day)) } }
+            if let gym = log.nextGym(now: .now), gym.body.plannedOn != next?.day { PlannedRow(workout: gym, log: log, day: dayText(gym.body.plannedOn)) }
+            GymWeekLink(log: log)
             if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
-            Button("Log a run", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now)) }
-            Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true }
+            if log.showsRuns { Button("Log a run", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now)) } }
+            if log.hasSchedule { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
         }
     }
 

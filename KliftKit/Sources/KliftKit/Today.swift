@@ -24,7 +24,11 @@ extension Log {
         if let open = latestSessions.first(where: { $0.isOpen(at: now) }) {
             return forgotten(open, now: now, wentOn: wentOn[open.id]).map { .forgotten(open, $0) } ?? .open(open)
         }
-        if let next = toDoToday(now: now).first { return .planned(next) }
+        if let next = toDoToday(now: now).first {
+            // A gym day without a routine: something that works what is due says more than "Gym"
+            if next.isWeekly, next.body.kind == .gym, next.body.routineId == nil, let suggestion = due.suggestion { return .suggestion(suggestion) }
+            return .planned(next)
+        }
         // A session without anything in it is not training
         let sessions = latestSessions.filter { $0.performedOn == today && (!entries(in: $0.id).isEmpty || !results(in: $0.id).isEmpty) }
         let ran = latestRuns.filter { $0.performedOn == today }, others = latestActivities.filter { $0.performedOn == today }
@@ -32,8 +36,8 @@ extension Log {
         return due.suggestion.map(FirstCard.suggestion) ?? .empty
     }
 
-    /// Today's schedule that is still to do. With "Weights only" there is no schedule.
-    public func toDoToday(now: Date) -> [PlannedWorkout] { showsRuns ? toDo(on: calendarDay(now)) : [] }
+    /// Today's schedule that is still to do. With "Weights only" there are only gym days.
+    public func toDoToday(now: Date) -> [PlannedWorkout] { hasSchedule ? toDo(on: calendarDay(now)) : [] }
 }
 
 /// One line of a session before it starts: a lift with its sets, or a WOD.
