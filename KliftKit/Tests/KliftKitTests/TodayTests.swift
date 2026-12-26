@@ -63,10 +63,11 @@ private let push = session(early, "2026-12-10", title: "Push"), pushed = entry(1
     @Test func aPreviewShowsTheWorkingSetsFromLastTime() throws {
         let log = try log()
         let lines = log.preview([.lift(exercise: 1, lines: []), .lift(exercise: 1, lines: [PlannedSets(sets: 4, reps: 3, weightKg: 105, isWarmup: false)]),
-                                 .wod(7), .lift(exercise: 2, lines: []), .lift(exercise: 99, lines: [])])
+                                 .wod(7), .lift(exercise: 2, lines: []), .lift(exercise: 99, lines: [])], now: noon)
         #expect(lines.map(\.name) == ["Back squat", "Back squat", "Fran", "Front squat"]) // an exercise that is gone is left out
         #expect(lines.map(\.sets) == [3, 4, 0, lines[3].sets])
-        #expect(lines.map(\.top).prefix(3) == ["110 kg × 3", "105 kg × 3", ""])
+        #expect(lines.map(\.top).prefix(3) == ["112.5 kg × 3", "105 kg × 3", ""]) // the next step (klift ADR 0058), but never for a weight you typed
+        #expect(lines.map { $0.step?.text } == ["+2.5 kg", nil, nil, nil])
     }
 
     @Test func progressCountsWhatThePlanStillHas() throws {

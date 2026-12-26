@@ -67,7 +67,9 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     public let sessionId: UUID
     public let entryId: UUID? // nil for a new lift
     public private(set) var exercise: Exercise?
-    public private(set) var sets: [DraftSet]
+    public internal(set) var sets: [DraftSet]
+    /// What was changed in the sets from last time, if anything (klift ADR 0058).
+    var nextStep: NextStep?
     public var notes: String
     private var original: Original?
     /// The lifts in the session before the first try to save this one. Set once a save was tried, so a
@@ -92,6 +94,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         let untouched = entryId == nil && !sets.contains(where: Self.isTouched)
         self.exercise = exercise
         guard untouched else { return }
+        nextStep = nil
         if !planned.isEmpty {
             sets = planned.sets(for: exercise, lastTime: lastTime?.sets ?? [])
             return
@@ -217,6 +220,11 @@ public struct LiftDraft: Codable, Equatable, Sendable {
 
     private mutating func change(_ id: UUID, _ edit: (inout DraftSet) -> Void) {
         if let i = sets.firstIndex(where: { $0.id == id }) { edit(&sets[i]) }
+    }
+
+    /// The sets as numbers, without those that have no reps yet.
+    public var numbers: [(weight: Double, reps: Int, isWarmup: Bool)] {
+        sets.compactMap { set in parseNumber(set.reps).map { (parseNumber(set.weight) ?? 0, Int($0), set.isWarmup) } }
     }
 
     private static func isTouched(_ set: DraftSet) -> Bool {

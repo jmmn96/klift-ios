@@ -129,7 +129,11 @@ struct SetFocus: View {
 
     private func weight(_ set: DraftSet, _ number: Int, size: Double) -> some View {
         VStack(spacing: 0) {
-            Text("Set \(number) of \(draft.sets.count)\(set.isWarmup ? " · warm-up" : "")").font(.subheadline).foregroundStyle(Color.quiet)
+            HStack(spacing: 10) { // one line: a second one pushes the row above the main button under it
+                Text("Set \(number) of \(draft.sets.count)\(set.isWarmup ? " · warm-up" : "")").foregroundStyle(Color.quiet)
+                if let step = draft.stepToShow, draft.hasStep(set) { StepNote(step: step) }
+            }
+            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true) // smaller only when it is too wide
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 TextField("0", text: Binding { model.draft?.sets.first { $0.id == set.id }?.weight ?? "" } set: { model.draft?.type($0, in: .weight, of: set.id) })
                     .font(.system(size: size, weight: .semibold).width(.condensed))
@@ -255,6 +259,21 @@ struct SetFocus: View {
     }
 
     private func save() { Task { await model.saveLift() } }
+}
+
+/// "+2.5 kg", and the way back to last time's numbers (klift ADR 0058).
+struct StepNote: View {
+    @Environment(AppModel.self) private var model
+    let step: NextStep
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("\(Image(systemName: step.isUp ? "arrow.up" : "arrow.down")) \(step.text)").fontWeight(.semibold)
+                .accessibilityLabel("\(step.text) from last time")
+            Button { model.draft?.useLastTime() } label: { Text("Same as last time").underline().contentShape(.rect.inset(by: -13)) }.buttonStyle(.plain) // easier to hit than it is high
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+    }
 }
 
 /// The rest fills the screen and drains away. Under it: how hard the set was, and what comes next.
