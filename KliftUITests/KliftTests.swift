@@ -264,7 +264,7 @@ final class KliftTests: XCTestCase {
         app.buttons["Start something else"].tap()
         XCTAssert(app.buttons["Empty session"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Save as routine"].exists)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() // closes the menu
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap() // closes the menu; higher up is the status bar
         XCTAssert(app.buttons["Empty session"].waitForNonExistence(timeout: 5))
         sleep(1)
 
