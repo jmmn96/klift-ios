@@ -858,6 +858,24 @@ final class AppModel: LiftActions {
         await save(plan, id: id)
     }
 
+    func plan(_ race: SeriesRace, on day: String) async {
+        guard let log else { return }
+        let (plan, id) = log.plan(for: race, on: day, country: race.countryName)
+        await save(plan, id: id)
+    }
+
+    /// This run was that race of the lists, or none of them.
+    @discardableResult
+    func set(_ run: Run, as race: SeriesRace?) async -> Bool {
+        var draft = RunDraft(editing: run)
+        draft.raceKey = race?.key ?? ""
+        return await self.run {
+            guard let log = self.log else { return }
+            let saved = try await self.api.save(draft, in: log) { _ in }
+            self.log?.put(saved)
+        }
+    }
+
     /// After accepting a run plan: back to where it was opened from. Today shows the week.
     func leaveRunPlan() {
         switch tab {

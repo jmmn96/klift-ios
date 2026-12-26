@@ -40,6 +40,8 @@ public struct RaceList: Codable, Equatable, Sendable {
     public let checkedOn: String
     public let cities: [RaceCity]
     public let races: [CityRace]
+    /// Lists of races to complete (klift ADR 0057). Nil from a server that doesn't have them.
+    public internal(set) var series: [RaceSeries]?
 
     /// The first day first.
     public func races(in city: String) -> [CityRace] {
@@ -118,9 +120,13 @@ extension Log {
 
     /// What to save to have a race in your plan, and the planned run it replaces. The pace Klift gave its race stays for the same distance.
     public func plan(for race: CityRace, _ metres: Int) -> (body: PlannedBody, replacing: UUID?) {
-        var body = race.plan(metres)
-        guard let klifts = kliftRace(on: race.heldOn) else { return (body, nil) }
-        if let distance = RaceDistance(metres: metres), klifts.body.distanceM.flatMap({ RaceDistance(metres: $0) }) == distance {
+        fitted(race.plan(metres))
+    }
+
+    func fitted(_ race: PlannedBody) -> (body: PlannedBody, replacing: UUID?) {
+        var body = race
+        guard let klifts = kliftRace(on: race.plannedOn) else { return (body, nil) }
+        if let distance = race.distanceM.flatMap({ RaceDistance(metres: $0) }), klifts.body.distanceM.flatMap({ RaceDistance(metres: $0) }) == distance {
             (body.paceFastS, body.paceSlowS) = (klifts.body.paceFastS, klifts.body.paceSlowS)
         }
         return (body, klifts.id)

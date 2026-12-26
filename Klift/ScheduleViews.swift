@@ -16,7 +16,7 @@ struct PlannedRow: View {
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
                     detail: ["Planned", plan.kind == .gym && plan.name != plan.kind.name ? plan.kind.name : "", plan.runKind == .race && !plan.title.isEmpty ? plan.distanceM.map(distanceName) ?? "" : "", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", routine.map(log.contents) ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
-                if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now)) } }
+                if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now), races: model.raceList) } }
                 else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
                 else if plan.kind == .other { Button("Log it", systemImage: "square.and.pencil") { model.activityDraft = ActivityDraft(doing: workout, today: calendarDay(.now)) } }
                 PlanOptions(workout: workout) { model.changingPlan = workout }

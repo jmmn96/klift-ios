@@ -702,6 +702,74 @@ final class KliftTests: XCTestCase {
         shot("9 on the board")
     }
 
+    /// Races to complete (klift ADR 0057): a race from the log, one you add, one in the plan, and one that isn't it after all.
+    @MainActor
+    func testRaceLists() async throws {
+        try await seedRuns()
+        try await send("POST", "runs", ["performed_on": "2026-10-04", "distance_m": 21_097, "duration_s": 6_600, "kind": "race", "title": "Cardiff Half Marathon", "race_key": "cardiff-half"])
+        try launch()
+        openTab("Run")
+        app.segmentedControls.buttons["Races"].tap()
+        let lists = button(startingWith: "Race lists")
+        XCTAssert(lists.waitForExistence(timeout: 10))
+        XCTAssert(lists.label.contains("SuperHalfs Originals: 1 of 6"))
+        shot("1 races")
+        lists.tap()
+        let originals = button(startingWith: "SuperHalfs Originals")
+        XCTAssert(originals.waitForExistence(timeout: 5))
+        XCTAssert(button(startingWith: "European Marathon Classics").exists)
+        shot("2 lists")
+        originals.tap()
+        XCTAssert(app.staticTexts["Done, fastest first"].waitForExistence(timeout: 5))
+        XCTAssert(button(startingWith: "Cardiff Half Marathon").label.contains("1:50:00"))
+        shot("3 superhalfs")
+
+        // One that is in the log already
+        let valencia = button(startingWith: "Medio Maratón Valencia")
+        XCTAssert(valencia.exists || app.swipeUpUntil(valencia))
+        scrollTo(valencia)
+        valencia.tap()
+        let choose = app.buttons["Choose from my races"]
+        XCTAssert(choose.waitForExistence(timeout: 5))
+        shot("4 a race")
+        choose.tap()
+        button(startingWith: "Reading Half").tap()
+        XCTAssert(choose.waitForExistence(timeout: 10))
+        XCTAssert(any(containing: "1:52:10").waitForExistence(timeout: 5))
+        shot("5 chosen")
+        if any(containing: "Add to my plan").exists {
+            button(startingWith: "Add to my plan").tap()
+            XCTAssert(any(containing: "In your plan on").waitForExistence(timeout: 10))
+        }
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(any(containing: "of 6").waitForExistence(timeout: 5))
+        XCTAssertFalse(any(containing: "Klift doesn't know").exists)
+        shot("6 two")
+
+        // It was another race: off the list, and still in the log
+        scrollUpTo(valencia)
+        valencia.tap()
+        button(startingWith: "Options for your race").tap()
+        app.buttons["Not this race"].tap()
+        XCTAssert(any(containing: "Not in your log yet").waitForExistence(timeout: 10))
+        let runs = try await send("GET", "bootstrap")["runs"] as? [[String: Any]] ?? []
+        XCTAssertEqual(runs.first { $0["title"] as? String == "Reading Half" }?["race_key"] as? String, "")
+
+        // And one from another year
+        button(startingWith: "I ran it").tap()
+        XCTAssert(app.textFields["min"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Name of the race, such as Reading Half"].value as? String, "Medio Maratón Valencia")
+        app.textFields["min"].tap()
+        app.textFields["min"].typeText("105")
+        shot("7 log it")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(any(containing: "1:45:00").waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(any(containing: "2 of 6").waitForExistence(timeout: 5))
+        shot("8 lists again")
+    }
+
     /// A race whose entries close within a week: the reminder, the banner on Today, and a race that is full (klift ADR 0054)
     @MainActor
     func testRaceReminder() async throws {
