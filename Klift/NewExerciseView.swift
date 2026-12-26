@@ -20,6 +20,9 @@ struct NewExerciseView: View {
                     ForEach(NewExercise.equipment, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) }
                 }
                 Toggle("One side at a time", isOn: $new.unilateral)
+                Toggle("Counted in seconds", isOn: $new.timed)
+            } footer: {
+                Note { Text("In seconds: for a hold, such as a plank or a wall sit. You can't change it later.") }
             }
             MuscleRows(muscles: $new.muscles)
         }

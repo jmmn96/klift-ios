@@ -35,11 +35,13 @@ public struct NewExercise: Encodable, Equatable, Sendable {
     public var name: String
     public var equipment = "barbell"
     public var unilateral = false
+    /// Counted in seconds. It can't change later (klift ADR 0052).
+    public var timed = false
     public var muscles = WorkedMuscles()
 
     public init(name: String) { self.name = name.trimmed }
 
-    private enum CodingKeys: CodingKey { case name, equipment, unilateral }
+    private enum CodingKeys: CodingKey { case name, equipment, unilateral, timed }
 
     /// The server wants the muscles next to the name.
     public func encode(to encoder: any Encoder) throws {
@@ -47,6 +49,7 @@ public struct NewExercise: Encodable, Equatable, Sendable {
         try c.encode(name, forKey: .name)
         try c.encode(equipment, forKey: .equipment)
         try c.encode(unilateral, forKey: .unilateral)
+        try c.encode(timed, forKey: .timed)
         try muscles.encode(to: encoder)
     }
 }

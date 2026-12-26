@@ -40,7 +40,7 @@ struct CSVView: View {
                 Text("Import")
             } footer: {
                 Note {
-                    Text("One row per set, with a header row: date (YYYY-MM-DD), exercise, weight_kg, reps, and optionally set, rpe, side (L or R), warmup (y) and notes. Weights in kg: dumbbells per hand, kettlebells per bell, 0 for bodyweight.")
+                    Text("One row per set, with a header row: date (YYYY-MM-DD), exercise, weight_kg, reps, and optionally set, unit (s when the reps are seconds), rpe, side (L or R), warmup (y) and notes. Weights in kg: dumbbells per hand, kettlebells per bell, 0 for bodyweight.")
                 }
             }
             if let last = try? JSONDecoder().decode(LastImport.self, from: lastImport) {

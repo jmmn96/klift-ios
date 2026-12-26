@@ -112,7 +112,7 @@ struct SetFocus: View {
             LazyVGrid(columns: SetCell.columns(sets.count), spacing: 6) {
                 ForEach(sets, id: \.element.id) { index, set in
                     cell(index, set) {
-                        SetCell(weight: parseNumber(set.weight) ?? 0, reps: set.reps, isWarmup: set.isWarmup, state: set.isDone ? .done : set.id == current.id ? .current : .planned,
+                        SetCell(weight: parseNumber(set.weight) ?? 0, reps: set.reps.isEmpty || !exercise.timed ? set.reps : "\(set.reps) s", isWarmup: set.isWarmup, state: set.isDone ? .done : set.id == current.id ? .current : .planned,
                                 isMissing: set.weight.trimmingCharacters(in: .whitespaces).isEmpty && exercise.hasWeight, height: 48)
                     }
                 }
@@ -180,7 +180,7 @@ struct SetFocus: View {
         let step = exercise.step ?? 2.5
         return HStack(spacing: 12) {
             stepper("\(plain(step)) kg", less: "\(plain(step)) kg less", more: "\(plain(step)) kg more") { model.draft?.nudge(set.id, by: Double($0) * step, bar: bar) }
-            stepper(set.reps.isEmpty ? "Reps" : "\(set.reps) reps", less: "One rep less", more: "One rep more") { model.draft?.nudgeReps(set.id, by: $0) }
+            stepper(set.reps.isEmpty ? exercise.countName.capitalized : "\(set.reps) \(exercise.timed ? "s" : "reps")", less: exercise.timed ? "\(LiftDraft.secondsStep) seconds less" : "One rep less", more: exercise.timed ? "\(LiftDraft.secondsStep) seconds more" : "One rep more") { model.draft?.nudgeReps(set.id, by: $0) }
         }
     }
 
@@ -349,7 +349,7 @@ private struct RestFocus: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next: set \(next.number) of \(draft.sets.count)").font(.subheadline).foregroundStyle(.white.opacity(0.75))
-                    Text(weight > 0 ? "\(plain(weight)) kg × \(next.set.reps)" : "\(next.set.reps) reps").font(.board(.title)).monospacedDigit()
+                    Text(exercise.text(weight, Int(parseNumber(next.set.reps) ?? 0))).font(.board(.title)).monospacedDigit()
                     if weight > 0, let before { Text(weightChange(from: before, to: weight, isBarbell: exercise.isBarbell)).font(.subheadline) }
                 }
                 Spacer()

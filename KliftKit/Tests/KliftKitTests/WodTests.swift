@@ -66,7 +66,7 @@ let fran = #"{"id":7,"name":"Fran","category":"girl","score_type":"time","descri
         var new = NewExercise(name: "Sled")
         new.muscles.next(.quads)
         #expect(try JSONSerialization.jsonObject(with: API.encoder.encode(new)) as? NSDictionary
-            == ["name": "Sled", "equipment": "barbell", "unilateral": false, "primary_muscles": ["quads"], "secondary_muscles": [String]()] as NSDictionary)
+            == ["name": "Sled", "equipment": "barbell", "unilateral": false, "timed": false, "primary_muscles": ["quads"], "secondary_muscles": [String]()] as NSDictionary)
     }
 
     @Test func aNewDateMovesItOutOfTheSession() throws {

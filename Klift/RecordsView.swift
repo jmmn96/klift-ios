@@ -69,8 +69,8 @@ struct LiftRecordsView: View {
                 if work.weeks.contains(where: { $0.kg > 0 }) { self.work(work) }
                 if let last = log.lastTime(id) { lastTime(last) }
                 Section {
-                    NavigationLink("Best weight by reps", value: Route.bestByReps(id))
-                    if exercise.step != nil { NavigationLink("Percentages", value: Route.percentages(id)) }
+                    NavigationLink("Best weight by \(exercise.countName)", value: Route.bestByReps(id))
+                    if exercise.step != nil, !exercise.timed { NavigationLink("Percentages", value: Route.percentages(id)) }
                     NavigationLink("How it's done", value: Route.exercise(id))
                 }
             }
@@ -91,11 +91,11 @@ struct LiftRecordsView: View {
             if top != nil || reps != nil {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(top.map { plain($0.weightKg) } ?? "\(reps ?? 0)").font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                    Text(top.map { "kg × \($0.reps)" } ?? "reps").font(.title3).foregroundStyle(Color.quiet)
+                    Text(top.map { "kg × \(exercise.times($0.reps))" } ?? (exercise.timed ? "s" : "reps")).font(.title3).foregroundStyle(Color.quiet)
                 }
                 .accessibilityElement(children: .combine)
                 if exercise.isBarbell, let top, let load = PlateLoad(total: top.weightKg, bar: bar) { BarView(plates: load.plates) }
-                Text(top.map { "Your record, \(dayText($0.performedOn))" + ($0.rpe.map { " · RPE \(plain($0))" } ?? "") } ?? "Your best set without weight").font(.subheadline).foregroundStyle(Color.quiet)
+                Text(top.map { "Your record, \(dayText($0.performedOn))" + ($0.rpe.map { " · RPE \(plain($0))" } ?? "") } ?? (exercise.timed ? "Your longest without weight" : "Your best set without weight")).font(.subheadline).foregroundStyle(Color.quiet)
             } else {
                 Text("No records yet").font(.title2.weight(.semibold))
                 Text("They start with the first working set you log.").font(.subheadline).foregroundStyle(Color.quiet)
@@ -161,9 +161,9 @@ struct LiftRecordsView: View {
         Section("Last time, \(dayText(last.performedOn))") {
             LazyVGrid(columns: SetCell.columns(last.sets.count), spacing: 6) {
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
-                    SetCell(weight: set.weightKg, reps: String(set.reps), isWarmup: set.isWarmup, state: .done)
+                    SetCell(weight: set.weightKg, reps: last.exercise.times(set.reps), isWarmup: set.isWarmup, state: .done)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weightKg > 0 ? "\(plain(set.weightKg)) kg times " : "")\(set.reps)")
+                        .accessibilityLabel("Set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weightKg > 0 ? "\(plain(set.weightKg)) kg times " : "")\(last.exercise.times(set.reps))")
                 }
             }
             .padding(.vertical, 4)
@@ -184,7 +184,7 @@ struct BestByRepsView: View {
                 Section {
                     ForEach(bests, id: \.reps) { best in
                         HStack {
-                            InfoRow(title: counted(best.reps, "rep"), detail: dayText(best.performedOn) + (best.rpe.map { " · RPE \(plain($0))" } ?? ""))
+                            InfoRow(title: exercise.timed ? exercise.count(best.reps) : counted(best.reps, "rep"), detail: dayText(best.performedOn) + (best.rpe.map { " · RPE \(plain($0))" } ?? ""))
                             PlateStack(exercise: exercise, weight: best.weightKg)
                             board("\(plain(best.weightKg)) kg")
                         }
@@ -193,10 +193,10 @@ struct BestByRepsView: View {
                 } header: {
                     Text(exercise.name)
                 } footer: {
-                    Note { Text("Heaviest working set you have logged for each rep count. No estimates.") }
+                    Note { Text("Heaviest working set you have logged for each number of \(exercise.countName). No estimates.") }
                 }
             }
-            .navigationTitle("Best weight by reps")
+            .navigationTitle("Best weight by \(exercise.countName)")
             .navigationBarTitleDisplayMode(.inline)
         }
     }

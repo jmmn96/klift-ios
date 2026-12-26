@@ -60,7 +60,7 @@ public struct RoutineDraft: Codable, Equatable, Sendable {
 
     /// Adds a lift with the sets of last time, else 3 × 5.
     public mutating func add(_ exercise: Exercise, lastTime: Entry?) {
-        let planned = lastTime?.sets.planned ?? [PlannedSets(sets: 3, reps: 5, weightKg: nil, isWarmup: false)]
+        let planned = lastTime?.sets.planned ?? [PlannedSets(sets: 3, reps: exercise.timed ? 30 : 5, weightKg: nil, isWarmup: false)]
         items.append(Item(id: UUID(), exerciseId: exercise.id, wodId: nil, lines: planned.map(Line.init)))
     }
 
@@ -83,16 +83,16 @@ public struct RoutineDraft: Codable, Equatable, Sendable {
         guard !name.trimmed.isEmpty else { throw DraftProblem(message: "Give the routine a name") }
         guard !items.isEmpty else { throw DraftProblem(message: "Add at least one lift or WOD") }
         guard items.count <= 40 else { throw DraftProblem(message: "A routine holds up to 40 lifts and WODs") }
-        return Body(name: name.trimmed, items: try planned { log.exercise($0)?.name })
+        return Body(name: name.trimmed, items: try planned(name: { log.exercise($0)?.name }, countName: { log.exercise($0)?.countName }))
     }
 
-    private func planned(name: (Int) -> String? = { _ in nil }) throws -> [PlannedItem] {
+    private func planned(name: (Int) -> String? = { _ in nil }, countName: (Int) -> String? = { _ in nil }) throws -> [PlannedItem] {
         try items.map { item in
             let lift = item.exerciseId.flatMap(name) ?? "Lift"
             guard item.lines.count <= 20 else { throw DraftProblem(message: "\(lift): up to 20 lines") }
             return PlannedItem(exerciseId: item.exerciseId, wodId: item.wodId, sets: try item.lines.map { line in
                 guard let sets = parseNumber(line.sets), (1...20).contains(sets) else { throw DraftProblem(message: "\(lift): sets run from 1 to 20") }
-                guard let reps = parseNumber(line.reps), (1...1000).contains(reps) else { throw DraftProblem(message: "\(lift): add the reps") }
+                guard let reps = parseNumber(line.reps), (1...1000).contains(reps) else { throw DraftProblem(message: "\(lift): add the \(item.exerciseId.flatMap(countName) ?? "reps")") }
                 let weight = parseNumber(line.weight)
                 guard line.weight.trimmed.isEmpty || weight.map({ (0...1000).contains($0) }) == true else { throw DraftProblem(message: "\(lift): check the weight") }
                 return PlannedSets(sets: Int(sets.rounded()), reps: Int(reps.rounded()), weightKg: weight == 0 ? nil : weight, isWarmup: line.isWarmup)

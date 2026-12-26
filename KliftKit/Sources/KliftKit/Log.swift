@@ -6,6 +6,8 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
     public let category: String
     public let equipment: String
     public let unilateral: Bool
+    /// Counted in seconds, such as a plank: they are in `reps` of its sets (klift ADR 0052).
+    public let timed: Bool
     public let aliases: [String]
     public let primaryMuscles: [String]
     public let secondaryMuscles: [String]
@@ -18,6 +20,7 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
         category = try c.decode(String.self, forKey: .category)
         equipment = try c.decode(String.self, forKey: .equipment)
         unilateral = try c.decode(Bool.self, forKey: .unilateral)
+        timed = try c.decodeIfPresent(Bool.self, forKey: .timed) ?? false
         aliases = try c.decode([String].self, forKey: .aliases)
         // a lift kept on the phone by an older version of the app has no muscles
         primaryMuscles = try c.decodeIfPresent([String].self, forKey: .primaryMuscles) ?? []
@@ -27,6 +30,14 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
 
     public var muscles: WorkedMuscles { WorkedMuscles(primary: primaryMuscles, secondary: secondaryMuscles) }
     public var isBarbell: Bool { equipment == "barbell" }
+
+    /// "8 reps", or "45 s". Never write "reps" next to a number by hand.
+    public func count(_ number: Int) -> String { timed ? "\(number) s" : "\(number) reps" }
+    /// What comes after "×": "8", or "45 s".
+    public func times(_ number: Int) -> String { timed ? "\(number) s" : "\(number)" }
+    public var countName: String { timed ? "seconds" : "reps" }
+    /// "102.5 kg × 5", "8 reps", "10 kg × 45 s"
+    public func text(_ weight: Double, _ number: Int) -> String { weight > 0 ? "\(plain(weight)) kg × \(times(number))" : count(number) }
 
     /// Without a weight, a planned set of it is not finished: someone has to choose one. Not for pull-ups, and not for "other".
     public var hasWeight: Bool { !["bodyweight", "other"].contains(equipment) }
@@ -59,7 +70,7 @@ public struct Entry: Codable, Identifiable, Equatable, Sendable {
         let work = sets.filter { !$0.isWarmup }, warmups = sets.count - work.count
         var parts: [(text: String, count: Int)] = []
         for set in work.isEmpty ? sets : work {
-            var text = set.weightKg > 0 ? "\(plain(set.weightKg))×\(set.reps)" : "\(set.reps) reps"
+            var text = set.weightKg > 0 ? "\(plain(set.weightKg))×\(exercise.times(set.reps))" : exercise.count(set.reps)
             if let side = set.side { text += " \(side.rawValue)" }
             if let rpe = set.rpe { text += " @\(plain(rpe))" }
             if parts.last?.text == text { parts[parts.count - 1].count += 1 } else { parts.append((text, 1)) }

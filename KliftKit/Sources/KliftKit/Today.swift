@@ -49,7 +49,7 @@ public struct PreviewLine: Identifiable, Equatable, Sendable {
     public let reps: Int
 
     /// "145 kg × 5" or "8 reps". Empty for a WOD, and for a lift you never did.
-    public var top: String { reps == 0 ? "" : weight > 0 ? "\(plain(weight)) kg × \(reps)" : "\(reps) reps" }
+    public var top: String { reps == 0 ? "" : exercise?.text(weight, reps) ?? "" }
 }
 
 extension Log {

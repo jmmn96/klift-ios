@@ -56,7 +56,7 @@ struct TodayView: View {
                             HStack {
                                 InfoRow(title: record.entry.exercise.name, detail: dayText(record.entry.performedOn))
                                 PlateStack(exercise: record.entry.exercise, weight: record.set.weightKg)
-                                board("\(plain(record.set.weightKg)) kg × \(record.set.reps)")
+                                board(record.entry.exercise.text(record.set.weightKg, record.set.reps))
                             }
                         }
                     }

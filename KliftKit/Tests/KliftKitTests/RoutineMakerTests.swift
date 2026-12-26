@@ -56,7 +56,7 @@ import Testing
                     for item in made.items {
                         for key in item.exercise.primaryMuscles { sets[key, default: 0] += Double(item.sets) }
                         for key in item.exercise.secondaryMuscles { sets[key, default: 0] += Double(item.sets) / 2 }
-                        let pick = try #require(left.compactMap { byKey[$0]!.picks.first { $0.exerciseId == item.id } }.first, "\(what)")
+                        let pick = try #require(left.compactMap { byKey[$0]!.all.first { $0.exerciseId == item.id } }.first, "\(what)")
                         #expect(setup.has.contains(pick.setup) && (pick.simple || !isNew) && item.reps == pick.reps, "\(what) \(item.exercise.name)")
                         #expect(isNew ? item.sets == 2 : (2...3).contains(item.sets), "\(what) \(item.exercise.name)")
                     }
@@ -175,7 +175,7 @@ import Testing
                 let all = choices(log, key, time, setup, isNew: way.isNew, noBarbell: way.noBarbell, oneSided: way.oneSided), what = "\(key) \(time) \(setup) \(way)"
                 #expect(all.first == make(log, [key], time, setup, isNew: way.isNew, noBarbell: way.noBarbell, oneSided: way.oneSided), "\(what)")
                 #expect(all.count <= 8 && Set(all.map(ids)).count == all.count, "\(what)")
-                let picks = Dictionary(uniqueKeysWithValues: byKey[key]!.picks.map { ($0.exerciseId, $0) })
+                let picks = Dictionary(uniqueKeysWithValues: byKey[key]!.all.map { ($0.exerciseId, $0) })
                 let first = all[0].items.reduce(0) { $0 + $1.sets }
                 for made in all {
                     var sets: [String: Double] = [:]
@@ -211,7 +211,7 @@ import Testing
     @Test func everyChoiceOpensWithAMainExercise() throws {
         let log = try log()
         for key in ["glutes", "legs", "chest", "back", "shoulders", "arms"] {
-            let picks = Dictionary(uniqueKeysWithValues: log.routineGroups.first { $0.key == key }!.picks.map { ($0.exerciseId, $0) })
+            let picks = Dictionary(uniqueKeysWithValues: log.routineGroups.first { $0.key == key }!.all.map { ($0.exerciseId, $0) })
             let heavy = Set(picks.values.filter { $0.reps <= 10 }.map(\.pattern))
             for made in choices(log, key) {
                 let pick = picks[made.items[0].id]!

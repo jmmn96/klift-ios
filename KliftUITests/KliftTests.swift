@@ -184,6 +184,38 @@ final class KliftTests: XCTestCase {
         XCTAssertFalse(make.exists) // not while a session is open
     }
 
+    /// A plank is counted in seconds, and so is an exercise of your own when you say so (klift #143)
+    @MainActor
+    func testSeconds() async throws {
+        _ = try await startOnServer("Core")
+        try launch(showing: app.buttons["Finish session"])
+        button(startingWith: "Add lift").tap()
+        find("plank")
+        button(startingWith: "Plank").tap()
+        XCTAssert(app.staticTexts["Seconds"].waitForExistence(timeout: 5))
+        for _ in 0..<9 { app.buttons["5 seconds more"].tap() }
+        XCTAssert(app.staticTexts["45 s"].waitForExistence(timeout: 5))
+        shot("3 plank")
+        app.navigationBars.buttons.firstMatch.tap() // close it: nothing is saved
+        if app.buttons["Throw away"].waitForExistence(timeout: 3) { app.buttons["Throw away"].tap() }
+        openTab("Library")
+        app.navigationBars.buttons["New"].tap()
+        app.buttons["New exercise"].tap()
+        let name = app.textFields["Name"]
+        XCTAssert(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Wall sit")
+        app.switches["Counted in seconds"].switches.firstMatch.tap()
+        shot("4 new exercise")
+        app.buttons["Create"].tap()
+        XCTAssert(app.navigationBars["New exercise"].waitForNonExistence(timeout: 10))
+        find("wall sit")
+        button(startingWith: "Wall sit").tap()
+        XCTAssert(any(containing: "Longest").waitForExistence(timeout: 5))
+        XCTAssertFalse(any(containing: "1RM").exists)
+        shot("5 details")
+    }
+
     /// From the summary after finishing, and from a past session (#69)
     @MainActor
     func testSaveASession() async throws {
