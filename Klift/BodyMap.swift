@@ -79,7 +79,7 @@ nonisolated private func bothSides(_ half: Path, _ fit: CGAffineTransform, in re
     return path.applying(fit).applying(CGAffineTransform(scaleX: rect.width / 200, y: rect.height / 440))
 }
 
-private struct Region: Shape {
+nonisolated private struct Region: Shape {
     let path: String
     let isMale: Bool
     let isUpper: Bool
@@ -87,7 +87,7 @@ private struct Region: Shape {
     func path(in rect: CGRect) -> Path { bothSides(Path(svg: path), fit(isMale: isMale, isUpper: isUpper), in: rect) }
 }
 
-private struct Skin: Shape {
+nonisolated private struct Skin: Shape {
     let isMale: Bool
 
     func path(in rect: CGRect) -> Path {
@@ -133,7 +133,7 @@ extension Color {
     /// SwiftUI may work out a colour on any thread, so nothing here can belong to the main one: it would crash.
     /// The last two are for people who turn on Increase Contrast.
     nonisolated init(light: UInt32, dark: UInt32, lightHigh: UInt32? = nil, darkHigh: UInt32? = nil) {
-        nonisolated func color(_ hex: UInt32) -> UIColor {
+        @Sendable nonisolated func color(_ hex: UInt32) -> UIColor {
             UIColor(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: 1)
         }
         self.init(uiColor: UIColor { @Sendable traits in
