@@ -58,14 +58,51 @@ public struct WodReading: Codable, Equatable, Sendable {
         "cal": "calorie", "cals": "calories", "rds": "rounds",
     ]
 
-    /// The text with its short words in full, and "4x6" as "6-6-6-6": the model guesses at them, and guesses wrong.
+    /// The text as the model gets it: no weights or box heights, which it takes for reps, distances in metres ("1k" it takes for 1),
+    /// "4x6" as "6-6-6-6" and the short words in full, at which it guesses wrong.
     public static func spelledOut(_ text: String) -> String {
-        var out = text
+        var out = inMetres(text)
         // not "2 x 22.5 kg", which is two dumbbells
-        for match in text.matches(of: /\b([2-9]|10) ?[x×] ?([1-9]|[12][0-9]|30)\b(?![.,]\d| ?(?:kg|lb|m\b))/).reversed() {
+        for match in out.matches(of: /\b([2-9]|10) ?[x×] ?([1-9]|[12][0-9]|30)\b(?![.,]\d| ?(?:kg|lb|m\b))/).reversed() {
             out.replaceSubrange(match.range, with: Array(repeating: String(match.2), count: Int(match.1) ?? 1).joined(separator: "-"))
         }
-        return out.replacing(/\b[A-Za-z][A-Za-z0-9]+\b/) { short[$0.output.lowercased()] ?? String($0.output) }
+        return withoutWeights(out).replacing(/\b[A-Za-z][A-Za-z0-9]+\b/) { short[$0.output.lowercased()] ?? String($0.output) }
+    }
+
+    /// "1k", "5 km" and "1 mile (1.6 km)" as "1000 m", "5000 m" and "1600 m". A mile counts as 1600 m.
+    private static func inMetres(_ text: String) -> String {
+        func metres(_ number: Substring, _ each: Double) -> String {
+            "\(Int(((Double(number.replacing(",", with: ".")) ?? 0) * each).rounded())) m"
+        }
+        // "500/400 m" and "15/12 cal" are for men and women, and no weights: the first one counts
+        return text.replacing(/(?i)\b(\d+) ?\/ ?\d+(?=[ -]?(?:cals?|calories?|m|met(?:er|re)s?|km|k|miles?|reps?|secs?|seconds?|min)\b)/) { String($0.1) }
+            .replacing(/(?i)\b(\d{1,3}(?:[.,]\d{1,2})?)[ -]?miles?\b(?: ?\( ?[\d.,]+ ?km ?\))?/) { metres($0.1, 1600) }
+            .replacing(/(?i)\b(\d{1,3}(?:[.,]\d{1,2})?) ?(?:km|k)\b/) { metres($0.1, 1000) }
+    }
+
+    private static func withoutWeights(_ text: String) -> String {
+        text
+            // "43 kg (95 lb)", "2 x 22.5 kg", "43/30kg", "@ 100 kg", "61 cm"
+            .replacing(/(?i)(?:(?:@|\bat\b) ?)?(?:\b2 ?[x×] ?|\b)\d+(?:[.,]\d+)?(?:(?: ?\/ ?|[-–])\d+(?:[.,]\d+)?)? ?(?:kgs?|kilos?|lbs?|poods?|cm|inch(?:es)?)\b(?: ?\/ ?\d+(?:[.,]\d+)? ?(?:kgs?|lbs?|cm)\b)*/, with: "")
+            // the box in inches, next to the centimetres
+            .replacing(/(?i)\( ?\d+(?: ?\/ ?\d+)? ?(?:in|ft) ?\)|\b\d+in\b/, with: "")
+            // "@80%"
+            .replacing(/(?:@ ?)?\b\d+(?:[.,]\d+)?(?:[-–]\d+)? ?%/, with: "")
+            // "2x22.5" and "22.5s" are dumbbells
+            .replacing(/(?:\b2 ?[x×] ?)\d+[.,]\d+s?\b(?! ?m\b)|\b\d+[.,]5s\b/, with: "")
+            // "100/70" is the weight for men and for women. Not "21/15/9", which are reps, nor "1/2" or "10/10".
+            .replacing(/(?:(?:@|\bat\b) ?)?\b\d+(?:[.,]\d+)?(?: ?\/ ?\d+(?:[.,]\d+)?)+s?\b/) { match in
+                let numbers = match.output.split(separator: "/").compactMap { Double($0.filter { $0.isNumber || $0 == "." || $0 == "," }.replacing(",", with: ".")) }
+                return numbers.count == 2 && numbers[0] > numbers[1] ? "" : String(match.output)
+            }
+            // what is left of them
+            .replacing(/@(?![ \t]*\d)/, with: "")
+            .replacing(/\([ \t,;\/]*\)/, with: "")
+            .replacing(/[ \t]{2,}/, with: " ")
+            .replacing(/[ \t]+(?=[,;:)])/, with: "")
+            .replacing(/([,;])(?:[ \t]*[,;])+/) { String($0.1) }
+            .replacing(/[,;](?=:)/, with: "")
+            .replacing(/(?m)^[ \t]+|[ \t]*[,;\-–][ \t]*$|[ \t]+$/, with: "")
     }
 }
 
@@ -270,8 +307,8 @@ extension Log {
         }
 
         // "21-15-9" on a line of its own counts for every movement under it
-        let scheme = text.split(separator: "\n").lazy.compactMap { $0.wholeMatch(of: /\s*(\d{1,3}(?:-\d{1,3}){1,11})(?: reps)?(?: for time)?:?\s*/) }.first
-            .map { $0.1.split(separator: "-").compactMap { Int($0) } }
+        let scheme = text.split(separator: "\n").lazy.compactMap { $0.wholeMatch(of: /\s*(\d{1,3}(?:(?: ?- ?| )\d{1,3}){1,11})(?: reps)?(?: for time)?:?\s*/) }.first
+            .map { $0.1.split { !$0.isNumber }.compactMap { Int($0) } }
         let written = WodWords.words(WodReading.spelledOut(text))
 
         var found: [(move: WodReading.KnownMove, muscles: WorkedMuscles, isBarbell: Bool)] = [], unknown: [String] = []

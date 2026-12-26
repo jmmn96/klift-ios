@@ -49,8 +49,39 @@ struct WodCatalogue: Decodable {
 
     @Test func shortWordsAreSpelledOutForTheModel() {
         #expect(WodReading.spelledOut("8 C2B, 5 HPC, 40 DUs, 12 cal") == "8 chest-to-bar pull-ups, 5 hang power cleans, 40 double-unders, 12 calorie")
-        #expect(WodReading.spelledOut("4x6 bench, 2x22.5 kg, 6 x 200 m") == "6-6-6-6 bench, 2x22.5 kg, 6 x 200 m")
+        #expect(WodReading.spelledOut("4x6 bench, 2x22.5 kg, 6 x 200 m") == "6-6-6-6 bench, 6 x 200 m")
         #expect(names(["sentadillas", "saltos al cajón", "peso muerto"]) == ["Air squat", "Box jump", "Deadlift"])
+    }
+
+    @Test func weightsAreTakenOutForTheModel() {
+        let said = [
+            "Power cleans 60kg": "Power cleans", "Thrusters, 43 kg (95 lb)\nPull-ups": "Thrusters\nPull-ups", "15 swings 24/16": "15 swings",
+            "Deadlifts 100/70\nHSPU": "Deadlifts\nhandstand push-ups", "40 wall balls 9/6": "40 wall balls", "15 OHS (43/30)": "15 overhead squats",
+            "10 snatches 43/30 kg, 5 pistols": "10 snatches, 5 pistols", "15 devil press 2x22.5": "15 devil press", "12 devils press 22.5s, 24 T2B": "12 devils press, 24 toes-to-bar",
+            "12 thrusters, 2 × 22.5 kg (50 lb)": "12 thrusters", "3 front squats @80%": "3 front squats", "5x5 back squat @ 100 kg": "5-5-5-5-5 back squat",
+            "30 box jumps, 61 cm (24 in)\n6 bjo 60cm": "30 box jumps\n6 burpee box jump-overs", "21 swings, 24 kg (1.5 pood)": "21 swings",
+            "For time, with a 9 kg (20 lb) vest:": "For time, with a vest:",
+        ]
+        for (written, read) in said { #expect(WodReading.spelledOut(written) == read, "\(written)") }
+        // reps stay, also written with a slash
+        for same in ["21/15/9 thrusters", "10/10 lunges", "1/2 squats", "30-20-10\n\n100 burpees, 20s on / 10s off x 8", "45s plank"] {
+            #expect(WodReading.spelledOut(same) == same)
+        }
+    }
+
+    @Test func distancesAreInMetresForTheModel() {
+        #expect(WodReading.spelledOut("1k run, 5 km run, 1.5k row, 1 km echo bike") == "1000 m run, 5000 m run, 1500 m row, 1000 m echo bike")
+        #expect(WodReading.spelledOut("1 mile (1.6 km) run\n2 miles\n10K") == "1600 m run\n3200 m\n10000 m")
+        #expect(WodReading.spelledOut("15/12 cal row, 500/400 m ski") == "15 calorie row, 500 m ski")
+        #expect(WodReading.spelledOut("A10k 1,000 m") == "A10k 1,000 m")
+    }
+
+    @Test func aSchemeOnItsOwnLineCountsForMovementsWithoutReps() {
+        let couplet = [WodMove(name: "power cleans"), WodMove(name: "bar facing burpees")]
+        for (text, total) in [("30-20-10\nPower cleans\nBar facing burpees", 60), ("1-2-3-4-5-6-7-8-9-10\nPower cleans 60kg\nBar facing burpees", 55),
+                              ("  21 - 15 - 9 \nPower cleans\nBar facing burpees", 45), ("30 20 10\nPower cleans\nBar facing burpees", 60)] {
+            #expect(log.reading(of: couplet, in: text).moves.map(\.total) == [total, total], "\(text)")
+        }
     }
 
     @Test func aSchemeCountsForEveryMovementAndAMadeUpOneIsDropped() {

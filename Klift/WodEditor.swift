@@ -111,6 +111,8 @@ struct WodEditor: View {
         Section {
             if draft.needsReading, model.readingWod == draft.text.trimmed {
                 reading
+            } else if draft.needsReading, model.unreadableWod == draft.text.trimmed {
+                quiet("The model could not read this. Choose the muscles yourself.")
             } else if !draft.isChosenByHand, let read = draft.currentReading {
                 quiet(read.moves.isEmpty ? "No movements found in the text" : "Read: " + read.moves.map(\.label).joined(separator: ", "))
                 if !read.unknown.isEmpty { quiet("Not recognised: " + read.unknown.joined(separator: ", ")) }
@@ -139,7 +141,7 @@ struct WodEditor: View {
             Button("Fill in from the workout", systemImage: "text.viewfinder") {
                 Task { nothingFoundIn = await model.readMuscles(of: wod) ? nil : wod.id }
             }
-            if nothingFoundIn == wod.id { quiet("No movements found in the text") }
+            if nothingFoundIn == wod.id { quiet(model.unreadableWod == wod.description.trimmed ? "The model could not read this. Choose the muscles yourself." : "No movements found in the text") }
         }
     }
 

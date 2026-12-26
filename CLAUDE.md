@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0057 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0057, 0059 first.
 
 ## Rules
 
@@ -56,6 +56,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `Log.sets(of:)` for a run, the same as `runSets` in `web/app.js`. The check-in doesn't count runs as leg work.
 - A WOD counts as 3 to 6 sets for its muscles (klift ADR 0048), by `Log.sets(of:)`, the same as `wodSets` in `web/app.js`. `Log.work` turns lifts and WODs into `Work`, and everything that counts muscles uses it.
   Ask `Log.muscles(of:)` for a result: a named WOD has its own, a class WOD has them in its result. Nil = a server that doesn't know them.
+- A typed WOD gets its muscles from its text (klift ADR 0059): `WodReader` is Apple's on-device model and only reads movements and reps; `WodMoves.swift` has the words, the normal sets and the rule for muscles. What is chosen by hand
+  always wins (`WodDraft.isChosenByHand`), the text is never sent anywhere but to Klift with the WOD, and Save waits at most 8 seconds. After a change to the prompt, words or rules run `Scripts/wods.swift`
+  on a Mac with Apple Intelligence. `catalogue.json` in the tests is klift's list: make it again when that changes.
 - Some exercises are counted in seconds (klift ADR 0052): `Exercise.timed`, and the seconds are in `reps`. Show a number with `count`, `times` or `text` of the exercise, never with
   "reps" by hand. No 1RM, percentages or weight × seconds for them.
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.

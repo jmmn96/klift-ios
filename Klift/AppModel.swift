@@ -70,6 +70,8 @@ final class AppModel: LiftActions {
     }
     /// The workout text that Apple's model is reading now.
     private(set) var readingWod: String?
+    /// The one it could not read. Save tries again.
+    private(set) var unreadableWod: String?
     @ObservationIgnored private var wodReading: Task<[WodMove]?, Never>?
     /// "Make me a routine" is open. It can be opened from Today and from Library.
     var isMakingRoutine = false
@@ -250,7 +252,7 @@ final class AppModel: LiftActions {
         (unsent, isWaiting, wentOn, plan) = ([], false, [:], nil)
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
         wodReading?.cancel()
-        readingWod = nil
+        (readingWod, unreadableWod) = (nil, nil)
         (readsHealth, readsSleep, healthNote) = (false, false, nil)
         for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
@@ -668,7 +670,7 @@ final class AppModel: LiftActions {
             wodReading = Task {
                 let moves = try? await WodReader.read(text)
                 if Task.isCancelled { return nil }
-                readingWod = nil
+                (readingWod, unreadableWod) = (nil, moves == nil ? text : nil)
                 return moves
             }
         }
