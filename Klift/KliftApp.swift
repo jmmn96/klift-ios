@@ -16,7 +16,9 @@ struct KliftApp: App {
         .onChange(of: phase, initial: true) {
             if phase == .active { model.cameToFront() }
             RestClock.shared.setOnScreen(phase == .active)
+            if phase == .background, !model.raceReminders.isEmpty { RaceAlerts.askForCheck() }
         }
+        .backgroundTask(.appRefresh(RaceAlerts.check)) { await model.checkRacesInBackground() }
     }
 }
 
@@ -99,6 +101,7 @@ struct RootView: View {
         .modifier(Celebrations())
         .task(id: model.log == nil || model.isCopy) { if let log = model.log, !model.isCopy { Drawings.shared.update(log.exercises, from: model.web) } }
         .task { if model.log == nil { await model.load() } }
+        .onChange(of: model.log == nil ? nil : RaceAlerts.shared.opened, initial: true) { _, id in if let id { model.openRace(id) } }
     }
 }
 

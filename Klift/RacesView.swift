@@ -20,11 +20,10 @@ struct RaceRows: View {
         if let list = model.raceList {
             let races = list.races(in: city), month = MonthDays(model.run.month, now: model.now)
             Section {
-                Picker("City", selection: $city) {
+                Picker("City", selection: Binding { city } set: { (city, model.run.day) = ($0, nil) }) {
                     if !list.cities.contains(where: { $0.id == city }) { Text("Choose").tag(city) }
                     ForEach(list.cities) { Text($0.name).tag($0.id) }
                 }
-                .onChange(of: city) { model.run.day = nil }
                 if !races.isEmpty { RaceGrid(month: month, races: races, log: log, spot: Bindable(model).run, range: list.months(in: city, now: model.now)) }
             } header: {
                 Text("Race calendar")
@@ -61,7 +60,8 @@ struct RaceRows: View {
                 ForEach(here) { race in
                     Button { model.run.day = race.heldOn } label: {
                         HStack(spacing: 12) {
-                            InfoRow(title: race.name, detail: "\(dayText(race.heldOn)) · \(race.distances)")
+                            InfoRow(title: race.name, detail: "\(dayText(race.heldOn)) · \(race.distances)\(race.entry(now: model.now) == .full ? " · Full" : "")")
+                            if model.raceReminders.contains(where: { $0.id == race.id }) { Image(systemName: "bell.fill").accessibilityLabel("Klift reminds you") }
                             if log.isPlanned(race) { Image(systemName: "checkmark.circle.fill").accessibilityLabel("In your plan") }
                         }
                     }
@@ -217,6 +217,7 @@ private struct RaceDetails: View {
                 line("mappin.and.ellipse", race.place)
                 if let start = race.startText { line("clock", start) }
                 line("figure.run", race.distances)
+                line("ticket", race.entryText(now: model.now))
             }
             if race.heldOn > calendarDay(.now) {
                 if log.isPlanned(race) { Label("In your plan", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)) }
@@ -224,6 +225,7 @@ private struct RaceDetails: View {
             } else {
                 choose("Log this race", "square.and.pencil") { model.runDraft = RunDraft(ran: race, $0) }
             }
+            RaceReminderButton(race: race)
             if race.url.scheme == "https" { Link(destination: race.url) { Label("Organiser's site", systemImage: "safari") } }
         }
         .buttonStyle(.borderless)

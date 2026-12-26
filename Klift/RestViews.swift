@@ -164,9 +164,18 @@ struct RestChoices: View {
     }
 }
 
-/// Lets the alert sound while the app is open. The app shows the end itself, so no banner.
+/// Lets the alert sound while the app is open. The app shows the end of a rest itself, so no banner; a race gets one (klift ADR 0054).
 final class AlertDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AlertDelegate()
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.sound] }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        notification.request.identifier.hasPrefix(RaceAlerts.prefix) ? [.banner, .list, .sound] : [.sound]
+    }
+
+    /// A tap on a race opens it, once the log is there.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let id = response.notification.request.identifier
+        guard id.hasPrefix(RaceAlerts.prefix), response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        await MainActor.run { RaceAlerts.shared.opened = String(id.dropFirst(RaceAlerts.prefix.count)) }
+    }
 }

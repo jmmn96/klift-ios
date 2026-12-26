@@ -44,6 +44,12 @@ final class AppModel: LiftActions {
     var runPath: [Route] = []
     private(set) var raceList: RaceList?
     private(set) var racesProblem: String?
+    /// The races you want to hear about before entries close. Only on this phone: never send them (klift ADR 0054).
+    private(set) var raceReminders: [RaceReminder] = [] {
+        didSet { if hasReadReminders, raceReminders != oldValue { try? reminderFile.save(raceReminders.isEmpty ? nil : raceReminders) } }
+    }
+    /// False before the first unlock after a restart: nothing may be saved over them then.
+    private var hasReadReminders = false
     var problem: String?
 
     /// The set to open the editor on, when one was tapped.
@@ -108,6 +114,7 @@ final class AppModel: LiftActions {
     private let runDrafts = KeptFile<RunDraft>("run-draft")
     private let activityDrafts = KeptFile<ActivityDraft>("activity-draft")
     private let raceFile = KeptFile<RaceList>("races")
+    private let reminderFile = KeptFile<[RaceReminder]>("race-reminders")
 
     init() {
         let http = LiveHTTP()
@@ -139,6 +146,8 @@ final class AppModel: LiftActions {
         readSignIn()
         now = Self.clock
         if log != nil { keepSending() }
+        readReminders()
+        if isSignedIn == true, !raceReminders.isEmpty { Task { await loadRaces() } }
         Task { await readHealth() }
     }
 
@@ -184,6 +193,9 @@ final class AppModel: LiftActions {
             try self.activityDrafts.save(nil)
             try self.unsentFile.save(nil)
             try self.raceFile.save(nil)
+            try self.reminderFile.save(nil)
+            (self.raceReminders, self.raceList, self.racesAskedOn) = ([], nil, nil)
+            RaceAlerts.shared.clear()
             (self.unsent, self.wentOn) = ([], [:])
             for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity"] { UserDefaults.standard.removeObject(forKey: key) }
             (self.readsHealth, self.readsSleep, self.healthNote) = (false, false, nil)
@@ -715,8 +727,7 @@ final class AppModel: LiftActions {
         racesProblem = nil
         do {
             guard let fresh = try await api.races() else { return racesProblem = "This server has no race calendar yet." }
-            (raceList, racesAskedOn) = (fresh, calendarDay(.now))
-            try? raceFile.save(fresh)
+            use(fresh)
         } catch is CancellationError {
         } catch KliftError.notSignedIn {
             show(KliftError.notSignedIn)
@@ -725,6 +736,65 @@ final class AppModel: LiftActions {
         }
     }
     private var racesAskedOn: String?
+
+    private func use(_ fresh: RaceList) {
+        (raceList, racesAskedOn) = (fresh, calendarDay(.now))
+        try? raceFile.save(fresh)
+        readReminders()
+        raceReminders = raceReminders.updated(with: fresh, now: now)
+        setAlerts()
+    }
+
+    // MARK: Before entries close (klift ADR 0054)
+
+    private func readReminders() {
+        guard !hasReadReminders, let kept = try? reminderFile.load() ?? [] else { return }
+        raceReminders = kept
+        hasReadReminders = true
+    }
+
+    private func setAlerts(mayAsk: Bool = false) {
+        guard hasReadReminders else { return }
+        RaceAlerts.shared.sync(raceReminders.alerts(now: now, checkedOn: raceList?.checkedOn ?? calendarDay(now)), mayAsk: mayAsk)
+    }
+
+    func remind(of race: CityRace) {
+        readReminders()
+        raceReminders = raceReminders.filter { $0.id != race.id } + [RaceReminder(race)]
+        setAlerts(mayAsk: true)
+    }
+
+    /// Also when you close the banner on Today: you know now.
+    func forget(_ race: CityRace) {
+        raceReminders.removeAll { $0.id == race.id }
+        setAlerts()
+    }
+
+    /// iOS woke the app for a moment. It says nothing when this fails, such as with a locked iPhone: the tokens can't be read then.
+    func checkRacesInBackground() async {
+        readReminders()
+        guard !raceReminders.isEmpty else { return }
+        RaceAlerts.askForCheck()
+        now = Self.clock
+        guard let fresh = try? await api.races() else { return }
+        use(fresh)
+        await RaceAlerts.shared.settle()
+    }
+
+    /// Opens a race in the calendar of its city.
+    func show(_ race: CityRace) {
+        UserDefaults.standard.set(race.city, forKey: "raceCity")
+        run = RunSpot(part: .races, month: TrainingMonth.offset(of: race.heldOn, now: .now), day: race.heldOn)
+        runPath = []
+        tab = .run
+    }
+
+    /// From its notification.
+    func openRace(_ id: String) {
+        RaceAlerts.shared.opened = nil
+        guard log?.showsRuns == true, let race = raceReminders.first(where: { $0.id == id })?.race else { return }
+        show(race)
+    }
 
     /// Into your plan. It takes the place of the race Klift planned for that day.
     func plan(_ race: CityRace, _ metres: Int) async {

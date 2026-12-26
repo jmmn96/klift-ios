@@ -35,6 +35,7 @@ struct TodayView: View {
                 Section { TodayCard(log: log, due: due, isShort: isShort, onEmptySession: ask) { isAddingPast = true } }
                     .listRowBackground(Color.rubber)
                 // After the card: above it, Start was under the tab bar for everyone who hasn't answered yet
+                RaceBanners()
                 if log.profile == nil, !model.isCopy { HelpCard { isAskingHelp = true } }
                 alsoToday(log)
                 Section { body(due, log) } header: {
