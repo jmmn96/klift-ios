@@ -1,0 +1,231 @@
+import KliftKit
+import SwiftUI
+
+/// The runs of a week, Monday to Sunday: filled is done, outlined is planned. Hold a planned run and drag it to another day; a tap on a day shows it
+/// under the week, where "…" moves it too.
+struct RunWeekView: View {
+    @Environment(AppModel.self) private var model
+    @State private var number = 0
+    @State private var picked: String?
+    @State private var drag: Drag?
+    @State private var size = CGSize.zero
+    let log: Log
+
+    private struct Drag: Equatable {
+        let workout: PlannedWorkout
+        var place: CGPoint
+    }
+    private static let space = "run week"
+
+    var body: some View {
+        let week = RunWeek(log, week: number, now: model.now, moving: model.moving), target = drag.flatMap { day(at: $0.place, in: week) }
+        let goal = target.flatMap { target in drag.flatMap { log.canMove($0.workout, to: target, now: model.now) ? target : nil } }
+        VStack(alignment: .leading, spacing: 12) {
+            heading(week)
+            HStack(alignment: .top, spacing: 4) { ForEach(week.days) { column($0, isTarget: $0.day == goal) } }
+                .coordinateSpace(.named(Self.space))
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                .overlay(alignment: .topLeading) {
+                    if let drag {
+                        RunChip(kind: drag.workout.body.runKind ?? .other, metres: drag.workout.body.distanceM, look: .lifted)
+                            .frame(width: columnWidth).position(x: min(max(drag.place.x, columnWidth / 2), size.width - columnWidth / 2), y: min(max(drag.place.y, 20), size.height - 20))
+                            .accessibilityHidden(true)
+                    }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xLarge) // seven next to each other. The rows under them have every size
+            if week.days.contains(where: { !$0.plans.isEmpty }), picked == nil {
+                Text("Hold a planned run and drag it to another day.").font(.footnote).foregroundStyle(Color.quiet).accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 4)
+        .sensoryFeedback(.impact, trigger: drag?.workout.id) { $1 != nil }
+        .sensoryFeedback(.selection, trigger: goal) { $1 != nil }
+        if let day = week.days.first(where: { $0.day == picked }) {
+            ForEach(day.runs) { RunRow(run: $0, title: $0.name, day: dayText(day.day)) }
+            ForEach(day.plans) { PlannedRow(workout: $0, log: log, day: day.day < calendarDay(model.now) ? "Missed, \(dayText(day.day))" : dayText(day.day)) }
+            if day.runs.isEmpty, day.plans.isEmpty { Text("\(dayText(day.day)): no run").foregroundStyle(Color.quiet) }
+        }
+    }
+
+    private var columnWidth: CGFloat { max(0, (size.width - 6 * 4) / 7) }
+
+    private func day(at place: CGPoint, in week: RunWeek) -> String? {
+        guard size.width > 0, (-40...size.height + 40).contains(place.y) else { return nil } // dropped outside the week: nothing happens
+        return week.days[min(6, max(0, Int(place.x / size.width * 7)))].day
+    }
+
+    private func heading(_ week: RunWeek) -> some View {
+        let moved = model.moved.flatMap { $0.isDragged ? $0 : nil }
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(number == 0 ? "This week" : number == 1 ? "Next week" : number == -1 ? "Last week" : "\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))")
+                    .font(.headline).accessibilityAddTraits(.isHeader)
+                let parts = [week.doneM > 0 ? "\(oneDecimal(week.doneM)) km done" : nil, week.toDoM > 0 ? "\(oneDecimal(week.toDoM)) km planned" : nil].compactMap(\.self)
+                Text(parts.isEmpty ? "No runs" : parts.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.quiet)
+            }
+            .opacity(moved == nil ? 1 : 0).accessibilityHidden(moved != nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // In its place, so that no day moves, and in view on the smallest iPhone
+            .overlay(alignment: .leading) { if let moved { MovedLine(moved: moved, isShort: true) } }
+            step("Earlier week", "chevron.left", -1).disabled(number <= log.firstWeek(now: model.now))
+            step("Later week", "chevron.right", 1).disabled(number >= log.lastWeek(now: model.now))
+        }
+    }
+
+    private func step(_ label: String, _ symbol: String, _ by: Int) -> some View {
+        Button(label, systemImage: symbol) { (number, picked) = (number + by, nil) }
+            .labelStyle(.iconOnly).font(.body.weight(.semibold)).buttonStyle(.borderless).frame(width: 44, height: 44).contentShape(.rect)
+    }
+
+    private func column(_ day: RunWeek.Day, isTarget: Bool) -> some View {
+        let date = calendarDate(day.day) ?? .now, isToday = day.day == calendarDay(model.now)
+        return VStack(spacing: 6) {
+            VStack(spacing: 2) {
+                WeekdayLetter(date: date, isToday: isToday)
+                Text(date.formatted(.dateTime.day())).font(.callout.weight(isToday ? .semibold : .regular)).monospacedDigit()
+                    .frame(width: 30, height: 30).overlay { if isToday { Circle().strokeBorder(Color.kliftRed, lineWidth: 2.5) } }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken(day, date, isToday))
+            .accessibilityAddTraits(.isButton)
+            ForEach(day.runs) { RunChip(kind: $0.kind, metres: $0.distanceM, look: .done).accessibilityHidden(true) }
+            ForEach(day.plans) { chip($0, isMissed: day.day < calendarDay(model.now)) }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .top)
+        .background { RoundedRectangle(cornerRadius: 10).fill(isTarget ? AnyShapeStyle(Color.accentColor.opacity(0.18)) : picked == day.day ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear)) }
+        .contentShape(.rect)
+        .onTapGesture { picked = picked == day.day ? nil : day.day }
+    }
+
+    private func chip(_ plan: PlannedWorkout, isMissed: Bool) -> some View {
+        RunChip(kind: plan.body.runKind ?? .other, metres: plan.body.distanceM, look: isMissed ? .missed : .planned)
+            .opacity(drag?.workout.id == plan.id ? 0.25 : model.moving[plan.id] != nil ? 0.6 : 1)
+            .gesture(HoldAndDrag(space: Self.space) { place in
+                drag = Drag(workout: plan, place: place)
+            } onEnd: { place in
+                drag = nil
+                guard let place, let day = day(at: place, in: RunWeek(log, week: number, now: model.now)), log.canMove(plan, to: day, now: model.now) else { return }
+                if picked != nil { picked = day }
+                Task { await model.move(plan, to: day, isDragged: true) }
+            })
+            .accessibilityElement()
+            .accessibilityLabel("\(plan.body.name), \(isMissed ? "missed" : "planned"), \(dayText(plan.body.plannedOn))")
+            .accessibilityHint("Actions move it to another day")
+            .accessibilityActions {
+                ForEach(log.daysToMove(plan, now: model.now), id: \.self) { day in Button("Move to \(nearDay(day))") { Task { await model.move(plan, to: day) } } }
+            }
+    }
+
+    private func spoken(_ day: RunWeek.Day, _ date: Date, _ isToday: Bool) -> String {
+        let done = day.runs.map { "\($0.name) \(kilometres($0.distanceM))" }
+        return [date.formatted(.dateTime.weekday(.wide).day().month(.wide)), isToday ? "today" : nil, done.isEmpty ? nil : "done: " + done.joined(separator: ", ")].compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+/// A run in the week: what kind, and how far.
+private struct RunChip: View {
+    enum Look { case done, planned, missed, lifted }
+    let kind: RunKind
+    let metres: Int?
+    let look: Look
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8), isFilled = look == .done || look == .lifted
+        VStack(spacing: 0) {
+            Text(metres.map(oneDecimal) ?? "–").font(.system(.callout, weight: .semibold).width(.condensed)).monospacedDigit()
+            Text(short).font(.system(.caption2, weight: .medium).width(.condensed))
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .foregroundStyle(isFilled ? AnyShapeStyle(Color.onAccent) : look == .missed ? AnyShapeStyle(Color.quiet) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 2)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background { if isFilled { shape.fill(Color.accentColor) } else { shape.fill(.background.secondary) } }
+        .overlay { if !isFilled { shape.strokeBorder(Color.quiet, style: StrokeStyle(lineWidth: 1.5, dash: look == .missed ? [4, 3] : [])) } }
+        .scaleEffect(look == .lifted ? 1.12 : 1)
+        .shadow(color: .black.opacity(look == .lifted ? 0.3 : 0), radius: 8, y: 4)
+        .contentShape(shape)
+    }
+
+    private var short: String {
+        switch kind {
+        case .easy: "Easy"
+        case .long: "Long"
+        case .tempo: "Tempo"
+        case .intervals: "Intervals"
+        case .race: "Race"
+        case .other: "Run"
+        }
+    }
+}
+
+/// Hold, then drag. UIKit's own, because the list has to scroll when a finger that starts on a run moves at once.
+private struct HoldAndDrag: UIGestureRecognizerRepresentable {
+    let space: String
+    let onMove: (CGPoint) -> Void
+    /// Nil when it was broken off, by a call for example.
+    let onEnd: (CGPoint?) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let hold = UILongPressGestureRecognizer()
+        hold.minimumPressDuration = 0.2
+        return hold
+    }
+
+    func handleUIGestureRecognizerAction(_ hold: UILongPressGestureRecognizer, context: Context) {
+        let place = context.converter.location(in: .named(space))
+        switch hold.state {
+        case .began, .changed: onMove(place)
+        case .ended: onEnd(place)
+        case .cancelled, .failed: onEnd(nil)
+        default: break
+        }
+    }
+}
+
+/// One decimal is enough here: 27.4
+func oneDecimal(_ metres: Int) -> String { plain((Double(metres) / 100).rounded() / 10) }
+
+/// "today", "tomorrow", or "Monday 28 December".
+func nearDay(_ day: String) -> String {
+    if day == calendarDay(.now) { return "today" }
+    if day == calendarDay(.now, addingDays: 1) { return "tomorrow" }
+    return calendarDate(day)?.formatted(.dateTime.weekday(.wide).day().month(.wide)) ?? day
+}
+
+/// Says where a plan went, with a way back, above the tab bar. It goes away by itself. After dragging, it is in the heading of the week.
+struct MovedNote: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let moved = model.moved, !moved.isDragged {
+            MovedLine(moved: moved)
+                .padding(.horizontal, 16).padding(.vertical, 4)
+                .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color.quiet.opacity(0.3)) }
+                .padding(.horizontal, 16).padding(.bottom, 8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+private struct MovedLine: View {
+    @Environment(AppModel.self) private var model
+    let moved: MovedPlan
+    /// Without its name: it is in view.
+    var isShort = false
+
+    var body: some View {
+        let text = "Moved to \(nearDay(moved.day))" + (isShort ? "" : ": \(moved.name)")
+        HStack(spacing: 12) {
+            Text(text).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+            Button("Undo") { Task { await model.undoMove() } }.font(.subheadline.weight(.bold)).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+        }
+        .task(id: moved) {
+            AccessibilityNotification.Announcement(text).post()
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { withAnimation { model.moved = nil } }
+        }
+    }
+}

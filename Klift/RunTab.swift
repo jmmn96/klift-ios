@@ -69,7 +69,7 @@ extension PlannedBody: @retroactive Identifiable { public var id: String { "\(pl
 
 // MARK: Runs
 
-/// This week, the weeks around it, what is next, what you did and what it adds up to.
+/// This week, its days to move runs in, what is next, what you did and what it adds up to.
 private struct RunRows: View {
     @Environment(AppModel.self) private var model
     let log: Log
@@ -78,7 +78,7 @@ private struct RunRows: View {
     var body: some View {
         let stats = RunStats(log, now: model.now), ahead = log.upcoming(now: model.now).filter { $0.body.kind == .run }, runs = log.latestRuns
         Section { WeekBoard(stats: stats) }.listRowBackground(Color.rubber)
-        Section { WeeksChart(weeks: stats.weeks) } header: { Text("Km a week") }
+        Section { RunWeekView(log: log) }
         Section("Coming up") {
             ForEach(ahead.prefix(3)) { PlannedRow(workout: $0, log: log, day: dayText($0.body.plannedOn)) }
             if ahead.isEmpty { Text("Nothing planned").foregroundStyle(Color.quiet) }
@@ -92,6 +92,7 @@ private struct RunRows: View {
             if runs.count > 3 { NavigationLink("All \(runs.count) runs", value: Route.allRuns) }
             Button("Log a run", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now)) }
         }
+        Section { WeeksChart(weeks: stats.weeks) } header: { Text("Km a week") }
         if stats.runs > 0 { StatsRows(stats: stats) }
     }
 }
@@ -141,7 +142,16 @@ private struct WeeksChart: View {
             }
             .chartYAxis(.hidden)
             .chartXAxis {
-                AxisMarks(values: weeks.filter { $0.number == 0 }.map(\.monday)) { _ in AxisValueLabel(anchor: .top, collisionResolution: .disabled) { Text("Now").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary) } }
+                // The Monday of every second week, this one among them: twelve dates don't fit. Asked in here: iOS 27 makes a mark for every week, whatever `values` says
+                AxisMarks(values: weeks.map(\.monday)) { mark in
+                    if let monday = mark.as(String.self), let number = weeks.first(where: { $0.monday == monday })?.number, number % 2 == 0 {
+                        let isNow = number == 0
+                        AxisValueLabel(anchor: .top, collisionResolution: .disabled) {
+                            Text(calendarDate(monday)?.formatted(.dateTime.day(.twoDigits).month(.twoDigits)) ?? monday).font(.caption.weight(isNow ? .bold : .regular)).monospacedDigit()
+                                .foregroundStyle(isNow ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet)).fixedSize()
+                        }
+                    }
+                }
             }
             .frame(height: 150)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge) // twelve numbers next to each other
@@ -178,8 +188,7 @@ private struct StatsRows: View {
     private func row(_ title: String, _ detail: String, _ value: String) -> some View { InfoRow(title: title, detail: detail, value: value) }
 }
 
-/// One decimal is enough for a week: 27.4
-private func km(_ metres: Int) -> String { plain((Double(metres) / 100).rounded() / 10) }
+private func km(_ metres: Int) -> String { oneDecimal(metres) }
 
 /// Every run in the log, by month.
 struct AllRunsView: View {

@@ -1,7 +1,8 @@
 import KliftKit
 import SwiftUI
 
-/// How you are today, and what that means for today's run. Fixed rules decide; you accept. What you fill in is not kept.
+/// How you are today, and what that means for today's run. Fixed rules decide; you accept. What you fill in is not kept. The first page has only what
+/// changes most mornings, and the answer; the rest is one tap away (klift-ios #83).
 struct CheckInView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -12,65 +13,126 @@ struct CheckInView: View {
     @State private var isReading = false
     @State private var note: String?
     @State private var sleepIsFromHealth = false
+    /// What you accepted. The screen stays, says so and can take it back.
+    @State private var accepted: RunChange?
     @FocusState private var isTyping: Bool
 
     var body: some View {
-        let advice = log.advice(for: workout, me, now: .now)
         NavigationStack {
-            Form {
-                if let problem = model.problem { Problem(problem) }
-                if FeelingReader.isAvailable {
-                    Section {
-                        TextField("Calves very sore, slept badly…", text: $words, axis: .vertical).lineLimit(2...5).focused($isTyping)
-                        Button { Task { await read() } } label: {
-                            HStack { Label("Fill in from my words", systemImage: "text.badge.checkmark"); if isReading { Spacer(); ProgressView() } }
-                        }
-                        .disabled(isReading || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        if let note { Text(note).foregroundStyle(Color.quiet) }
-                    } header: {
-                        Text("How do you feel?")
-                    } footer: {
-                        Note {
-                            Text("Apple's model on this iPhone reads your words and fills in the answers below. Check them: it can be wrong. Your words are not sent or kept.")
-                        }
-                    }
-                }
-                Section {
-                    Picker("Sore legs", selection: $me.soreness) { ForEach(Soreness.allCases) { Text($0.name).tag($0) } }
-                    Toggle("Very tired", isOn: $me.isTired)
-                    Toggle("Pain", isOn: $me.hasPain)
-                    Toggle("Ill", isOn: $me.isIll)
-                    Picker("Time for a run", selection: $me.minutes) {
-                        Text("Enough").tag(Int?.none)
-                        ForEach(times, id: \.self) { Text(duration($0)).tag(Int?.some($0)) }
-                    }
-                }
-                nightAndGym
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(name(advice.change)).font(.title2.weight(.semibold))
-                        ForEach(advice.why, id: \.self) { Text($0).foregroundStyle(Color.quiet) }
-                    }
-                    .padding(.vertical, 4)
-                    .accessibilityElement(children: .combine)
-                    Button { Task { await accept(advice.change) } } label: { Text(advice.change == .keep ? "Keep it" : "Change it").fontWeight(.semibold).frame(maxWidth: .infinity) }
-                        .mainAction()
-                    ForEach(advice.others, id: \.self) { other in Button(name(other), systemImage: symbol(other)) { Task { await accept(other) } } }
-                } header: {
-                    Text("Today: \(workout.body.name)")
-                } footer: {
-                    Note {
-                        Text("Fixed rules, not AI, and no medical advice. Only today's run changes.")
-                    }
-                }
-            }
-            .disabled(model.isBusy)
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("How are you today?")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            Group { if let accepted { done(accepted) } else { questions } }
+                .disabled(model.isBusy)
+                .navigationTitle("How are you today?")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { if accepted == nil { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } } }
         }
         .task { await fill() }
+    }
+
+    private var questions: some View {
+        let advice = log.advice(for: workout, me, now: .now)
+        return Form {
+            if let problem = model.problem { Problem(problem) }
+            Section("Sore legs") {
+                Picker("Sore legs", selection: $me.soreness) { ForEach(Soreness.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented)
+                HStack(spacing: 8) {
+                    sign("Very tired", $me.isTired)
+                    sign("Pain", $me.hasPain)
+                    sign("Ill", $me.isIll)
+                }
+                NavigationLink { more } label: { InfoRow(title: "Sleep, gym and time", detail: summary) }
+            }
+            .listRowSeparator(.hidden)
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(name(advice.change)).font(.title2.weight(.semibold))
+                    ForEach(advice.why, id: \.self) { Text($0).foregroundStyle(Color.quiet) }
+                }
+                .accessibilityElement(children: .combine)
+                Button { Task { await accept(advice.change) } } label: { Text(advice.change == .keep ? "Keep it" : "Change it").fontWeight(.semibold).frame(maxWidth: .infinity) }
+                    .mainAction()
+                Menu {
+                    ForEach(advice.others, id: \.self) { other in Button(name(other), systemImage: symbol(other)) { Task { await accept(other) } } }
+                } label: {
+                    Text("Something else").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                }
+            } header: {
+                Text("Today: \(workout.body.name)")
+            } footer: {
+                Note { Text("Fixed rules, not AI, and no medical advice. Only today's run changes.") }
+            }
+            .listRowSeparator(.hidden)
+        }
+    }
+
+    /// Something that is so, or not: filled is yes.
+    private func sign(_ name: String, _ isOn: Binding<Bool>) -> some View {
+        Button { isOn.wrappedValue.toggle() } label: {
+            Text(name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(isOn.wrappedValue ? AnyShapeStyle(Color.onAccent) : AnyShapeStyle(.primary))
+                .background { if isOn.wrappedValue { Capsule().fill(Color.accentColor) } else { Capsule().fill(.fill.tertiary) } }
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
+    }
+
+    /// "Slept 7 h 30 min · Gym: heavy · 45 min to run"
+    private var summary: String {
+        [me.sleep.map { "Slept \(hours($0))" }, "Gym for your legs: \(me.legs.name.lowercased())", me.minutes.map { "\(duration($0)) for a run" }].compactMap(\.self).joined(separator: " · ")
+    }
+
+    private var more: some View {
+        Form {
+            nightAndGym
+            Section {
+                Picker("Time for a run", selection: $me.minutes) {
+                    Text("Enough").tag(Int?.none)
+                    ForEach(times, id: \.self) { Text(duration($0)).tag(Int?.some($0)) }
+                }
+            }
+            if FeelingReader.isAvailable {
+                Section {
+                    TextField("Calves very sore, slept badly…", text: $words, axis: .vertical).lineLimit(2...5).focused($isTyping)
+                    Button { Task { await read() } } label: {
+                        HStack { Label("Fill in from my words", systemImage: "text.badge.checkmark"); if isReading { Spacer(); ProgressView() } }
+                    }
+                    .disabled(isReading || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if let note { Text(note).foregroundStyle(Color.quiet) }
+                } header: {
+                    Text("Or say it in your own words")
+                } footer: {
+                    Note { Text("Apple's model on this iPhone reads your words and fills in the answers. Check them: it can be wrong. Your words are not sent or kept.") }
+                }
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Sleep, gym and time")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func done(_ change: RunChange) -> some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: symbol(change)).font(.system(size: 44, weight: .semibold)).accessibilityHidden(true)
+            Text(result(change).title).font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
+            Text(result(change).detail).foregroundStyle(Color.quiet)
+            if let problem = model.problem { Problem(problem) }
+            Spacer()
+            Button { dismiss() } label: { Text("Done").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }.mainAction()
+            Button { Task { if await model.save(workout.body, id: workout.id) { accepted = nil } } } label: { Text("Undo").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+        }
+        .multilineTextAlignment(.center)
+        .padding()
+    }
+
+    private func result(_ change: RunChange) -> (title: String, detail: String) {
+        let run = workout.body.name
+        return switch change {
+        case .keep: ("Run as planned", run)
+        case .easier(let metres), .shorter(let metres): ("Today: \(workout.body.after(change).runKind?.name.lowercased() ?? "run") of \(kilometres(metres))", "Instead of \(run)")
+        case .move(let day): ("Moved to \(nearDay(day))", "\(run) is on that day now. You see it under Coming up, and in Calendar.")
+        case .rest: ("Rest today", "\(run) is skipped.")
+        }
     }
 
     private var times: [Int] { Set([15, 20, 30, 45, 60, 75, 90]).union([me.minutes].compactMap(\.self)).sorted() }
@@ -102,7 +164,7 @@ struct CheckInView: View {
         case .keep: "Run as planned"
         case .easier(let metres): "Easy run of \(kilometres(metres)) instead"
         case .shorter(let metres): "Shorter: \(kilometres(metres))"
-        case .move(let day): "Move it to \(calendarDate(day)?.formatted(.dateTime.weekday(.wide)) ?? day)"
+        case .move(let day): "Move it to \(nearDay(day))"
         case .rest: "Rest today"
         }
     }
@@ -135,15 +197,15 @@ struct CheckInView: View {
             let found = [me.hasPain && !before.hasPain ? "pain" : nil, me.isIll && !before.isIll ? "ill" : nil,
                          me.soreness != before.soreness ? (me.soreness == .very ? "very sore legs" : "a bit sore") : nil,
                          me.isTired && !before.isTired ? "very tired" : nil, me.minutes != before.minutes ? me.minutes.map { "\(duration($0)) for a run" } : nil].compactMap(\.self)
-            note = found.isEmpty ? "Nothing new found in your words. Tap your answers below." : "Filled in: \(found.formatted(.list(type: .and))). Is that right? Change it below."
+            note = found.isEmpty ? "Nothing new found in your words. Tap your answers yourself." : "Filled in: \(found.formatted(.list(type: .and))). Is that right? You can change it."
         } catch {
-            note = "The model could not read this. Tap your answers below."
+            note = "The model could not read this. Tap your answers yourself."
         }
     }
 
     private func accept(_ change: RunChange) async {
         if change == .keep { return dismiss() }
-        if await model.save(workout.body.after(change), id: workout.id) { dismiss() }
+        if await model.save(workout.body.after(change), id: workout.id) { accepted = change }
     }
 }
 

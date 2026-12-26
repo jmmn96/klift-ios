@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 and 0054 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053, 0054 and 0055 first.
 
 ## Rules
 
@@ -67,6 +67,10 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `RunTab` (klift ADR 0053) has two parts. *Runs*: `RunStats` counts real runs; what is planned is always next to them and never in them. In `WeeksChart` the number is the
   height of the bar. *Races* (`RacesView.swift`): `RaceList` is the server's list by hand (`GET /races`), kept as a `KeptFile` and asked for once a day. The city you choose
   stays on this phone (`raceCity`): never send it. One race a day in the plan: yours takes the place of Klift's (`Log.kliftRace`), and `Log.split` keeps it out of the next proposal.
+- `RunWeekView` on the Run tab: `RunWeek` has the days, and you hold a planned run and drag it to another one. `AppModel.move` moves any plan: `moving` shows it on its new day at once, moves
+  wait for each other, and `MovedNote` has Undo. `Log.canMove` says where it can go. Moving works from "…" (`PlanOptions`) and with VoiceOver's actions too: keep all three.
+- The kind of a run from Apple Health comes from the server (klift ADR 0055): the app sends `easy` when no run was planned, and shows what comes back.
+- In a chart, check the value inside the closure of `AxisMarks`: iOS 27 calls it for every category, whatever `values` says.
 - Race reminders (klift ADR 0054): `RaceReminders.swift` has the rules, `RaceReminderViews.swift` the banner and `RaceAlerts`. A local notification a week before
   `closesOn` at 10:00, and the banner on Today until that day (the soonest above the card, others below: Start stays in view); never for a race that is full. Which races you follow is a `KeptFile`: never send it. Every
   new list goes through `AppModel.use`, which moves or drops them. In the background that only works while the iPhone is unlocked: the tokens can't be read otherwise.
@@ -77,7 +81,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   on, and warns when the goal time is too fast. Its estimate is for planning only: never show it as a record.
 - The check-in ("How are you today?", klift ADR 0038): `CheckIn.swift` decides by fixed rules, and only for today's run. `FeelingReader` is Apple's
   on-device model: it only turns words into the answers one can tap, and the app lists them first. Sleep, answers and words are never stored or
-  sent. After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
+  sent. Its first page is short on purpose: the rest is in "Sleep, gym and time". After a change it stays open and says what it did, with Undo. After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
 - Apple Health: `Health.swift` reads running workouts, only after the user turns it on, and writes nothing. `Log.missing` decides what
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
