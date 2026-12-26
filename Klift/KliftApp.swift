@@ -43,7 +43,7 @@ private struct RestTaps: ViewModifier {
     }
 }
 
-enum AppTab: Hashable { case today, calendar, progress, library }
+enum AppTab: Hashable { case today, calendar, run, progress, library }
 
 struct CalendarSpot: Equatable {
     var month = 0
@@ -51,9 +51,9 @@ struct CalendarSpot: Equatable {
 }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), runPlan }
+enum Route: Hashable { case session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), runPlan, allRuns, plannedRuns, allRaces }
 
-/// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037). The system draws the bar in Liquid Glass from iOS 26.
+/// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037), and one for running for who runs with Klift (klift ADR 0053). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
@@ -73,9 +73,13 @@ struct RootView: View {
                         NavigationStack(path: $model.todayPath) { TodayView().routes() }.modifier(RestInset())
                     }
                     Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack(path: $model.calendarPath) { CalendarView().routes() }.modifier(RestInset()) }
+                    if model.log?.showsRuns == true {
+                        Tab("Run", systemImage: "figure.run", value: AppTab.run) { NavigationStack(path: $model.runPath) { RunTab().routes() }.modifier(RestInset()) }
+                    }
                     Tab("Progress", systemImage: "chart.line.uptrend.xyaxis", value: AppTab.progress) { NavigationStack { ProgressTab().routes() }.modifier(RestInset()) }
                     Tab("Library", systemImage: "books.vertical", value: AppTab.library) { NavigationStack { LibraryView().routes() }.modifier(RestInset()) }
                 }
+                .onChange(of: model.log?.showsRuns) { if model.tab == .run, model.log?.showsRuns != true { model.tab = .today } } // "Weights only" takes the tab away
                 .modifier(ShrinkingTabBar())
                 .modifier(RestAccessory())
             }
@@ -164,6 +168,9 @@ private struct Routes: ViewModifier {
                 case .weight: WeightView()
                 case .week(let number): WeekView(number: number)
                 case .runPlan: RunPlanView()
+                case .allRuns: AllRunsView()
+                case .plannedRuns: PlannedRunsView()
+                case .allRaces: AllRacesView()
                 }
             }
     }

@@ -122,6 +122,6 @@ extension Log {
             let count = entry.sets.reduce(0.0) { $0 + ($1.isWarmup ? 0 : $1.side == nil ? 1 : 0.5) }
             return count > 0 ? Work(name: exercise.name, day: entry.performedOn, sets: count, muscles: exercise.muscles, kind: .lift) : nil
         } + results.map { Work(name: $0.title, day: $0.performedOn, sets: sets(of: $0), muscles: muscles(of: $0), kind: .wod) }
-            + runs.map { Work(name: $0.kind.name, day: $0.performedOn, sets: sets(of: $0), muscles: Self.runMuscles, kind: .run) }
+            + runs.map { Work(name: $0.name, day: $0.performedOn, sets: sets(of: $0), muscles: Self.runMuscles, kind: .run) }
     }
 }

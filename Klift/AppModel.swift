@@ -39,6 +39,11 @@ final class AppModel: LiftActions {
     /// What the Calendar shows: a month, 0 is this one, and the day that was tapped.
     var calendar = CalendarSpot()
     var calendarPath: [Route] = []
+    /// What the Run tab shows, and the races of every city (klift ADR 0053).
+    var run = RunSpot()
+    var runPath: [Route] = []
+    private(set) var raceList: RaceList?
+    private(set) var racesProblem: String?
     var problem: String?
 
     /// The set to open the editor on, when one was tapped.
@@ -102,6 +107,7 @@ final class AppModel: LiftActions {
     private let routineDrafts = KeptFile<RoutineDraft>("routine-draft")
     private let runDrafts = KeptFile<RunDraft>("run-draft")
     private let activityDrafts = KeptFile<ActivityDraft>("activity-draft")
+    private let raceFile = KeptFile<RaceList>("races")
 
     init() {
         let http = LiveHTTP()
@@ -177,8 +183,9 @@ final class AppModel: LiftActions {
             try self.runDrafts.save(nil)
             try self.activityDrafts.save(nil)
             try self.unsentFile.save(nil)
+            try self.raceFile.save(nil)
             (self.unsent, self.wentOn) = ([], [:])
-            for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn"] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity"] { UserDefaults.standard.removeObject(forKey: key) }
             (self.readsHealth, self.readsSleep, self.healthNote) = (false, false, nil)
             try await self.account.signOut()
             self.plan = nil
@@ -191,7 +198,7 @@ final class AppModel: LiftActions {
 
     private func showSignIn() {
         (log, todayPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .today, false, false, nil)
-        (calendar, calendarPath) = (CalendarSpot(), [])
+        (calendar, calendarPath, run, runPath) = (CalendarSpot(), [], RunSpot(), [])
         try? copies.clear()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
@@ -693,11 +700,45 @@ final class AppModel: LiftActions {
             guard let id = self.runDraft?.runId else { return }
             try await self.api.deleteRun(id)
             // or Apple Health would bring it back
-            if let known = self.log?.runs.first(where: { $0.id == id })?.externalId {
+            if let known = self.log?.run(id)?.externalId {
                 UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []) + [known], forKey: "deletedHealthRuns")
             }
             self.log?.removeRun(id)
             self.runDraft = nil
+        }
+    }
+
+    /// The list on this phone at once, and a new one when it is from another day. Without a connection the old one is as good.
+    func loadRaces() async {
+        if raceList == nil { raceList = try? raceFile.load() }
+        guard raceList == nil || racesAskedOn != calendarDay(.now) else { return }
+        racesProblem = nil
+        do {
+            guard let fresh = try await api.races() else { return racesProblem = "This server has no race calendar yet." }
+            (raceList, racesAskedOn) = (fresh, calendarDay(.now))
+            try? raceFile.save(fresh)
+        } catch is CancellationError {
+        } catch KliftError.notSignedIn {
+            show(KliftError.notSignedIn)
+        } catch {
+            if raceList == nil { racesProblem = error.localizedDescription }
+        }
+    }
+    private var racesAskedOn: String?
+
+    /// Into your plan. It takes the place of the race Klift planned for that day.
+    func plan(_ race: CityRace, _ metres: Int) async {
+        guard let log else { return }
+        let (plan, id) = log.plan(for: race, metres)
+        await save(plan, id: id)
+    }
+
+    /// After accepting a run plan: back to where it was opened from. Today shows the week.
+    func leaveRunPlan() {
+        switch tab {
+        case .run: runPath = []
+        case .calendar: calendarPath = []
+        default: todayPath = [.week(0)]
         }
     }
 
