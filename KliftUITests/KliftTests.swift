@@ -1295,7 +1295,8 @@ final class KliftTests: XCTestCase {
     private func openTab(_ name: String) {
         let tab = app.tabBars.buttons[name], collapsed = app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch
         if !tab.exists, !collapsed.exists {
-            if app.buttons["Finish"].exists { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
+            let isInSession = app.buttons.matching(NSPredicate(format: "label IN {'Finish session', 'Add lift'}")).firstMatch.waitForExistence(timeout: 2)
+            if isInSession { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
             // iOS 27 doesn't tell XCTest about the one icon, so tap where it is
             if !tab.waitForExistence(timeout: 2), !collapsed.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.94)).tap() }
         }
