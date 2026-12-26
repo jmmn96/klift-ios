@@ -306,12 +306,26 @@ extension Log {
             return best.flatMap { exact($0.words) }
         }
 
-        // "21-15-9" on a line of its own counts for every movement under it
-        let scheme = text.split(separator: "\n").lazy.compactMap { $0.wholeMatch(of: /\s*(\d{1,3}(?:(?: ?- ?| )\d{1,3}){1,11})(?: reps)?(?: for time)?:?\s*/) }.first
-            .map { $0.1.split { !$0.isNumber }.compactMap { Int($0) } }
+        // "21-15-9" on a line of its own counts for every movement under it, down to the next such line
+        var scheme: [Int]?, current: [Int]?
+        var under: [(words: [String], scheme: [Int])] = [], numbered: [(words: [String], numbers: [Int])] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            if let match = line.wholeMatch(of: /\s*(\d{1,3}(?:(?: ?- ?| )\d{1,3}){1,11})(?: reps)?(?: for time)?:?\s*/) {
+                current = match.1.split { !$0.isNumber }.compactMap { Int($0) }
+                scheme = scheme ?? current
+                continue
+            }
+            let said = WodReading.spelledOut(String(line))
+            if said.contains(where: \.isNumber) {
+                numbered.append((WodWords.words(said), said.split { !$0.isNumber }.compactMap { Int($0) }))
+            } else if let current {
+                under.append((WodWords.words(said), current))
+            }
+        }
         let written = WodWords.words(WodReading.spelledOut(text))
 
         var found: [(move: WodReading.KnownMove, muscles: WorkedMuscles, isBarbell: Bool)] = [], unknown: [String] = []
+        var schemed: Set<String> = []
         for var move in moves {
             if move.reps.isEmpty {
                 // A model can make one up. With no number and no word of it in the text, it did.
@@ -322,6 +336,18 @@ extension Log {
                 let name = move.name.trimmed
                 if !name.isEmpty, !unknown.contains(name) { unknown.append(name) }
                 continue
+            }
+            // The model splits a scheme between its movements, so the text says the reps of one written under it without a number.
+            let name = WodWords.words(move.name)
+            let hasOwn = !move.reps.isEmpty && numbered.contains { line in name.allSatisfy(line.words.contains) && move.reps.allSatisfy(line.numbers.contains) }
+            if move.unit == .reps, !hasOwn {
+                // "pull-ups" is its own line before it is a part of "chest-to-bar pull-ups"
+                let same = under.filter { $0.words == name }
+                let lines = same.isEmpty ? under.filter { line in name.allSatisfy(line.words.contains) } : same
+                if !lines.isEmpty {
+                    if !schemed.insert(movement.name).inserted { continue } // listed once for each part of the scheme
+                    move = WodMove(name: move.name, reps: lines.flatMap(\.scheme), rounds: move.rounds)
+                }
             }
             if let i = found.firstIndex(where: { $0.move.name == movement.name }) {
                 let before = found[i].move

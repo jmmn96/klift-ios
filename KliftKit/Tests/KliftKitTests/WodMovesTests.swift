@@ -84,6 +84,23 @@ struct WodCatalogue: Decodable {
         }
     }
 
+    @Test func aSchemeThatTheModelSplitsUpCountsWholeForEachMovementUnderIt() {
+        func totals(_ moves: [WodMove], _ text: String) -> [String] { log.reading(of: moves, in: text).moves.map(\.label) }
+        // what the model really gave
+        let split = [WodMove(name: "Thrusters", reps: [21]), WodMove(name: "Bar muscle-ups", reps: [15]), WodMove(name: "Thrusters", reps: [9])]
+        #expect(totals(split, "21-15-9\nThrusters 40/30\nBar muscle-ups") == ["Thruster 45", "Bar muscle-up 45"])
+        // their own numbers stay, also for a movement that is in the scheme too
+        let own = [WodMove(name: "thrusters", reps: [21]), WodMove(name: "burpees", reps: [15]), WodMove(name: "run", reps: [400], unit: .metres)]
+        #expect(totals(own, "21-15-9\nThrusters\nthen 15 burpees\n400 m run") == ["Thruster 45", "Burpee 15", "Run 400 m"])
+        let both = [WodMove(name: "burpees", reps: [21]), WodMove(name: "burpees", reps: [15])]
+        #expect(totals(both, "21-15-9\nBurpees\nthen 15 burpees") == ["Burpee 60"])
+        // a second scheme counts for the lines under it
+        let two = [WodMove(name: "pull-ups", reps: [21]), WodMove(name: "chest-to-bar pull-ups", reps: [15]), WodMove(name: "burpees", reps: [9])]
+        #expect(totals(two, "21-15-9\nPull-ups\n10-8\nChest-to-bar pull-ups\nBurpees") == ["Kipping pull-up 45", "Chest-to-bar pull-up 18", "Burpee 18"])
+        let bike = [WodMove(name: "bike", reps: [30, 20, 10], unit: .calories), WodMove(name: "deadlifts", reps: [30]), WodMove(name: "handstand push-ups", reps: [20])]
+        #expect(totals(bike, "30-20-10\ncal bike\ndeadlifts\nhspu") == ["Bike 60 cal", "Deadlift 60", "Handstand push-up 60"])
+    }
+
     @Test func aSchemeCountsForEveryMovementAndAMadeUpOneIsDropped() {
         let read = log.reading(of: [WodMove(name: "thrusters", reps: [21, 15, 9]), WodMove(name: "bar muscle-ups")], in: "21-15-9 reps for time:\nThrusters\nBar muscle-ups")
         #expect(read.moves.map(\.total) == [45, 45])
