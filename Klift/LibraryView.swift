@@ -16,6 +16,8 @@ struct LibraryView: View {
     @State private var muscle: MuscleChoice?
     @State private var isCreating = false
     @State private var isSearching = false
+    @State private var isChoosingSession = false
+    @State private var chosenSession: TrainingSession?
 
     var body: some View {
         List {
@@ -27,7 +29,7 @@ struct LibraryView: View {
             if let log = model.log {
                 switch shelf {
                 case .exercises: ExerciseRows(log: log, query: query, group: group, muscle: muscle)
-                case .routines: RoutineRows(log: log, query: query)
+                case .routines: RoutineRows(log: log, query: query) { isChoosingSession = true }
                 case .wods: WodRows(log: log, query: query)
                 }
             }
@@ -56,6 +58,10 @@ struct LibraryView: View {
             }
         }
         .onChange(of: shelf) { (query, isSearching) = ("", false) } // or the keyboard covers half of a small screen
+        .sheet(isPresented: $isChoosingSession, onDismiss: { // the editor is a sheet too: only one at a time
+            if let session = chosenSession, let log = model.log { model.routineDraft = RoutineDraft(from: session, in: log) }
+            chosenSession = nil
+        }) { PastSessions { chosenSession = $0 } }
         .sheet(isPresented: $isCreating) {
             NavigationStack {
                 NewExerciseView(name: "") { _ in isCreating = false }
@@ -109,6 +115,7 @@ private struct RoutineRows: View {
     @Environment(AppModel.self) private var model
     let log: Log
     let query: String
+    let onPastSession: () -> Void
 
     var body: some View {
         let words = query.trimmingCharacters(in: .whitespaces)
@@ -124,9 +131,10 @@ private struct RoutineRows: View {
                 .buttonStyle(.borderless)
             }
             if !log.routineGroups.isEmpty { Button("Make me a routine", systemImage: "wand.and.stars") { model.isMakingRoutine = true } }
+            if !log.sessionsForRoutines(now: model.now).isEmpty { Button("From a past session", systemImage: "clock.arrow.circlepath", action: onPastSession) }
             Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
         } footer: {
-            if log.routines.isEmpty { Note { Text("A routine is a list of lifts and WODs you do more often. You can also save a session as a routine, from its menu.") } }
+            if log.routines.isEmpty { Note { Text("A routine is a list of lifts and WODs you do more often.") } }
         }
         .disabled(model.isBusy)
     }
@@ -134,6 +142,43 @@ private struct RoutineRows: View {
     private func details(_ routine: Routine) -> String {
         let names = routine.items.compactMap { $0.exerciseId.flatMap(log.exercise)?.name ?? $0.wodId.flatMap(log.wod)?.name }.joined(separator: ", ")
         return names + (log.lastDone(routine).map { " · \(dayText($0.performedOn))" } ?? "")
+    }
+}
+
+/// The sessions that aren't a routine yet. A tap opens one in the routine editor.
+private struct PastSessions: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let onChoose: (TrainingSession) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let log = model.log {
+                    Section {
+                        ForEach(log.sessionsForRoutines(now: model.now)) { session in
+                            Button { onChoose(session); dismiss() } label: {
+                                InfoRow(title: session.name, detail: "\(dayText(session.performedOn)) · \(log.contents(of: session))")
+                            }
+                            .tint(.primary)
+                            .accessibilityHint("Opens it as a new routine")
+                        }
+                    } footer: {
+                        Note { Text("Weights aren't copied: a routine starts from what you did last time. Sessions you already have as a routine aren't here.") }
+                    }
+                }
+            }
+            .navigationTitle("From a past session")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+}
+
+private extension Log {
+    func contents(of session: TrainingSession) -> String {
+        var seen = Set<String>()
+        return (entries(in: session.id).map(\.exercise.name) + results(in: session.id).compactMap { $0.wodId.flatMap(wod)?.name }).filter { seen.insert($0).inserted }.joined(separator: ", ")
     }
 }
 

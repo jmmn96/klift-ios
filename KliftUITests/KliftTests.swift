@@ -244,6 +244,46 @@ final class KliftTests: XCTestCase {
         shot("8 past session")
     }
 
+    /// Where people look for it: in the menu of Today's card, and in Library (#90)
+    @MainActor
+    func testSaveAPastSession() throws {
+        try launch()
+        XCTAssert(button(startingWith: "Start Pull day").waitForExistence(timeout: 5))
+        XCTAssert(button(startingWith: "Start Pull day").isHittable)
+        shot("0 today")
+        app.buttons["Start something else"].tap()
+        XCTAssert(app.buttons["Save as routine"].waitForExistence(timeout: 5))
+        shot("4 menu")
+        app.buttons["Save as routine"].tap()
+        XCTAssert(app.navigationBars["New routine"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Name, such as Snatch day"].value as? String, "Pull day")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(app.navigationBars["New routine"].waitForNonExistence(timeout: 10))
+        // Now it is a routine: the card doesn't offer it again
+        XCTAssert(button(startingWith: "Start Pull day").waitForExistence(timeout: 5))
+        app.buttons["Start something else"].tap()
+        XCTAssert(app.buttons["Empty session"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Save as routine"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() // closes the menu
+        XCTAssert(app.buttons["Empty session"].waitForNonExistence(timeout: 5))
+        sleep(1)
+
+        openTab("Library")
+        app.segmentedControls.buttons["Routines"].tap()
+        XCTAssert(app.buttons["Start routine Pull day"].waitForExistence(timeout: 5))
+        shot("1 routines")
+        app.buttons["From a past session"].tap()
+        XCTAssert(app.navigationBars["From a past session"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pull day'")).allElementsBoundByIndex.filter(\.isHittable).count, 1) // the one with Fran: the other is a routine now
+        shot("2 past sessions")
+        button(startingWith: "Snatch + squat").tap()
+        XCTAssert(app.navigationBars["New routine"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Name, such as Snatch day"].value as? String, "Snatch + squat")
+        shot("3 editor")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(app.buttons["Start routine Snatch + squat"].waitForExistence(timeout: 10))
+    }
+
     /// An exercise by the muscle it works: typed or chosen, in the Library and when adding one (klift #123)
     @MainActor
     func testFindByMuscle() throws {
@@ -385,7 +425,7 @@ final class KliftTests: XCTestCase {
         app.buttons["Log Deadlift"].tap()
         for set in 1...3 {
             XCTAssert(app.buttons["Set \(set) done"].waitForExistence(timeout: 5))
-            if set == 2 { app.buttons["2.5 kg more"].tap() }
+            if set == 2 { XCTAssert(app.staticTexts["+2.5 kg from last time"].exists) } // the next step is there already (klift ADR 0058)
             app.buttons["Set \(set) done"].tap()
             if set < 3 {
                 XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 5))
@@ -1667,6 +1707,16 @@ final class KliftTests: XCTestCase {
         shot("1 one set")
         XCTAssertLessThanOrEqual(app.buttons["Warm-up"].frame.maxY, app.buttons["Set 1 done"].frame.minY) // everything fits above it
         let main = app.buttons["Set 1 done"].frame
+        // The next step is filled in (klift ADR 0058). One tap brings back last time's numbers
+        XCTAssertFalse(app.buttons["Same as last time"].exists) // the warm-up doesn't change
+        app.buttons["Show set 2"].tap()
+        XCTAssert(app.staticTexts["+2.5 kg from last time"].waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(app.buttons["Warm-up"].frame.maxY, app.buttons["Set 2 done"].frame.minY)
+        shot("7 next step")
+        app.buttons["Same as last time"].tap()
+        XCTAssert(app.buttons["Same as last time"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Set 2 done"].frame, main)
+        shot("6 last time again")
         app.buttons["Show set 2"].tap()
         XCTAssertEqual(app.buttons["Set 2 done"].frame, main) // the main button never moves
         app.buttons["2.5 kg more"].tap()
@@ -1718,7 +1768,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Log Deadlift"].waitForExistence(timeout: 10))
         shot("5 plan")
         // Tapping a planned set opens logging on it, and marks nothing as done
-        button(startingWith: "Deadlift, set 2: 140 kg times 5, planned").tap()
+        button(startingWith: "Deadlift, set 2: 142.5 kg times 5, planned").tap()
         XCTAssert(app.buttons["Set 2 done"].waitForExistence(timeout: 5))
         XCTAssertFalse(button(startingWith: "Stop here").isHittable)
         app.buttons["Cancel"].tap()
@@ -1942,7 +1992,7 @@ final class KliftTests: XCTestCase {
         home.buttons["2.5 kg more"].firstMatch.tap()
         sleep(2)
         shot("t weight changed")
-        XCTAssert(home.staticTexts["102.5 kg × 5"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssert(home.staticTexts["105 kg × 5"].firstMatch.waitForExistence(timeout: 5))
         done.tap()
         XCTAssert(home.buttons["Set 3 done"].firstMatch.waitForExistence(timeout: 5))
         home.buttons["Set 3 done"].firstMatch.tap()
@@ -1959,8 +2009,8 @@ final class KliftTests: XCTestCase {
 
         // The lift is in the session, with the weight changed on the lock screen
         app.activate()
-        dismissRecord("+2.5 kg")
-        XCTAssert(button(startingWith: "Back squat, set 4: 102.5 kg times 5").waitForExistence(timeout: 15))
+        dismissRecord("+5 kg") // the next step, and 2.5 kg more on the lock screen
+        XCTAssert(button(startingWith: "Back squat, set 4: 105 kg times 5").waitForExistence(timeout: 15))
         shot("q saved from the lock screen")
         XCTAssertFalse(app.buttons["Save 4 sets"].exists)
     }
