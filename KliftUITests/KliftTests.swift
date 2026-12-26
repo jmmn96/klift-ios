@@ -474,6 +474,56 @@ final class KliftTests: XCTestCase {
         shot("5 statistics")
     }
 
+    /// Hold a run of the week and drag it to another day, or move it with "…". Next week, so that it works on a Sunday too (klift-ios #83).
+    @MainActor
+    func testMoveRuns() async throws {
+        let monday = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: .now)!.end
+        func day(_ n: Int) -> String { Calendar.current.date(byAdding: .day, value: n, to: monday)!.formatted(.iso8601.year().month().day()) }
+        try await seedRuns(plans: false)
+        for (n, metres, kind) in [(0, 8_000, "easy"), (3, 7_000, "tempo"), (5, 17_000, "long")] {
+            try await send("POST", "planned", ["planned_on": day(n), "kind": "run", "run_kind": kind, "distance_m": metres])
+        }
+        try launch()
+        openTab("Run")
+        XCTAssert(app.buttons["Later week"].waitForExistence(timeout: 5))
+        shot("a this week")
+        app.buttons["Later week"].tap()
+        XCTAssert(app.staticTexts["Next week"].waitForExistence(timeout: 5))
+        let easy = any(containing: "Easy run 8 km, planned"), long = any(containing: "Long run 17 km, planned")
+        XCTAssert(easy.waitForExistence(timeout: 5) && long.exists)
+        shot("b next week")
+        let from = easy.frame, column = (long.frame.midX - from.midX) / 5
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: from.midX, dy: from.midY))
+        start.press(forDuration: 0.6, thenDragTo: start.withOffset(CGVector(dx: column * 2, dy: 10)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssert(button(startingWith: "Undo").waitForExistence(timeout: 10))
+        shot("c dragged")
+        XCTAssertEqual(easy.frame.midX, from.midX + column * 2, accuracy: 4)
+        app.buttons["Undo"].tap()
+        XCTAssert(app.buttons["Undo"].waitForNonExistence(timeout: 10))
+        for _ in 0..<20 where abs(easy.frame.midX - from.midX) > 4 { usleep(250_000) }
+        XCTAssertEqual(easy.frame.midX, from.midX, accuracy: 4)
+        // A finger that moves at once scrolls the page
+        start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
+        XCTAssertLessThan(easy.frame.midY, from.midY - 50)
+        shot("d further down")
+        scrollTo(any(containing: "Km a week"))
+        app.swipeUp()
+        shot("e km a week")
+        // The same with the menu
+        openTab("Today")
+        let options = app.buttons["Options for Easy run 8 km"]
+        scrollTo(options)
+        options.tap()
+        app.buttons["Move to another day"].firstMatch.tap()
+        XCTAssert(app.buttons["Another day…"].waitForExistence(timeout: 5))
+        shot("f menu")
+        app.buttons["Today"].firstMatch.tap()
+        XCTAssert(app.buttons["Undo"].waitForExistence(timeout: 10))
+        shot("g moved")
+        scrollUpTo(app.buttons["Log this run"])
+        XCTAssert(app.buttons["Log this run"].exists)
+    }
+
     /// A city, a day with a race, the race in the plan, and the scoreboard
     @MainActor
     func testRaces() async throws {
@@ -1245,35 +1295,64 @@ final class KliftTests: XCTestCase {
         scrollTo(app.buttons["How are you today?"])
         app.buttons["How are you today?"].tap()
         XCTAssert(app.navigationBars["How are you today?"].waitForExistence(timeout: 5))
-        let words = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
-        let hasModel = app.buttons["Fill in from my words"].exists // only with Apple Intelligence on the Mac
         shot("1 check-in")
-        if hasModel {
+        XCTAssert(app.buttons["Keep it"].isHittable) // the answer is there without scrolling
+        button(startingWith: "Sleep, gym and time").tap()
+        XCTAssert(app.navigationBars["Sleep, gym and time"].waitForExistence(timeout: 5))
+        shot("2 the rest")
+        if app.buttons["Fill in from my words"].exists { // only with Apple Intelligence on the Mac
+            let words = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
             words.tap()
             words.typeText("my legs are very sore from squats")
             app.buttons["Fill in from my words"].tap()
             XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Is that right?' OR label CONTAINS 'Tap your answers'")).firstMatch.waitForExistence(timeout: 30))
-            shot("2 words read")
         }
-        let sore = button(startingWith: "Sore legs")
-        scrollTo(sore)
-        if !sore.label.contains("Very") {
-            sore.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() // on the answer: the middle of the row doesn't open the menu
-            app.buttons["Very"].firstMatch.tap()
-        }
-        if app.switches["Pain"].value as? String == "1" { app.switches["Pain"].switches.firstMatch.tap() } // the model is careful: very sore can be pain to it
+        app.navigationBars["Sleep, gym and time"].buttons.firstMatch.tap()
+        XCTAssert(app.buttons["Very"].waitForExistence(timeout: 5))
+        app.buttons["Very"].tap()
+        if app.buttons["Pain"].isSelected { app.buttons["Pain"].tap() } // the model is careful: very sore can be pain to it
         let easier = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Easy run of 7 km instead'")).firstMatch
-        for _ in 0..<6 where !easier.exists { app.swipeUp(velocity: .slow) }
         XCTAssert(easier.waitForExistence(timeout: 5))
         shot("3 advice")
-        scrollTo(app.buttons["Change it"])
+        // It says what it did, and can take it back
         app.buttons["Change it"].tap()
+        XCTAssert(app.staticTexts["Today: easy run of 7 km"].waitForExistence(timeout: 10))
+        shot("5 done")
+        app.buttons["Undo"].tap()
+        XCTAssert(app.buttons["Change it"].waitForExistence(timeout: 10))
+        app.buttons["Change it"].tap()
+        XCTAssert(app.staticTexts["Today: easy run of 7 km"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
         XCTAssert(app.navigationBars["How are you today?"].waitForNonExistence(timeout: 10))
         // The first card has the changed run
         scrollUpTo(app.buttons["Log this run"])
         XCTAssert(app.staticTexts["Easy run"].waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '7' AND label CONTAINS 'km'")).firstMatch.exists)
         shot("4 changed")
+    }
+
+    /// Today's run goes to tomorrow: the screen stays to say so, and Today shows it under what is coming up (klift-ios #83).
+    @MainActor
+    func testMoveFromTheCheckIn() async throws {
+        if Calendar.current.component(.weekday, from: .now) == 1 { throw XCTSkip("a run moves within its week") }
+        try await send("PUT", "profile", ["level": "runs", "runs_per_week": 3])
+        try await send("POST", "planned", ["planned_on": day(0), "kind": "run", "run_kind": "easy", "distance_m": 8_000])
+        try launch()
+        scrollTo(app.buttons["How are you today?"])
+        app.buttons["How are you today?"].tap()
+        XCTAssert(app.buttons["Pain"].waitForExistence(timeout: 5))
+        app.buttons["Pain"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Rest today'")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Something else"].tap()
+        XCTAssert(app.buttons["Move it to tomorrow"].waitForExistence(timeout: 5))
+        shot("1 something else")
+        app.buttons["Move it to tomorrow"].tap()
+        XCTAssert(app.staticTexts["Moved to tomorrow"].waitForExistence(timeout: 10))
+        shot("2 moved")
+        app.buttons["Done"].tap()
+        XCTAssert(app.navigationBars["How are you today?"].waitForNonExistence(timeout: 10))
+        scrollTo(app.buttons["Options for Easy run 8 km"])
+        shot("3 today")
     }
 
     /// A run by hand: it counts as a trained day, can be found, changed and deleted.

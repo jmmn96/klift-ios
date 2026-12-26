@@ -60,6 +60,7 @@ struct RestAccessory: ViewModifier {
 struct RestInset: ViewModifier {
     @Environment(AppModel.self) private var model
     func body(content: Content) -> some View {
+        let content = content.overlay(alignment: .bottom) { MovedNote().animation(.default, value: model.moved) }
         if #available(iOS 26.1, *) {
             content
         } else {

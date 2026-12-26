@@ -72,6 +72,10 @@ final class AppModel: LiftActions {
     var isMakingRoutine = false
     /// The plan that "Change plan" shows.
     var changingPlan: PlannedWorkout?
+    /// Plans on their way to another day. The screens show them there before the server has them.
+    private(set) var moving: [UUID: String] = [:]
+    /// What was moved last, for the note with Undo.
+    var moved: MovedPlan?
     var routineDraft: RoutineDraft? {
         didSet { if routineDraft != oldValue { try? routineDrafts.save(routineDraft) } }
     }
@@ -263,6 +267,7 @@ final class AppModel: LiftActions {
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
         (summary, changingPlan, isMakingRoutine) = (nil, nil, false)
+        (moving, moved) = ([:], nil)
     }
 
     // MARK: The log
@@ -917,6 +922,25 @@ final class AppModel: LiftActions {
         await save(plan, id: workout.id)
     }
 
+    /// Moves a plan to another day. It waits for a change that is still being saved, so you can move one run after the other. `run` says why it didn't work.
+    func move(_ workout: PlannedWorkout, to day: String, isDragged: Bool = false, isUndo: Bool = false) async {
+        guard day != workout.body.plannedOn else { return }
+        moving[workout.id] = day
+        while isBusy, moving[workout.id] == day { try? await Task.sleep(for: .milliseconds(100)) }
+        guard moving[workout.id] == day else { return } // moved again meanwhile, or signed out
+        defer { if moving[workout.id] == day { moving[workout.id] = nil } }
+        guard let now = log?.planned.first(where: { $0.id == workout.id }), now.body.plannedOn != day else { return }
+        var plan = now.body
+        plan.plannedOn = day
+        if await save(plan, id: workout.id) { moved = isUndo ? nil : MovedPlan(id: workout.id, name: plan.name, day: day, from: now.body.plannedOn, isDragged: isDragged) }
+    }
+
+    func undoMove() async {
+        guard let last = moved, let workout = log?.planned.first(where: { $0.id == last.id }) else { return }
+        moved = nil
+        await move(workout, to: last.from, isUndo: true)
+    }
+
     func deletePlanned(_ id: UUID) async {
         await run {
             try await self.api.deletePlanned(id)
@@ -1056,6 +1080,13 @@ final class AppModel: LiftActions {
         default: problem = error.localizedDescription
         }
     }
+}
+
+struct MovedPlan: Equatable {
+    let id: UUID
+    let name, day, from: String
+    /// In the week of the Run tab: the note is there then, and not over it.
+    let isDragged: Bool
 }
 
 /// iOS stops an app soon after you leave it. This asks for the half minute that waking the database can take.

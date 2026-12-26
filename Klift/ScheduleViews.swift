@@ -37,6 +37,18 @@ struct PlanOptions: View {
 
     var body: some View {
         if workout.body.kind != .run { Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } } }
+        if let log = model.log, workout.body.status == "planned" {
+            Menu("Move to another day", systemImage: "calendar") {
+                ForEach(log.daysToMove(workout, now: model.now), id: \.self) { day in
+                    let there = log.toDo(on: day).map(\.body.name).joined(separator: ", ")
+                    Button { Task { await model.move(workout, to: day) } } label: {
+                        Text(nearDay(day).prefix(1).uppercased() + nearDay(day).dropFirst())
+                        if !there.isEmpty { Text(there) }
+                    }
+                }
+                Button("Another day…", action: onChange)
+            }
+        }
         Button("Skip", systemImage: "forward.end") { Task { await model.mark(workout, "skipped") } }
         Button("Change", systemImage: "pencil", action: onChange)
         Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } }
