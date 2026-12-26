@@ -30,11 +30,11 @@ final class KliftTests: XCTestCase {
         app.swipeUp()
         shot("7 week below")
         app.navigationBars.buttons.firstMatch.tap()
-        // Then the suggestion, because nothing is planned, and the muscles that are due
+        // Then the suggestion, because nothing is planned, and the muscles used in the last 7 days
         XCTAssert(button(startingWith: "Start Pull day").isHittable)
-        scrollTo(button(containing: "of 15 sets"))
-        XCTAssert(app.buttons["Due"].exists)
-        button(containing: "of 15 sets").tap()
+        scrollTo(button(containing: "Last 7 days"))
+        XCTAssert(app.buttons["Muscles used"].exists)
+        button(containing: "Last 7 days").tap()
         // The body, then every worked muscle, most first. One opens in place and shows its lifts and WODs
         XCTAssert(any(containing: "muscles worked").waitForExistence(timeout: 5))
         shot("s1 muscles")
