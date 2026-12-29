@@ -193,6 +193,22 @@ func saved(expiresIn seconds: TimeInterval, refresh: String? = "r1") -> SavedSig
         await #expect(throws: KliftError.notSignedIn) { try await api(FakeHTTP([("", 401)])).log() }
     }
 
+    @Test func exportsEverything() async throws {
+        let http = FakeHTTP([(#"{"klift_export":1}"#, 200)])
+        #expect(try await api(http).exportAll() == Data(#"{"klift_export":1}"#.utf8))
+        #expect(await http.asked.map { $0.url!.path() } == ["/api/v1/export/all.json"])
+    }
+
+    /// Only the server's yes counts: a 404 is a server without this call, and nothing was deleted.
+    @Test func deletesEverythingAndNeverSaysSoWithoutAYes() async throws {
+        let http = FakeHTTP([("{}", 200), ("", 204)])
+        try await api(http).deleteAllData()
+        #expect(await http.asked.map { "\($0.httpMethod!) \($0.url!.path())" } == ["GET /api/v1/settings", "DELETE /api/v1/me/data"])
+        await #expect(throws: KliftError.deleteNotConfirmed) { try await api(FakeHTTP([("{}", 200), ("", 504)])).deleteAllData() }
+        await #expect(throws: KliftError.server(404)) { try await api(FakeHTTP([("{}", 200), ("", 404)])).deleteAllData() }
+        await #expect(throws: KliftError.offline) { try await api(FakeHTTP([])).deleteAllData() }
+    }
+
     @Test func refusesSignInAddressesWithoutHTTPS() async throws {
         func answer(_ scheme: String) -> String {
             #"{"auth_mode":"oidc","client_id":"c","authorize_url":"https://i/a","token_url":"\#(scheme)://i/t","revoke_url":null,"scope":"openid"}"#

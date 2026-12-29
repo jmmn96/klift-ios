@@ -244,6 +244,15 @@ public actor API {
     /// Every lift as CSV (klift ADR 0015).
     public func exportLifts() async throws -> Data { try await read(try await request("export/lifts.csv")) }
 
+    /// Everything Klift stores about you, as one JSON file (klift ADR 0041).
+    public func exportAll() async throws -> Data { try await read(try await request("export/all.json")) }
+
+    /// Deletes everything Klift stores about you, all or nothing. The sign-in stays (klift ADR 0041). Again is safe, for when the answer got lost.
+    /// Not through `delete(_:)`: there a 404 means that it is gone already, and here that nothing was deleted.
+    public func deleteAllData() async throws {
+        do { _ = try await write("DELETE", "me/data", Optional<String>.none) } catch KliftError.notConfirmed { throw KliftError.deleteNotConfirmed }
+    }
+
     /// A check first, then all or nothing. Lifts that are in the log already are skipped, so trying again is safe.
     public func importLifts(_ csv: Data, isCheck: Bool, createMissing: Bool = false) async throws -> ImportReport {
         try decode(try await write("POST", "import/lifts.csv", query: [.init(name: "dry_run", value: "\(isCheck)"), .init(name: "create_missing", value: "\(createMissing)")],
@@ -387,7 +396,7 @@ public actor API {
         switch error as? KliftError {
         case .refused, .notSignedIn, .offline, .noAnswer, .databaseAsleep, .locked: true // a save without an answer is `notConfirmed`
         case .server: (error as? KliftError)?.isFinal == true
-        case .notConfirmed, .badAnswer, .signInFailed, nil: false
+        case .notConfirmed, .deleteNotConfirmed, .badAnswer, .signInFailed, nil: false
         }
     }
 

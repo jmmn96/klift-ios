@@ -27,7 +27,10 @@ struct SettingsView: View {
                     }
                     if log.showsRuns { HealthSection() }
                 }
-                Section { NavigationLink("Export and import lifts") { CSVView() } }
+                Section("Your data") {
+                    NavigationLink("Export and import") { CSVView() }
+                    NavigationLink("Delete all my data") { DeleteDataView() }
+                }
                 Section {
                     Button("Sign out", role: .destructive) { isSigningOut = true }
                         .confirmationDialog("Sign out of Klift?", isPresented: $isSigningOut, titleVisibility: .visible) {
