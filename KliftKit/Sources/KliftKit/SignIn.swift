@@ -9,14 +9,23 @@ public struct SignInConfig: Codable, Equatable, Sendable {
     public let tokenUrl: URL
     public let revokeUrl: URL?
     public let scope: String
+    /// How to delete your own sign-in (klift ADR 0061). Nil = a server that can't.
+    public var deleteSignIn: DeleteSignIn?
+
+    public struct DeleteSignIn: Codable, Equatable, Sendable {
+        let clientId: String
+        let scope: String
+        let url: URL
+        enum CodingKeys: String, CodingKey { case clientId = "client_id", scope, url }
+    }
 
     enum CodingKeys: String, CodingKey {
         case clientId = "client_id", authorizeUrl = "authorize_url", tokenUrl = "token_url"
-        case revokeUrl = "revoke_url", scope
+        case revokeUrl = "revoke_url", scope, deleteSignIn = "delete_sign_in"
     }
 
     /// Codes and tokens go to these addresses, so none may be plain http.
-    var usesHTTPS: Bool { [authorizeUrl, tokenUrl, revokeUrl].compactMap(\.self).allSatisfy { $0.scheme == "https" } }
+    var usesHTTPS: Bool { [authorizeUrl, tokenUrl, revokeUrl, deleteSignIn?.url].compactMap(\.self).allSatisfy { $0.scheme == "https" } }
 }
 
 /// One attempt to sign in: Authorization Code with PKCE (RFC 7636), as in the web app.
@@ -27,25 +36,37 @@ public struct SignInAttempt: Sendable {
     public let config: SignInConfig
     let verifier: String
     let state: String
+    /// To delete the sign-in: another client, and the same way of signing in as every day, or Cognito would make a new account for Apple.
+    let clientId, scope: String
+    let provider: String?
 
     public init(config: SignInConfig) throws {
         self.init(config: config, verifier: try Self.random(48), state: try Self.random(16))
     }
 
-    init(config: SignInConfig, verifier: String, state: String) {
+    /// The sign-in just before the account is deleted (klift ADR 0061).
+    public init(toDelete saved: SavedSignIn, config: SignInConfig) throws {
+        self.init(config: config, verifier: try Self.random(48), state: try Self.random(16), toDelete: saved)
+        guard config.deleteSignIn != nil else { throw KliftError.cannotDeleteAccount }
+    }
+
+    init(config: SignInConfig, verifier: String, state: String, toDelete saved: SavedSignIn? = nil) {
         (self.config, self.verifier, self.state) = (config, verifier, state)
+        let delete = saved == nil ? nil : config.deleteSignIn
+        (clientId, scope) = (delete?.clientId ?? config.clientId, delete?.scope ?? config.scope)
+        provider = saved.map { $0.isApple ? "SignInWithApple" : "COGNITO" }
     }
 
     public var url: URL {
         config.authorizeUrl.appending(queryItems: [
             .init(name: "response_type", value: "code"),
-            .init(name: "client_id", value: config.clientId),
+            .init(name: "client_id", value: clientId),
             .init(name: "redirect_uri", value: Self.redirect),
-            .init(name: "scope", value: config.scope),
+            .init(name: "scope", value: scope),
             .init(name: "state", value: state),
             .init(name: "code_challenge", value: Self.challenge(for: verifier)),
             .init(name: "code_challenge_method", value: "S256"),
-        ])
+        ] + (provider.map { [.init(name: "identity_provider", value: $0)] } ?? []))
     }
 
     /// The one-time code in the address Cognito returned to. An answer to another attempt is refused.

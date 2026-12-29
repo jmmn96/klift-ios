@@ -1061,6 +1061,30 @@ final class KliftTests: XCTestCase {
         shot("1 signed out")
     }
 
+    /// Settings, "Delete my account" (klift ADR 0061). A local server has no sign-in to delete, so this only sees that nothing is deleted then.
+    /// The sign-in itself is tried by hand, with a throwaway user.
+    func testDeleteAccountNeedsASignIn() async throws {
+        try launch()
+        app.navigationBars.buttons["Settings"].tap()
+        scrollTo(app.buttons["Delete my account"])
+        shot("1 settings")
+        app.buttons["Delete my account"].tap()
+        let word = app.textFields["Type DELETE to confirm"], delete = app.buttons["Sign in and delete"]
+        XCTAssert(app.navigationBars["Delete my account"].waitForExistence(timeout: 5))
+        XCTAssertFalse(delete.isEnabled)
+        scrollTo(word)
+        word.tap()
+        word.typeText("DELETE")
+        scrollTo(delete)
+        delete.tap()
+        let problem = any(containing: "can't read")
+        XCTAssert(problem.waitForExistence(timeout: 15))
+        XCTAssert(problem.isHittable) // next to the button
+        shot("2 not deleted")
+        let log = try await send("GET", "bootstrap")
+        XCTAssertFalse((log["entries"] as? [Any] ?? []).isEmpty)
+    }
+
     /// Everything in one file, then everything gone, on the server and on the phone (klift ADR 0041).
     @MainActor
     func testDeleteEverything() async throws {

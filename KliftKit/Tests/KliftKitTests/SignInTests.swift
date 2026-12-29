@@ -209,6 +209,72 @@ func saved(expiresIn seconds: TimeInterval, refresh: String? = "r1") -> SavedSig
         await #expect(throws: KliftError.offline) { try await api(FakeHTTP([])).deleteAllData() }
     }
 
+    // MARK: Delete the account (klift ADR 0061)
+
+    static func token(_ claims: String) -> String {
+        "h." + Data(claims.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "").replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_") + ".s"
+    }
+    static let deleting = #"{"auth_mode":"oidc","client_id":"web","authorize_url":"https://i/a","token_url":"https://i/t","revoke_url":null,"scope":"openid email","# +
+        #""delete_sign_in":{"client_id":"del","scope":"admin","url":"https://cognito/"}}"#
+
+    private func toDelete(_ http: FakeHTTP, username: String = "me") throws -> (Account, SignInAttempt, MemoryStore) {
+        let config = try JSONDecoder().decode(SignInConfig.self, from: Data(Self.deleting.utf8))
+        let saved = SavedSignIn(accessToken: Self.token(#"{"sub":"me","username":"\#(username)"}"#), refreshToken: "r", expiresAt: .distantFuture, config: config)
+        let store = MemoryStore(saved)
+        return (Account(store: store, http: http), SignInAttempt(config: config, verifier: "v", state: "s", toDelete: saved), store)
+    }
+
+    @Test func signsInThroughTheClientThatDeletes() throws {
+        func query(_ attempt: SignInAttempt) -> [String: String] {
+            Dictionary(uniqueKeysWithValues: URLComponents(url: attempt.url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value ?? "") })
+        }
+        let mail = query(try toDelete(FakeHTTP([])).1)
+        #expect(mail["client_id"] == "del" && mail["scope"] == "admin" && mail["identity_provider"] == "COGNITO" && mail["code_challenge"] != nil)
+        #expect(query(try toDelete(FakeHTTP([]), username: "signinwithapple_001.a").1)["identity_provider"] == "SignInWithApple")
+        let (_, attempt, store) = try toDelete(FakeHTTP([]))
+        #expect(query(SignInAttempt(config: attempt.config, verifier: "v", state: "s"))["identity_provider"] == nil)
+        var old = attempt.config
+        old.deleteSignIn = nil
+        #expect(throws: KliftError.cannotDeleteAccount) { try SignInAttempt(toDelete: try #require(try store.load()), config: old) }
+    }
+
+    @Test func onlyTheSamePersonWhoJustSignedInCanDelete() async throws {
+        let back = URL(string: "klift://auth?code=c&state=s")!
+        func answer(_ claims: String) -> FakeHTTP { FakeHTTP([(#"{"access_token":"\#(Self.token(claims))","refresh_token":"new"}"#, 200)]) }
+        let good = answer(#"{"sub":"me","iat":1000,"auth_time":990}"#)
+        let (account, attempt, store) = try toDelete(good)
+        let before = try store.load()
+        #expect(try await account.deletionToken(attempt, callback: back) == Self.token(#"{"sub":"me","iat":1000,"auth_time":990}"#))
+        #expect(await good.bodies()[0].contains("client_id=del"))
+        #expect(try store.load() == before) // the token that can delete is never stored
+        for (claims, error) in [(#"{"sub":"you","iat":1000,"auth_time":990}"#, KliftError.anotherAccount),
+                                (#"{"sub":"me","iat":1000,"auth_time":600}"#, .signInFailed("Klift needs a new sign-in for this. Nothing was deleted.")),
+                                (#"{"sub":"me","iat":1000}"#, .signInFailed("Klift needs a new sign-in for this. Nothing was deleted."))] {
+            let (account, attempt, _) = try toDelete(answer(claims))
+            await #expect(throws: error) { try await account.deletionToken(attempt, callback: back) }
+        }
+    }
+
+    @Test func deletesTheSignInAtCognito() async throws {
+        let http = FakeHTTP([("", 500), ("", 200)])
+        let (account, attempt, _) = try toDelete(http)
+        try await account.deleteSignIn("t", attempt)
+        let sent = await http.asked
+        #expect(sent.count == 2 && sent[1].url!.absoluteString == "https://cognito/" && sent[1].httpMethod == "POST")
+        #expect(sent[1].value(forHTTPHeaderField: "X-Amz-Target") == "AWSCognitoIdentityProviderService.DeleteUser")
+        #expect(await http.bodies()[1] == #"{"AccessToken":"t"}"#)
+        let (other, again, _) = try toDelete(FakeHTTP([("", 400), ("", 400), ("", 400)]))
+        await #expect(throws: KliftError.signInNotDeleted) { try await other.deleteSignIn("t", again) }
+    }
+
+    @Test func deletesTheAccountWithoutTheReadThatWouldBeRefused() async throws {
+        let http = FakeHTTP([("", 503), ("", 204)])
+        try await api(http).deleteAccount()
+        #expect(await http.asked.map { "\($0.httpMethod!) \($0.url!.path())" } == ["DELETE /api/v1/me", "DELETE /api/v1/me"])
+        await #expect(throws: KliftError.deleteNotConfirmed) { try await api(FakeHTTP([("", 504), ("", 504), ("", 504)])).deleteAccount() }
+        await #expect(throws: KliftError.notSignedIn) { try await api(FakeHTTP([("", 401)])).deleteAccount() }
+    }
+
     @Test func refusesSignInAddressesWithoutHTTPS() async throws {
         func answer(_ scheme: String) -> String {
             #"{"auth_mode":"oidc","client_id":"c","authorize_url":"https://i/a","token_url":"\#(scheme)://i/t","revoke_url":null,"scope":"openid"}"#

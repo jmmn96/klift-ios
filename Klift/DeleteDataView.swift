@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything Klift stores about you, gone (klift ADR 0041). You type DELETE first, as in the web app. The sign-in stays until klift #95.
+/// Everything Klift stores about you, gone (klift ADR 0041). You type DELETE first, as in the web app. The sign-in stays: `DeleteAccountView` deletes that too.
 struct DeleteDataView: View {
     @Environment(AppModel.self) private var model
     @State private var word = ""
@@ -31,7 +31,7 @@ struct DeleteDataView: View {
                 Link(destination: model.web.appending(path: "privacy.html")) { Label("Privacy notice", systemImage: "safari") }
             } footer: {
                 Note {
-                    Text("Your sign-in and email address stay. To have those deleted too, write to the address in the privacy notice.")
+                    Text("Your sign-in and email address stay. To delete those too, choose Delete my account in Settings.")
                 }
             }
         }
