@@ -1746,6 +1746,89 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.navigationBars["Change plan"].waitForNonExistence(timeout: 10))
     }
 
+    /// A routine that isn't saved yet, from the plan itself: Klift makes one, you change what it made, or you write one (#109).
+    @MainActor
+    func testPlanANewRoutine() async throws {
+        try await send("PUT", "profile", ["level": "runs", "runs_per_week": 3])
+        try await send("POST", "planned", ["planned_on": day(1), "kind": "run", "run_kind": "intervals", "title": "8 × 400 m", "notes": "Fast but even.", "distance_m": 8_000, "source": "klift"])
+        try launch()
+        let editor = app.navigationBars["Change plan"], maker = app.navigationBars["Suggest a routine"], routine = app.navigationBars["New routine"]
+        func choose(_ muscle: String) throws { try XCTUnwrap(app.buttons.matching(identifier: muscle).allElementsBoundByIndex.first(where: \.isHittable)).tap() } // Today, behind it, has them too
+        scrollTo(app.buttons["Options for 8 × 400 m"])
+        app.buttons["Options for 8 × 400 m"].tap()
+        app.buttons["Change"].firstMatch.tap()
+        XCTAssert(editor.waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["Gym"].tap()
+        let suggest = app.buttons["Suggest a routine"].firstMatch
+        XCTAssert(suggest.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields.matching(NSPredicate(format: "value == '8 × 400 m'")).firstMatch.exists) // Klift's text for the run is gone
+        let notes = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Notes'")).firstMatch
+        XCTAssert(notes.waitForExistence(timeout: 5))
+        notes.tap()
+        notes.typeText("Bring the belt")
+        shot("1 gym day")
+
+        // Klift's routine, as it is
+        suggest.tap()
+        XCTAssert(maker.waitForExistence(timeout: 5))
+        try choose("Glutes")
+        let use = button(startingWith: "Use this routine")
+        XCTAssert(use.waitForExistence(timeout: 5))
+        XCTAssertFalse(button(startingWith: "Start now").exists)
+        shot("2 maker")
+        use.tap()
+        XCTAssert(maker.waitForNonExistence(timeout: 10))
+        XCTAssert(button(startingWith: "Routine, Glutes").waitForExistence(timeout: 5))
+        XCTAssert(app.textFields.matching(NSPredicate(format: "value == 'Glutes'")).firstMatch.exists) // the name of the day
+        XCTAssert(app.textFields.matching(NSPredicate(format: "value == 'Bring the belt'")).firstMatch.exists) // what you typed is still there
+        shot("3 chosen")
+
+        // Another one, changed first
+        suggest.tap()
+        XCTAssert(maker.waitForExistence(timeout: 5))
+        try choose("Arms")
+        XCTAssert(use.waitForExistence(timeout: 5))
+        app.buttons["Edit"].tap()
+        XCTAssert(routine.waitForExistence(timeout: 5))
+        shot("4 changed first")
+        routine.buttons["Save"].tap()
+        XCTAssert(routine.waitForNonExistence(timeout: 10))
+        XCTAssert(button(startingWith: "Routine, Arms").waitForExistence(timeout: 5))
+
+        // Your own: Cancel changes nothing, Save chooses it
+        app.buttons["New routine"].firstMatch.tap()
+        XCTAssert(routine.waitForExistence(timeout: 5))
+        routine.buttons["Cancel"].tap()
+        XCTAssert(routine.waitForNonExistence(timeout: 5))
+        XCTAssert(button(startingWith: "Routine, Arms").exists)
+        app.buttons["New routine"].firstMatch.tap()
+        let name = app.textFields["Name, such as Snatch day"]
+        XCTAssert(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Squat day")
+        app.buttons["Add lift"].tap()
+        find("back squat")
+        button(startingWith: "Back squat").tap()
+        XCTAssert(routine.waitForExistence(timeout: 5))
+        routine.buttons["Save"].tap()
+        XCTAssert(routine.waitForNonExistence(timeout: 10))
+        XCTAssert(button(startingWith: "Routine, Squat day").waitForExistence(timeout: 5))
+        shot("5 your own")
+        editor.buttons["Save"].tap()
+        XCTAssert(editor.waitForNonExistence(timeout: 10))
+        XCTAssert(any(containing: "Squat day").waitForExistence(timeout: 5))
+        shot("6 planned")
+
+        let log = try await send("GET", "bootstrap"), routines = log["routines"] as? [[String: Any]] ?? []
+        for name in ["Glutes", "Arms", "Squat day"] { XCTAssertEqual(routines.filter { $0["name"] as? String == name }.count, 1, name) }
+        let plan = try XCTUnwrap((log["planned"] as? [[String: Any]])?.first { $0["planned_on"] as? String == day(1) })
+        XCTAssertEqual(plan["kind"] as? String, "gym")
+        XCTAssertEqual(plan["title"] as? String, "Squat day")
+        XCTAssertEqual(plan["notes"] as? String, "Bring the belt")
+        XCTAssertEqual(plan["source"] as? String, "self") // or the next run plan would delete it
+        XCTAssertEqual(plan["routine_id"] as? String, routines.first { $0["name"] as? String == "Squat day" }?["id"] as? String)
+    }
+
     @MainActor
     func testCheckIn() async throws {
         let today = Date.now.formatted(.iso8601.year().month().day())

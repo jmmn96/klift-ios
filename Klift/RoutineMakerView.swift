@@ -8,7 +8,7 @@ extension RoutineMaker.Setup {
 }
 
 /// "Suggest a routine" (klift ADR 0047): a few taps, and the routine shows at once. The rules are in `RoutineMaker`. Nothing is saved here:
-/// it opens in the routine editor, or "Start now" saves it and opens the session.
+/// it opens in the routine editor, or "Start now" saves it and opens the session. For a plan (`onUse`) that button is "Use this routine": it only saves it.
 struct RoutineMakerView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -21,14 +21,15 @@ struct RoutineMakerView: View {
     /// Different routines for these answers, and the one on the screen.
     @State private var choices: [RoutineMaker] = []
     @State private var index = 0
-    /// What "Start now" got done, for when it has to try again: the draft that was sent, then the saved routine.
+    /// What the main button got done, for when it has to try again: the draft that was sent, then the saved routine.
     @State private var sent: RoutineDraft?
     @State private var saved: Routine?
     private let log: Log
+    private let onUse: ((Routine) -> Void)?
     private let onMade: (RoutineDraft) -> Void
 
-    init(_ log: Log, onMade: @escaping (RoutineDraft) -> Void) {
-        (self.log, self.onMade) = (log, onMade)
+    init(_ log: Log, onUse: ((Routine) -> Void)? = nil, onMade: @escaping (RoutineDraft) -> Void) {
+        (self.log, self.onUse, self.onMade) = (log, onUse, onMade)
         _isNew = State(initialValue: RoutineMaker.looksNew(log))
     }
 
@@ -38,9 +39,12 @@ struct RoutineMakerView: View {
 
     private func show(_ new: Int) { (index, sent, saved, model.problem) = (new, nil, nil, nil) }
 
-    private func start(_ made: RoutineMaker) async {
+    private var mainTitle: String { onUse == nil ? "Start now" : "Use this routine" }
+
+    private func use(_ made: RoutineMaker) async {
         if saved == nil { saved = await model.save(sent ?? RoutineDraft(made)) { sent = $0 } }
-        guard let saved, await model.start(saved) else { return }
+        guard let saved else { return }
+        if let onUse { onUse(saved) } else { guard await model.start(saved) else { return } }
         dismiss()
     }
 
@@ -79,9 +83,9 @@ struct RoutineMakerView: View {
         VStack(spacing: 8) {
             if let problem = model.problem { Problem(problem).padding(12).background(.background, in: .rect(cornerRadius: 12)) }
             HStack(spacing: 8) {
-                Button { Task { await start(made) } } label: {
+                Button { Task { await use(made) } } label: {
                     VStack(spacing: 2) {
-                        Text("Start now").font(.title3.weight(.semibold))
+                        Text(mainTitle).font(.title3.weight(.semibold))
                         Text("\(counted(made.items.count, "exercise")) · about \(duration(made.minutes))").font(.subheadline) // they can be below the screen
                     }
                     .frame(maxWidth: .infinity, minHeight: 40)
@@ -132,7 +136,7 @@ struct RoutineMakerView: View {
                         }
                         if isHeavy { Text("Warm up with lighter sets first. Take a weight you could lift 2 more times. Runners who did this 2 or 3 times a week used a little less energy at the same pace.") }
                         else { Text("Take a weight you could lift 2 or 3 more times. For growth, train a muscle about twice a week.") }
-                        Text("Start now also saves it under Routines, and next time you get another one first. Edit lets you change everything.")
+                        Text("\(mainTitle) also saves it under Routines, and next time you get another one first. Edit lets you change everything.")
                         Text("This is for healthy adults. With an injury, an illness or a pregnancy, or under 18, ask a professional first.")
                     }
                 }

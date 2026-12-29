@@ -120,6 +120,30 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
         body.kind = .gym
         #expect(try body.checked().distanceM == nil && body.checked().runKind == nil)
     }
+
+    @Test func aRunOfKliftBecomesYourGymDay() throws {
+        let log = try log()
+        var saved = try API.decoder.decode(PlannedWorkout.self, from: Data(planned(1, "2026-12-29", runKind: "intervals", title: "6 × 400 m", steps: steps).utf8)).body
+        (saved.source, saved.notes) = ("klift", "Fast but even.")
+        var body = saved
+        body.change(to: .gym, saved: saved, in: log)
+        #expect(body.name == "Gym" && body.notes.isEmpty && body.source == "self") // the next run plan would delete one of Klift's
+        body.change(to: .crossfit, saved: saved, in: log)
+        #expect(body.name == "CrossFit" && body.source == "self")
+        body.change(to: .run, saved: saved, in: log)
+        #expect(body == saved)
+
+        // what you wrote stays
+        (body.title, body.notes) = ("With Ana", "Bring shoes")
+        body.change(to: .gym, saved: saved, in: log)
+        #expect(body.title == "With Ana" && body.notes == "Bring shoes")
+
+        // and so does everything of a run you planned
+        saved.source = "self"
+        body = saved
+        body.change(to: .gym, saved: saved, in: log)
+        #expect(body.title == "6 × 400 m" && body.notes == "Fast but even.")
+    }
 }
 
 @Suite struct HealthRunTests {

@@ -82,8 +82,15 @@ final class AppModel: LiftActions {
     /// What was moved last, for the note with Undo.
     var moved: MovedPlan?
     var routineDraft: RoutineDraft? {
-        didSet { if routineDraft != oldValue { try? routineDrafts.save(routineDraft) } }
+        didSet {
+            if routineDraft != oldValue { try? routineDrafts.save(routineDraft) }
+            if routineDraft == nil { isRoutineForPlan = false }
+        }
     }
+    /// The routine being written is for the plan that is open. That plan shows the editor then, and not the app behind it: it can't show two sheets.
+    private(set) var isRoutineForPlan = false
+
+    func writeForPlan(_ draft: RoutineDraft) { (isRoutineForPlan, routineDraft) = (true, draft) }
 
     var runDraft: RunDraft? {
         didSet { if runDraft != oldValue { try? runDrafts.save(runDraft) } }
@@ -739,7 +746,10 @@ final class AppModel: LiftActions {
         }
     }
 
-    func saveRoutine() async {
+    /// Gives the saved routine, or nil when it didn't work.
+    @discardableResult
+    func saveRoutine() async -> Routine? {
+        var saved: Routine?
         await run {
             guard let draft = self.routineDraft, let log = self.log else { return }
             let routine = try await self.api.save(draft, in: log) { marked in
@@ -750,7 +760,9 @@ final class AppModel: LiftActions {
             }
             self.log?.put(routine)
             self.routineDraft = nil
+            saved = routine
         }
+        return saved
     }
 
     /// Saves a routine without opening the editor. `keep` gets the draft with a mark, so that trying again doesn't make a second one.

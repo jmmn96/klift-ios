@@ -81,6 +81,10 @@ struct PlanEditor: View {
     @State private var plan: PlannedBody
     @State private var distance: String
     @State private var problem: String?
+    @State private var isMakingRoutine = false
+    /// What Klift made and you want to change first. The editor opens after the maker is gone: two at once don't show.
+    @State private var made: RoutineDraft?
+    private let saved: PlannedBody
     private let title: String
     private let kindIsFixed: Bool
     private let onSave: (PlannedBody) async -> Bool
@@ -88,7 +92,7 @@ struct PlanEditor: View {
     init(_ plan: PlannedBody, title: String, kindIsFixed: Bool = false, onSave: @escaping (PlannedBody) async -> Bool) {
         _plan = State(initialValue: plan)
         _distance = State(initialValue: plan.distanceM.map { plain(Double($0) / 1000) } ?? "")
-        (self.title, self.kindIsFixed, self.onSave) = (title, kindIsFixed, onSave)
+        (saved, self.title, self.kindIsFixed, self.onSave) = (plan, title, kindIsFixed, onSave)
     }
 
     var body: some View {
@@ -96,7 +100,7 @@ struct PlanEditor: View {
             Form {
                 if let problem = problem ?? model.problem { Problem(problem) }
                 Section {
-                    if !kindIsFixed, plan.weeklyOn == nil { Picker("What", selection: $plan.kind) { ForEach(PlannedKind.allCases.filter { $0 != .run || model.log?.showsRuns == true }) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
+                    if !kindIsFixed, plan.weeklyOn == nil { Picker("What", selection: Binding { plan.kind } set: { if let log = model.log { plan.change(to: $0, saved: saved, in: log) } }) { ForEach(PlannedKind.allCases.filter { $0 != .run || model.log?.showsRuns == true }) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
                     DatePicker("Date", selection: Binding { calendarDate(plan.plannedOn) ?? .now } set: { plan.plannedOn = calendarDay($0) }, displayedComponents: .date)
                 }
                 if plan.kind == .run {
@@ -113,12 +117,16 @@ struct PlanEditor: View {
                             else if plan.pace != nil { Text("With another kind, the pace goes away.") }
                         }
                     }
-                } else if plan.kind == .gym, let log = model.log, !log.routines.isEmpty {
+                } else if plan.kind == .gym, let log = model.log {
                     Section {
-                        Picker("Routine", selection: Binding { plan.routineId } set: { id in plan.choose(log.routines.first { $0.id == id }, in: log) }) {
-                            Text("None").tag(UUID?.none)
-                            ForEach(log.routines) { Text($0.name).tag(UUID?.some($0.id)) }
+                        if !log.routines.isEmpty {
+                            Picker("Routine", selection: Binding { plan.routineId } set: { id in plan.choose(log.routines.first { $0.id == id }, in: log) }) {
+                                Text("None").tag(UUID?.none)
+                                ForEach(log.routines) { Text($0.name).tag(UUID?.some($0.id)) }
+                            }
                         }
+                        if !log.routineGroups.isEmpty { Button("Suggest a routine", systemImage: "list.bullet.rectangle") { isMakingRoutine = true } }
+                        Button("New routine", systemImage: "plus") { model.writeForPlan(RoutineDraft()) }
                     } footer: {
                         Note { if plan.weeklyOn != nil { Text("Only for this date. The other weeks stay as they are.") } }
                     }
@@ -142,7 +150,19 @@ struct PlanEditor: View {
             }
         }
         .onAppear { model.problem = nil }
+        .sheet(isPresented: $isMakingRoutine, onDismiss: {
+            model.problem = nil
+            if let made { model.writeForPlan(made) }
+            made = nil
+        }) {
+            if let log = model.log { RoutineMakerView(log, onUse: choose) { made = $0 } }
+        }
+        .sheet(isPresented: Binding { model.routineDraft != nil && model.isRoutineForPlan } set: { if !$0 { model.routineDraft = nil } }, onDismiss: { model.problem = nil }) {
+            RoutineEditor(onSaved: choose)
+        }
     }
+
+    private func choose(_ routine: Routine) { if let log = model.log { plan.choose(routine, in: log) } }
 
     private func save() async {
         problem = nil
