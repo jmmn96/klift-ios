@@ -42,6 +42,7 @@ struct TodayView: View {
                 // After the card: above it, Start was under the tab bar for everyone who hasn't answered yet
                 RaceBanners(isSoonest: false)
                 if log.profile == nil || (hasNotAsked && log.profile?.level == .lifts), !model.isCopy { HelpCard { isAskingHelp = true } }
+                if log.showsRuns, !model.isCopy { HealthCard() }
                 alsoToday(log)
                 Section { body(due, log) } header: {
                     Button { model.todayPath.append(.muscles) } label: {
@@ -94,8 +95,8 @@ struct TodayView: View {
         if !plans.isEmpty {
             Section("Also today") {
                 ForEach(plans) { plan in
-                    PlannedRow(workout: plan, log: log)
-                    if plan.body.kind == .run { CheckInButton { checking = plan } }
+                    PlannedRow(workout: plan, log: log, onCheckIn: { checking = plan })
+                    if plan.body.kind == .run, !model.checkedIn.has(plan) { CheckInButton { checking = plan } }
                 }
             }
         }

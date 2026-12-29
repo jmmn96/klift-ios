@@ -251,6 +251,37 @@ struct HelpCard: View {
     }
 }
 
+/// Asks once on this iPhone, for example after Klift was installed again: the answers about training come from the server, but not this one.
+struct HealthCard: View {
+    @Environment(AppModel.self) private var model
+    @State private var isAsking = false
+
+    var body: some View {
+        if Health.isAvailable, !model.hasAnsweredHealth {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Use Apple Health?").font(.headline)
+                    Text("Runs from your watch come in by themselves, and \"How are you today?\" knows how long you slept. Your sleep stays on this iPhone.").foregroundStyle(Color.quiet)
+                    if let note = model.healthNote { Text(note) }
+                    HStack {
+                        Button("Turn on") {
+                            isAsking = true
+                            Task {
+                                await model.turnOnHealth()
+                                isAsking = false
+                            }
+                        }
+                        .filledAction()
+                        Button("Not now") { model.leaveHealthOff() }.buttonStyle(.bordered)
+                    }
+                    .disabled(isAsking)
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+}
+
 struct HealthSection: View {
     @Environment(AppModel.self) private var model
 

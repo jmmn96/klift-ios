@@ -37,7 +37,7 @@ struct SettingsView: View {
                     Text("Account")
                 } footer: {
                     Note {
-                        Text("Your log stays on the server. The copy on this iPhone and anything you haven't saved yet are deleted.")
+                        Text("Your log stays on the server. The copy on this iPhone and anything you haven't saved yet are deleted. Whether you use Apple Health is remembered here for when you sign in again.")
                     }
                 }
                 Section("Credits") {

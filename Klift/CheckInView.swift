@@ -119,7 +119,7 @@ struct CheckInView: View {
             if let problem = model.problem { Problem(problem) }
             Spacer()
             Button { dismiss() } label: { Text("Done").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }.mainAction()
-            Button { Task { if await model.save(workout.body, id: workout.id) { accepted = nil } } } label: { Text("Undo").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+            Button { Task { await undo() } } label: { Text("Undo").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
         }
         .multilineTextAlignment(.center)
         .padding()
@@ -204,8 +204,19 @@ struct CheckInView: View {
     }
 
     private func accept(_ change: RunChange) async {
-        if change == .keep { return dismiss() }
-        if await model.save(workout.body.after(change), id: workout.id) { accepted = change }
+        if change == .keep {
+            model.checkedIn.add(workout)
+            return dismiss()
+        }
+        guard await model.save(workout.body.after(change), id: workout.id) else { return }
+        model.checkedIn.add(workout)
+        accepted = change
+    }
+
+    private func undo() async {
+        guard await model.save(workout.body, id: workout.id) else { return }
+        model.checkedIn.remove(workout)
+        accepted = nil
     }
 }
 
