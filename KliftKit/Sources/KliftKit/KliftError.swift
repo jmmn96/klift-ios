@@ -6,6 +6,7 @@ public enum KliftError: Error, Equatable {
     case offline
     case noAnswer
     case notConfirmed
+    case deleteNotConfirmed
     case databaseAsleep
     case server(Int)
     /// The server says what is wrong, such as "'Snatch' already exists".
@@ -31,6 +32,7 @@ extension KliftError: LocalizedError {
         case .offline: "Klift can't be reached. Check your connection and try again."
         case .noAnswer: "Klift took too long to answer. Try again."
         case .notConfirmed: "Klift didn't confirm that this was saved. It is still on your phone: try again."
+        case .deleteNotConfirmed: "Klift didn't confirm that your data was deleted. Try again: it does no harm if it was."
         case .databaseAsleep: "The database is still waking up. Try again in a moment."
         case .server(let status): "The server answered with an error (\(status)). Try again."
         case .locked: "Klift can't read the lift you were logging yet. Unlock the iPhone and try again."

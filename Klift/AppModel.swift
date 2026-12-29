@@ -1092,12 +1092,29 @@ final class AppModel: LiftActions {
         }
     }
 
-    // MARK: CSV
+    // MARK: Your data (klift ADR 0015, 0041)
 
     func exportLifts() async -> Data? {
         var csv: Data?
         await run(needsFresh: false) { csv = try await self.api.exportLifts() }
         return csv
+    }
+
+    func exportAll() async -> Data? {
+        var json: Data?
+        await run(needsFresh: false) { json = try await self.api.exportAll() }
+        return json
+    }
+
+    /// Everything on the server, and then this phone as at a sign-out. What was waiting to be sent is not sent first: it goes too.
+    func deleteAllData() async {
+        guard !isBusy else { return }
+        stopWaiting()
+        if await run(needsFresh: false, { try await self.api.deleteAllData() }) {
+            await signOut()
+        } else if log != nil {
+            keepSending()
+        }
     }
 
     func checkImport(_ csv: Data) async -> ImportReport? {

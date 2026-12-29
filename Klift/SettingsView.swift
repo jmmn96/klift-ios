@@ -19,9 +19,10 @@ struct SettingsView: View {
                     }
                     if log.showsRuns { HealthSection() }
                 }
-                Section {
-                    NavigationLink("Export and import lifts") { CSVView() }
-                    NavigationLink("How Klift counts") { CountingView() }
+                Section { NavigationLink("How Klift counts") { CountingView() } }
+                Section("Your data") {
+                    NavigationLink("Export and import") { CSVView() }
+                    NavigationLink("Delete all data") { DeleteDataView() }
                 }
                 Section {
                     Button("Sign out", role: .destructive) { isSigningOut = true }
