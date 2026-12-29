@@ -36,7 +36,7 @@ extension KliftError: LocalizedError {
         case .deleteNotConfirmed: "Klift didn't confirm that your data was deleted. Try again: it does no harm if it was."
         case .cannotDeleteAccount: "Klift can't delete accounts from the app yet. Write to the address in the privacy notice."
         case .anotherAccount: "That was another account. Nothing was deleted."
-        case .signInNotDeleted: "Your data is deleted, but your sign-in and email address aren't yet. Sign in, and choose Delete my account in Settings again."
+        case .signInNotDeleted: "Your data is deleted, but your sign-in and email address aren't yet. Sign in, and choose Delete account in Settings again."
         case .databaseAsleep: "The database is still waking up. Try again in a moment."
         case .server(let status): "The server answered with an error (\(status)). Try again."
         case .locked: "Klift can't read the lift you were logging yet. Unlock the iPhone and try again."

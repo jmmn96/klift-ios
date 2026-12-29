@@ -25,7 +25,7 @@ struct SettingsView: View {
                     NavigationLink("Delete all data") { DeleteDataView() }
                 }
                 Section {
-                    NavigationLink("Delete my account") { DeleteAccountView() }
+                    NavigationLink("Delete account") { DeleteAccountView() }
                     Button("Sign out", role: .destructive) { isSigningOut = true }
                         .confirmationDialog("Sign out of Klift?", isPresented: $isSigningOut, titleVisibility: .visible) {
                             Button("Sign out", role: .destructive) {

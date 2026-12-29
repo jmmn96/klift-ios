@@ -31,7 +31,7 @@ struct DeleteDataView: View {
                 Link(destination: model.web.appending(path: "privacy.html")) { Label("Privacy notice", systemImage: "safari") }
             } footer: {
                 Note {
-                    Text("Your sign-in and email address stay. To delete those too, choose Delete my account in Settings.")
+                    Text("Your sign-in and email address stay. To delete those too, choose Delete account in Settings.")
                 }
             }
         }

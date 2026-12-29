@@ -35,7 +35,7 @@ struct DeleteAccountView: View {
         }
         .disabled(model.isBusy)
         .overlay { if model.isBusy { ProgressView() } }
-        .navigationTitle("Delete my account")
+        .navigationTitle("Delete account")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.problem = nil }
     }

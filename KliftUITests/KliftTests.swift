@@ -1062,17 +1062,17 @@ final class KliftTests: XCTestCase {
         shot("1 signed out")
     }
 
-    /// Settings, "Delete my account" (klift ADR 0062). A local server has no sign-in to delete, so this only sees that nothing is deleted then.
+    /// Settings, "Delete account" (klift ADR 0062). A local server has no sign-in to delete, so this only sees that nothing is deleted then.
     /// The sign-in itself is tried by hand, with a throwaway user.
     @MainActor
     func testDeleteAccountNeedsASignIn() async throws {
         try launch()
         app.navigationBars.buttons["Settings"].tap()
-        scrollTo(app.buttons["Delete my account"])
+        scrollTo(app.buttons["Delete account"])
         shot("1 settings")
-        app.buttons["Delete my account"].tap()
+        app.buttons["Delete account"].tap()
         let word = app.textFields["Type DELETE to confirm"], delete = app.buttons["Sign in and delete"]
-        XCTAssert(app.navigationBars["Delete my account"].waitForExistence(timeout: 5))
+        XCTAssert(app.navigationBars["Delete account"].waitForExistence(timeout: 5))
         XCTAssertFalse(delete.isEnabled)
         scrollTo(word)
         word.tap()
