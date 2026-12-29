@@ -1956,7 +1956,7 @@ final class KliftTests: XCTestCase {
         app.launch()
         let stop = app.buttons["Stop here and save 2 sets"]
         XCTAssert(stop.waitForExistence(timeout: 20))
-        XCTAssert(app.buttons["Set 3 done"].exists)
+        XCTAssert(app.buttons["Set 3 done"].waitForExistence(timeout: 5))
         stop.tap()
         dismissRecord("+2.5 kg")
         let row = button(startingWith: "Back squat, set 2: 102.5 kg times 5")
