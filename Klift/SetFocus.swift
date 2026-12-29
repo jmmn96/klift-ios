@@ -2,15 +2,17 @@ import KliftKit
 import SwiftUI
 
 /// Logs a new lift one set at a time (klift ADR 0031): one set fills the screen, then its rest. The main button
-/// never moves. Warm-ups, notes and the rest are under "All sets". The rules are in `LiftDraft`.
+/// never moves. More sets, notes and how the lift is done are under "All sets". The rules are in `LiftDraft`.
 struct SetFocus: View {
     @Environment(AppModel.self) private var model
     @AppStorage("bar") private var bar = 20.0
     @FocusState private var isTyping: Bool
     @State private var chosen: UUID?
     @State private var hidesRest = false
-    @State private var showsDetails = false
-    @State private var showsMovement = false
+    @State private var nudges = 0
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .title) private var unitWidth = 40.0
     let draft: LiftDraft
     let exercise: Exercise
     let onChange: () -> Void
@@ -36,7 +38,12 @@ struct SetFocus: View {
             if let first = model.firstSet, draft.sets.indices.contains(first) { chosen = draft.sets[first].id }
             model.firstSet = nil
         }
-        .sheet(isPresented: $showsDetails) { LiftDetailsSheet(exercise: exercise, session: draft.sessionId) }
+        .sensoryFeedback(.impact(weight: .light), trigger: nudges) { _, _ in !reducesMotion }
+    }
+
+    private func nudge(_ set: DraftSet, by kilos: Double) {
+        model.draft?.nudge(set.id, by: kilos, bar: bar)
+        nudges += 1
     }
 
     private func oneSet(_ set: DraftSet) -> some View {
@@ -50,12 +57,11 @@ struct SetFocus: View {
                     heading.lineLimit(isShort ? 1 : 2)
                     progress(current: set, isShort: isShort)
                     Spacer(minLength: 0)
-                    weight(set, number, size: isShort ? 88 : space.size.height < 640 ? 100 : 116)
+                    weight(set, number, size: isShort ? 88 : space.size.height < 640 ? 100 : 116, width: space.size.width - 40)
                     if !isTyping {
                         load(set, isShort: isShort)
                         Spacer(minLength: 0)
-                        steppers(set)
-                        marks(set)
+                        repsAndMarks(set)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -127,40 +133,72 @@ struct SetFocus: View {
             .accessibilityValue(set.isDone ? "done" : "not done")
     }
 
-    private func weight(_ set: DraftSet, _ number: Int, size: Double) -> some View {
-        VStack(spacing: 0) {
+    private func weight(_ set: DraftSet, _ number: Int, size: Double, width: Double) -> some View {
+        let step = exercise.step ?? 2.5, text = set.weight.isEmpty ? "0" : set.weight
+        let fitting = Self.size(of: text, upTo: size, width: width - 2 * (Self.round + 8) - unitWidth - 8)
+        return VStack(spacing: 0) {
             HStack(spacing: 10) { // one line: a second one pushes the row above the main button under it
                 Text("Set \(number) of \(draft.sets.count)\(set.isWarmup ? " · warm-up" : "")").foregroundStyle(Color.quiet)
                 if let step = draft.stepToShow, draft.hasStep(set) { StepNote(step: step) }
             }
             .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true) // smaller only when it is too wide
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(spacing: 8) {
+                round("minus", "\(plain(step)) kg less") { nudge(set, by: -step) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                 TextField("0", text: Binding { model.draft?.sets.first { $0.id == set.id }?.weight ?? "" } set: { model.draft?.type($0, in: .weight, of: set.id) })
-                    .font(.system(size: size, weight: .semibold).width(.condensed))
+                    .font(.system(size: fitting, weight: .semibold).width(.condensed))
                     .monospacedDigit()
                     .multilineTextAlignment(.center)
                     .keyboardType(.decimalPad)
                     .focused($isTyping)
                     .fixedSize(horizontal: true, vertical: false)
                     .accessibilityLabel("Weight in kg")
+                    .opacity(isTyping ? 1 : 0.02) // a field can't roll its number: the text over it does. At 0 it would take no taps
+                    .overlay {
+                        if !isTyping {
+                            Text(text).font(.system(size: fitting, weight: .semibold).width(.condensed)).monospacedDigit().fixedSize()
+                                .foregroundStyle(set.weight.isEmpty ? AnyShapeStyle(Color.quiet) : AnyShapeStyle(.white))
+                                .contentTransition(reducesMotion ? .identity : .numericText(value: parseNumber(set.weight) ?? 0))
+                                .animation(reducesMotion ? nil : .snappy(duration: 0.25), value: set.weight)
+                                .allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
                 Text("kg").font(.title.weight(.medium)).foregroundStyle(Color.quiet)
+                }
+                .frame(maxWidth: .infinity)
+                round("plus", "\(plain(step)) kg more") { nudge(set, by: step) }
             }
         }
+    }
+
+    private static let round = 56.0
+
+    /// −, and + on the other side of the weight. Gone while you type, but they keep their place.
+    private func round(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.title3.weight(.semibold)).frame(width: Self.round, height: Self.round).background(.white.opacity(0.14), in: .circle).contentShape(.circle) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .opacity(isTyping ? 0 : 1).disabled(isTyping)
+    }
+
+    /// "102.5" is too wide for a small screen at the size of "100".
+    private static func size(of text: String, upTo size: Double, width: Double) -> Double {
+        let font = UIFont.monospacedDigitSystemFont(ofSize: 100, weight: .semibold), narrow = UIFont.systemFont(ofSize: 100, weight: .semibold, width: .condensed)
+        let wide = min((text as NSString).size(withAttributes: [.font: font]).width, (text as NSString).size(withAttributes: [.font: narrow]).width * 1.06)
+        return min(size, 100 * width / max(1, wide))
     }
 
     @ViewBuilder private func load(_ set: DraftSet, isShort: Bool) -> some View {
         if exercise.isBarbell {
             let plates = parseNumber(set.weight).flatMap { PlateLoad(total: $0, bar: bar) }
             VStack(spacing: 10) {
-                if showsMovement { MoveView(exercise: exercise, height: isShort ? 76 : 130) } else {
-                    BarView(plates: plates?.plates ?? []) { model.draft?.nudge(set.id, by: -2 * $0, bar: bar) }.opacity(plates == nil ? 0.45 : 1)
-                }
+                BarView(plates: plates?.plates ?? []) { nudge(set, by: -2 * $0) }.opacity(plates == nil ? 0.45 : 1)
                 Text(plates.map { $0.plates.isEmpty ? "Empty \(plain(bar)) kg bar" : "\(plain(bar)) kg bar + \($0.plates.map(plain).joined(separator: " · ")) each side" } ?? "Tap a plate, or type a weight")
                     .font(.subheadline).foregroundStyle(Color.quiet)
                 if !isShort {
                     HStack(spacing: 8) {
                         ForEach([25, 20, 15, 10, 5, 2.5], id: \.self) { plate in
-                            Button { model.draft?.nudge(set.id, by: 2 * plate, bar: bar) } label: {
+                            Button { nudge(set, by: 2 * plate) } label: {
                                 Text(plain(plate)).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
                                     .foregroundStyle(plate == 15 || plate == 5 ? Color.rubber : .white)
                                     .frame(maxWidth: .infinity).frame(height: 44)
@@ -180,11 +218,18 @@ struct SetFocus: View {
         }
     }
 
-    private func steppers(_ set: DraftSet) -> some View {
-        let step = exercise.step ?? 2.5
-        return HStack(spacing: 12) {
-            stepper("\(plain(step)) kg", less: "\(plain(step)) kg less", more: "\(plain(step)) kg more") { model.draft?.nudge(set.id, by: Double($0) * step, bar: bar) }
+    /// One row under the weight. With very large text it takes two.
+    private func repsAndMarks(_ set: DraftSet) -> some View {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             stepper(set.reps.isEmpty ? exercise.countName.capitalized : "\(set.reps) \(exercise.timed ? "s" : "reps")", less: exercise.timed ? "\(LiftDraft.secondsStep) seconds less" : "One rep less", more: exercise.timed ? "\(LiftDraft.secondsStep) seconds more" : "One rep more") { model.draft?.nudgeReps(set.id, by: $0) }
+            HStack(spacing: 8) {
+                mark("Warm-up", isOn: set.isWarmup) { model.draft?.toggleWarmup(set.id) }
+                if exercise.unilateral {
+                    mark(set.side == .left ? "Left" : set.side == .right ? "Right" : "Both", isOn: set.side != nil) { model.draft?.nextSide(set.id) }
+                        .accessibilityLabel(set.side == .left ? "Left side" : set.side == .right ? "Right side" : "Both sides")
+                }
+            }
         }
     }
 
@@ -200,24 +245,9 @@ struct SetFocus: View {
         .background(.white.opacity(0.08), in: .capsule)
     }
 
-    private func marks(_ set: DraftSet) -> some View {
-        HStack(spacing: 8) {
-            mark("Warm-up", isOn: set.isWarmup) { model.draft?.toggleWarmup(set.id) }
-            if exercise.unilateral {
-                mark(set.side == .left ? "Left" : set.side == .right ? "Right" : "Both sides", isOn: set.side != nil) { model.draft?.nextSide(set.id) }
-            }
-            if exercise.isBarbell, Drawings.shared.pictures[exercise.name] != nil { mark("Movement", isOn: showsMovement) { showsMovement.toggle() } }
-            mark("Details", isOn: false) { showsDetails = true }
-            mark("Add set", isOn: false) {
-                model.draft?.addSet()
-                chosen = nil
-            }
-        }
-    }
-
     private func mark(_ text: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(isOn ? Color.rubber : .white).padding(.horizontal, 12).frame(minHeight: 44).lineLimit(1).minimumScaleFactor(0.8)
+            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(isOn ? Color.rubber : .white).padding(.horizontal, 14).lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 58)
                 .background(isOn ? Color.white : .white.opacity(0.08), in: .capsule)
         }
         .buttonStyle(.plain)
@@ -285,6 +315,8 @@ private struct RestFocus: View {
     let next: (number: Int, set: DraftSet)
     let onShowSet: () -> Void
 
+    @AppStorage("bar") private var bar = 20.0
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var appeared = Date.now
     private var clock: RestClock { .shared }
 
@@ -297,13 +329,13 @@ private struct RestFocus: View {
                     VStack(spacing: isShort ? 0 : 4) {
                         Text(timer.isPaused ? "Paused" : "Rest").font(.headline).foregroundStyle(.white.opacity(0.8))
                         RestTime(timer: timer)
-                            .font(.system(size: isShort ? 84 : 132, weight: .semibold).width(.condensed))
+                            .font(.system(size: isShort ? 84 : space.size.height < 640 ? 108 : 132, weight: .semibold).width(.condensed))
                             .minimumScaleFactor(0.5).lineLimit(1).multilineTextAlignment(.center)
                         Text("of \(clockText(timer.total))").foregroundStyle(.white.opacity(0.8))
                     }
                     Spacer(minLength: 0)
                     if let last = draft.sets.last(where: \.isDone) { effort(last) }
-                    nextSet
+                    nextSet(showsBar: !isShort && !textSize.isAccessibilitySize)
                     HStack(spacing: 10) {
                         control("−15 s", "15 seconds less") { clock.add(-15) }
                         control("+15 s", "15 seconds more") { clock.add(15) }.accessibilityIdentifier("rest-more")
@@ -324,7 +356,7 @@ private struct RestFocus: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("skip-rest") // the timer above the tab bar, behind this screen, has the same label
-                Button("Change the next set", action: onShowSet).font(.subheadline.weight(.medium)).frame(minHeight: 32)
+                Color.clear.frame(height: 32) // as high as "Stop here and save": the button stays where "Set done" was
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 4)
@@ -332,7 +364,7 @@ private struct RestFocus: View {
         .background(alignment: .bottom) {
             TimelineView(.animation(minimumInterval: 0.25, paused: timer.isPaused)) { context in
                 GeometryReader { space in
-                    Color(red: 0.5, green: 0.09, blue: 0.075)
+                    (timer.isEnding(at: context.date) ? Color(red: 0.5, green: 0.09, blue: 0.075) : Color(red: 0.137, green: 0.149, blue: 0.173))
                         .frame(height: (space.size.height + 80) * timer.left(at: context.date) / max(1, timer.total))
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
@@ -344,7 +376,7 @@ private struct RestFocus: View {
 
     private func effort(_ set: DraftSet) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("How hard was that? RPE, if you like").font(.subheadline)
+            Text("How hard was that? RPE").font(.subheadline)
             HStack(spacing: 6) {
                 ForEach([7, 7.5, 8, 8.5, 9, 9.5, 10], id: \.self) { rpe in
                     let isOn = parseNumber(set.rpe) == rpe
@@ -362,18 +394,22 @@ private struct RestFocus: View {
         }
     }
 
-    private var nextSet: some View {
+    private func nextSet(showsBar: Bool) -> some View {
+        let load = showsBar && exercise.isBarbell ? parseNumber(next.set.weight).flatMap { PlateLoad(total: $0, bar: bar) } : nil
         let weight = parseNumber(next.set.weight) ?? 0, before = draft.sets.last(where: \.isDone).flatMap { parseNumber($0.weight) }
         return Button(action: onShowSet) {
-            HStack {
+            VStack(spacing: 10) {
+              HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next: set \(next.number) of \(draft.sets.count)").font(.subheadline).foregroundStyle(.white.opacity(0.75))
                     Text(exercise.text(weight, Int(parseNumber(next.set.reps) ?? 0))).font(.board(.title)).monospacedDigit()
                     if weight > 0, let before { Text(weightChange(from: before, to: weight, isBarbell: exercise.isBarbell)).font(.subheadline) }
                 }
                 Spacer()
-                PlateStack(exercise: exercise, weight: weight)
+                if load == nil { PlateStack(exercise: exercise, weight: weight) }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
+              }
+              if let load { BarView(plates: load.plates) }
             }
             .padding(16)
             .background(Color.rubber, in: .rect(cornerRadius: 24))

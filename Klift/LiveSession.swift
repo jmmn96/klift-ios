@@ -171,10 +171,12 @@ struct DoneWod: View {
 }
 
 /// Controls at the bottom that the list fades out under, from iOS 26.
-private struct BottomControls<Controls: View>: ViewModifier {
+struct BottomControls<Controls: View>: ViewModifier {
+    /// Behind them on iOS 18: the colour of the screen.
+    var behind = AnyShapeStyle(Color.rubber)
     @ViewBuilder let controls: Controls
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) { content.safeAreaBar(edge: .bottom) { controls } } else { content.safeAreaInset(edge: .bottom) { controls.background(Color.rubber) } }
+        if #available(iOS 26, *) { content.safeAreaBar(edge: .bottom) { controls } } else { content.safeAreaInset(edge: .bottom) { controls.background(behind) } }
     }
 }
 

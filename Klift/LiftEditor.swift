@@ -12,6 +12,7 @@ struct LiftEditor: View {
     @State private var isDiscarding = false
     @State private var isDeleting = false
     @State private var showsAllSets = false
+    @State private var showsDetails = false
 
     var body: some View {
         NavigationStack {
@@ -48,6 +49,7 @@ struct LiftEditor: View {
             }
         }
         .onAppear { model.problem = nil }
+        .sheet(isPresented: $showsDetails) { if let draft = model.draft, let exercise = draft.exercise { LiftDetailsSheet(exercise: exercise, session: draft.sessionId) } }
     }
 
     private func form(_ draft: LiftDraft, _ exercise: Exercise) -> some View {
@@ -98,6 +100,7 @@ struct LiftEditor: View {
                     }
                 }
             }
+            if draft.entryId == nil { Section { Button("How it's done, and your records", systemImage: "figure.strengthtraining.traditional") { showsDetails = true } } }
             if draft.entryId != nil {
                 Section {
                     Button("Delete lift", role: .destructive) { isDeleting = true }

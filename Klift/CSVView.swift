@@ -30,7 +30,7 @@ struct CSVView: View {
                 Button("Export lifts", systemImage: "square.and.arrow.up") { Task { export = await model.exportLifts().map(CSVFile.init) } }
             } footer: {
                 Note {
-                    Text("One row per set. The file can be imported again as it is.")
+                    Text("You can import this file again as it is.")
                 }
             }
             Section {
@@ -82,7 +82,7 @@ struct CSVView: View {
         }
         if !report.missingExercises.isEmpty {
             Text("Klift doesn't know: \(report.missingExercises.joined(separator: ", ")). Rename them in the file to Klift's names, or create them.")
-            Toggle("Create them as my own exercises", isOn: $createsMissing)
+            Toggle("Add them as new exercises", isOn: $createsMissing)
         }
         Button("Import", systemImage: "square.and.arrow.down") { Task { await save() } }.fontWeight(.semibold).disabled(!report.canImport(creatingMissing: createsMissing))
     }

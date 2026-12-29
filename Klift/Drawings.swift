@@ -12,6 +12,8 @@ final class Drawings: NSObject, WKScriptMessageHandler {
     @ObservationIgnored private var view: WKWebView?
     private let folder = URL.cachesDirectory.appending(path: "drawings")
     private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    /// Raise it when the drawing code below changes, so the kept pictures are made again.
+    private let version = "2"
 
     override private init() {
         super.init()
@@ -22,7 +24,7 @@ final class Drawings: NSObject, WKScriptMessageHandler {
 
     func update(_ exercises: [Exercise], from web: URL) {
         let last = UserDefaults.standard.double(forKey: "drawingsDate")
-        let isUpdated = UserDefaults.standard.string(forKey: "drawingsBuild") != build
+        let isUpdated = UserDefaults.standard.string(forKey: "drawingsBuild") != "\(build) \(version)"
         guard view == nil, isUpdated || Date.now.timeIntervalSince1970 - last > 86_400 || pictures.isEmpty else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let config = WKWebViewConfiguration()
@@ -36,7 +38,7 @@ final class Drawings: NSObject, WKScriptMessageHandler {
         guard let body = message.body as? [String: String], let name = body["name"] else {
             if message.body as? Bool == true {
                 UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "drawingsDate")
-                UserDefaults.standard.set(build, forKey: "drawingsBuild")
+                UserDefaults.standard.set("\(build) \(version)", forKey: "drawingsBuild")
             }
             view?.configuration.userContentController.removeAllScriptMessageHandlers()
             view = nil // done, or no connection: another time
@@ -55,13 +57,22 @@ final class Drawings: NSObject, WKScriptMessageHandler {
         <!doctype html><script type="module">
         const say = x => webkit.messageHandlers.picture.postMessage(x), made = new Map(), real = window.matchMedia.bind(window);
         window.matchMedia = q => q.includes('reduced-motion') ? { matches: true, addEventListener() {} } : real(q);
+        // Every lift as large as it can be: some drawings are half empty
+        const cropped = c => {
+          const n = c.width, { data } = c.getContext('2d').getImageData(0, 0, n, n); let l = n, t = n, r = -1, b = -1;
+          for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (data[(y * n + x) * 4 + 3] > 12) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+          if (r < 0) return c;
+          const w = r - l + 1, h = b - t + 1, k = n / Math.max(w, h), out = document.createElement('canvas'); out.width = out.height = n;
+          out.getContext('2d').drawImage(c, l, t, w, h, (n - w * k) / 2, (n - h * k) / 2, w * k, h * k);
+          return out;
+        };
         const png = async svg => {
           const s = svg.cloneNode(true), [, , w, h] = s.getAttribute('viewBox').split(/[ ,]+/).map(Number), k = 264 / Math.max(w, h);
           s.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); s.setAttribute('width', w * k); s.setAttribute('height', h * k);
           const image = new Image(); image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(s)); await image.decode();
           const c = document.createElement('canvas'); c.width = c.height = 264;
           c.getContext('2d').drawImage(image, (264 - w * k) / 2, (264 - h * k) / 2, w * k, h * k);
-          return c.toDataURL('image/png').split(',')[1];
+          return cropped(c).toDataURL('image/png').split(',')[1];
         };
         try {
           const { moveOf, drawMove } = await import('/moves.js');

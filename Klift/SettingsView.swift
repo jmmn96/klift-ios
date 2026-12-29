@@ -11,23 +11,18 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Bar", selection: $bar) { ForEach([20.0, 15, 10], id: \.self) { Text("\(Int($0)) kg").tag($0) } }
-                } footer: {
-                    Note {
-                        Text("Used to work out the plates on each side.")
-                    }
+                    Picker("Bar weight", selection: $bar) { ForEach([20.0, 15, 10], id: \.self) { Text("\(Int($0)) kg").tag($0) } }
                 }
                 if let log = model.log {
                     Section {
-                        Button { isChangingHelp = true } label: { LabeledContent("Your training", value: log.profile?.level.name ?? "Not set up").foregroundStyle(Color.primary) }
-                    } footer: {
-                        Note {
-                            Text("Weights only, weights and runs, or runs planned for you.")
-                        }
+                        Button { isChangingHelp = true } label: { LabeledContent("Training", value: log.profile?.level.name ?? "Not set up").foregroundStyle(Color.primary) }
                     }
                     if log.showsRuns { HealthSection() }
                 }
-                Section { NavigationLink("Export and import lifts") { CSVView() } }
+                Section {
+                    NavigationLink("Export and import lifts") { CSVView() }
+                    NavigationLink("How Klift counts") { CountingView() }
+                }
                 Section {
                     Button("Sign out", role: .destructive) { isSigningOut = true }
                         .confirmationDialog("Sign out of Klift?", isPresented: $isSigningOut, titleVisibility: .visible) {

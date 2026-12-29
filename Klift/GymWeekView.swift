@@ -1,17 +1,44 @@
 import KliftKit
 import SwiftUI
 
-/// The way to the gym week, in Calendar and on Today. It says when there is something to do.
-struct GymWeekLink: View {
+/// "Coming up" with what you can do about it in a menu, so the list has only plans (klift ADR 0061).
+struct ComingUpHeader: View {
     @Environment(AppModel.self) private var model
     let log: Log
+    let onAdd: () -> Void
+    let onOpen: (Route) -> Void
 
     var body: some View {
-        if log.gymWeek != nil {
-            NavigationLink(value: Route.gymWeek) {
-                Label(log.gymDays.isEmpty ? "Plan my gym week" : log.wantsNewGymWeek(now: model.now) ? "Four weeks done: new exercises?" : "My gym week", systemImage: "dumbbell")
+        HStack {
+            Text("Coming up")
+            Spacer()
+            Menu {
+                if log.hasSchedule { Button("Add to schedule", systemImage: "calendar.badge.plus", action: onAdd) }
+                if log.showsRuns { Button("Log a run", systemImage: "figure.run") { model.runDraft = RunDraft(today: calendarDay(.now)) } }
+                if log.gymWeek != nil { Button(log.gymDays.isEmpty ? "Plan gym week" : "Gym week", systemImage: "dumbbell") { onOpen(.gymWeek) } }
+                if log.plansRuns { Button(log.hasRunPlan(now: .now) ? "Plan runs again" : "See the runs Klift proposes", systemImage: "calendar") { onOpen(.runPlan) } }
+            } label: {
+                Image(systemName: "plus").fontWeight(.semibold).frame(width: 44, height: 44).contentShape(.rect)
             }
+            .menuStyle(.button).buttonStyle(.plain)
+            .padding(.vertical, -10).padding(.trailing, -12)
+            .accessibilityLabel("Plan or log")
         }
+    }
+}
+
+/// Only what asks for something: nothing is planned yet, or the four weeks are over. The rest is in the menu.
+struct PlanningRows: View {
+    @Environment(AppModel.self) private var model
+    let log: Log
+    let isEmpty: Bool
+
+    var body: some View {
+        if log.gymWeek != nil, log.wantsNewGymWeek(now: model.now) || (isEmpty && log.gymDays.isEmpty) {
+            NavigationLink(value: Route.gymWeek) { Label(log.gymDays.isEmpty ? "Plan gym week" : "Four weeks done: new exercises?", systemImage: "dumbbell") }
+        }
+        if log.plansRuns, !log.hasRunPlan(now: .now) { NavigationLink("See the runs Klift proposes", value: Route.runPlan) }
+        if isEmpty, log.hasSchedule { Text("Nothing planned").foregroundStyle(Color.quiet) }
     }
 }
 
@@ -33,23 +60,23 @@ struct GymWeekView: View {
                 } header: {
                     Text("Every week")
                 } footer: {
-                    Note { Text("These days show in your Calendar and on Today. There you can change, move or skip one date, and the other weeks stay as they are.") }
+                    Note { Text("In the Calendar you can change, move or skip one date. The other weeks stay as they are.") }
                 }
                 if !log.routineGroups.isEmpty {
                     Section {
-                        Button("Let Klift make my routines", systemImage: "wand.and.stars") { isMaking = true }
+                        Button("Suggest routines", systemImage: "list.bullet.rectangle") { isMaking = true }
                     } footer: {
-                        Note { Text("One for each gym day, for four weeks. You see them all before anything is saved.") }
+                        Note { Text("One for each gym day. Nothing is saved before you have seen them.") }
                     }
                 }
             }
         }
         .disabled(model.isBusy)
-        .navigationTitle("My gym week")
+        .navigationTitle("Gym week")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             if days != model.log?.gymDays ?? [] {
-                Button { Task { await model.saveGymWeek(GymWeekBody(days)) } } label: { Text("Save my gym week").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }
+                Button { Task { await model.saveGymWeek(GymWeekBody(days)) } } label: { Text("Save gym week").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }
                     .mainAction().disabled(model.isBusy).padding(.horizontal).padding(.bottom, 8)
             }
         }
@@ -152,14 +179,14 @@ private struct GymWeekMakerView: View {
                     Picker("You have", selection: $setup) { ForEach(RoutineMaker.Setup.allCases) { Text($0.name).tag($0) } }
                     if setup == .gym { Toggle("Dumbbells instead of a barbell", isOn: $noBarbell) }
                     Toggle("One arm or leg at a time", isOn: $oneSided)
-                    Toggle("I'm new to lifting", isOn: $isNew)
+                    Toggle("New to lifting", isOn: $isNew)
                 }
                 ForEach(week?.days ?? []) { section($0) }
                 if week?.days.isEmpty == false {
                     Section {} footer: {
                         Note {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("Take a weight you could lift 2 or 3 more times. Doing the same routines for four weeks lets you see if you get stronger.")
+                                Text("Take a weight you could lift 2 or 3 more times. Keep the same routines for four weeks.")
                                 if log.gymDays.contains(where: { log.routine(of: $0) != nil }) { Text("These take the place of the routines on your gym days. The old ones stay in the Library.") }
                                 Text("This is for healthy adults. With an injury, an illness or a pregnancy, or under 18, ask a professional first.")
                             }
@@ -170,7 +197,7 @@ private struct GymWeekMakerView: View {
             .disabled(model.isBusy)
             .safeAreaInset(edge: .bottom) { if let week, week.days.contains(where: { $0.made != nil }) { accept(week) } }
             .onChange(of: answers, initial: true) { week = GymWeekPlan(days, answers.wish, log: log, now: model.now) }
-            .navigationTitle("Klift makes my gym week")
+            .navigationTitle("Suggest routines")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(model.isBusy) } }
         }
@@ -235,7 +262,7 @@ private struct GymWeekMakerView: View {
             if let problem = model.problem { Problem(problem).padding(12).background(.background, in: .rect(cornerRadius: 12)) }
             Button { Task { if await model.accept(week) { dismiss() } } } label: {
                 VStack(spacing: 2) {
-                    Text("Save my gym week").font(.title3.weight(.semibold))
+                    Text("Save gym week").font(.title3.weight(.semibold))
                     Text(counted(week.days.count { $0.made != nil }, "routine")).font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, minHeight: 40)

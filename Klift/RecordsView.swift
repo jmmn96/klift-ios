@@ -95,7 +95,7 @@ struct LiftRecordsView: View {
                 }
                 .accessibilityElement(children: .combine)
                 if exercise.isBarbell, let top, let load = PlateLoad(total: top.weightKg, bar: bar) { BarView(plates: load.plates) }
-                Text(top.map { "Your record, \(dayText($0.performedOn))" + ($0.rpe.map { " · RPE \(plain($0))" } ?? "") } ?? (exercise.timed ? "Your longest without weight" : "Your best set without weight")).font(.subheadline).foregroundStyle(Color.quiet)
+                Text(top.map { "Record, \(dayText($0.performedOn))" + ($0.rpe.map { " · RPE \(plain($0))" } ?? "") } ?? (exercise.timed ? "Your longest without weight" : "Your best set without weight")).font(.subheadline).foregroundStyle(Color.quiet)
             } else {
                 Text("No records yet").font(.title2.weight(.semibold))
                 Text("They start with the first working set you log.").font(.subheadline).foregroundStyle(Color.quiet)
@@ -112,16 +112,27 @@ struct LiftRecordsView: View {
                 let day = calendarDate(top.performedOn) ?? .now
                 LineMark(x: .value("Day", day), y: .value("kg", top.topWeightKg)).lineStyle(.init(lineWidth: 2.5, lineCap: .round))
                 PointMark(x: .value("Day", day), y: .value("kg", top.topWeightKg)).symbolSize(top.id == tops.last?.id ? 80 : 24)
+                    .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        if top.id == tops.last?.id { board(plain(top.topWeightKg)) }
+                    }
             }
             .chartYScale(domain: .automatic(includesZero: false))
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: textSize.isAccessibilitySize ? 2 : 5)) }
+            .chartXAxis(.hidden)
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
             .chartXScale(range: .plotDimension(startPadding: 6, endPadding: 14)) // or the last dot covers the number next to it
             .frame(height: 170)
-            .padding(.vertical, 8)
+            .padding(.top, 8)
+            .listRowSeparator(.hidden, edges: .bottom)
+            HStack { // two dates, not on the axis: there the last one was cut off
+                Text(tops.first.map { shortDay($0.performedOn) } ?? "")
+                Spacer()
+                if tops.count > 1 { Text(tops.last.map { shortDay($0.performedOn) } ?? "") }
+            }
+            .font(.footnote).foregroundStyle(Color.quiet).padding(.trailing, 40).accessibilityHidden(true)
         } header: {
             Text("Top set of each session")
         } footer: {
-            Note { Text([change.map { $0.gain > 0 ? "Your record: \($0.text)." : "Your record is the \($0.text.lowercased())." }, "\(counted(tops.count, "session")) with this lift."].compactMap(\.self).joined(separator: " ")) }
+            Note { Text([change?.text, counted(tops.count, "session")].compactMap(\.self).joined(separator: " · ")) }
         }
     }
 
@@ -151,7 +162,7 @@ struct LiftRecordsView: View {
         } header: {
             Text("Work per week")
         } footer: {
-            Note { Text("Weight × reps of your working sets, added up. It says how much you did, not how strong you are.") }
+            Note { Text("Weight × reps, without warm-ups") }
         }
     }
 
@@ -192,8 +203,6 @@ struct BestByRepsView: View {
                     if bests.isEmpty { Text("No weighted working sets yet").foregroundStyle(Color.quiet) }
                 } header: {
                     Text(exercise.name)
-                } footer: {
-                    Note { Text("Heaviest working set you have logged for each number of \(exercise.countName). No estimates.") }
                 }
             }
             .navigationTitle("Best weight by \(exercise.countName)")

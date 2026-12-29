@@ -18,6 +18,17 @@ import Testing
         #expect(!timer.isStale(at: after(700)) && timer.isStale(at: after(721)))
     }
 
+    /// Red means "do this now": only the last ten seconds of a rest are red (klift ADR 0061).
+    @Test func endsInTheLastTenSeconds() {
+        var timer = timer()
+        #expect(!timer.isEnding(at: after(0)) && !timer.isEnding(at: after(109)))
+        #expect(timer.isEnding(at: after(110)) && timer.isEnding(at: after(119)))
+        timer.add(15, at: after(115))
+        #expect(!timer.isEnding(at: after(115)))
+        timer.check(at: after(500))
+        #expect(!timer.isEnding(at: after(500))) // over isn't ending
+    }
+
     @Test func zeroSecondsIsNoTimer() { #expect(RestTimer(seconds: 0, label: "", now: noon) == nil) }
 
     @Test func addsAndTakesOffTime() {

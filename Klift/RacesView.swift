@@ -94,7 +94,7 @@ struct RaceRows: View {
     }
 
     private func checked(_ list: RaceList) -> some View {
-        Note { Text("Klift keeps this list by hand and last checked it on \((calendarDate(list.checkedOn) ?? .now).formatted(.dateTime.day().month(.wide).year())). It doesn't have every race, and dates can change: look at the organiser's site before you enter.") }
+        Note { Text("Last checked on \((calendarDate(list.checkedOn) ?? .now).formatted(.dateTime.day().month(.wide).year())). Races can be missing and dates can change: look at the organiser's site before you enter.") }
     }
 }
 
@@ -234,7 +234,7 @@ private struct RaceDetails: View {
             }
             if race.heldOn > calendarDay(.now) {
                 if log.isPlanned(race) { Label("In your plan", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)) }
-                else { choose("Add to my plan", "calendar.badge.plus") { metres in Task { await model.plan(race, metres) } } }
+                else { choose("Add to plan", "calendar.badge.plus") { metres in Task { await model.plan(race, metres) } } }
             } else {
                 choose("Log this race", "square.and.pencil") { model.runDraft = RunDraft(ran: race, $0) }
             }
@@ -285,7 +285,7 @@ struct RaceScores: View {
         } header: {
             Text("Your races")
         } footer: {
-            if !bests.isEmpty { Note { Text("Best times are races you really ran, within 3% of the distance. Klift never works one out from another distance.") } }
+            if !bests.isEmpty { Note { Text("Your fastest race within 3% of the distance.") } }
         }
     }
 }

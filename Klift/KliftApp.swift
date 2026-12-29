@@ -57,7 +57,7 @@ struct CalendarSpot: Equatable {
 }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
+enum Route: Hashable { case counting, session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
 
 /// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037), and one for running for who runs with Klift (klift ADR 0053). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -76,7 +76,7 @@ struct RootView: View {
             } else {
                 TabView(selection: $model.tab) {
                     Tab("Today", systemImage: "figure.strengthtraining.traditional", value: AppTab.today) {
-                        NavigationStack(path: $model.todayPath) { TodayView().routes() }.modifier(RestInset())
+                        NavigationStack(path: $model.todayPath) { TodayView().routes(hasTools: true) }.modifier(RestInset())
                     }
                     Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack(path: $model.calendarPath) { CalendarView().routes() }.modifier(RestInset()) }
                     if model.log?.showsRuns == true {
@@ -150,15 +150,18 @@ private struct LoadingView: View {
 
 private struct Routes: ViewModifier {
     @Environment(AppModel.self) private var model
+    let hasTools: Bool
     @State private var isShowingSettings = false
     @State private var isShowingTimer = false
 
     func body(content: Content) -> some View {
         content
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("Timer", systemImage: "timer") { isShowingTimer = true }
-                    Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
+                if hasTools {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button("Timer", systemImage: "timer") { isShowingTimer = true }
+                        Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
+                    }
                 }
             }
             .sheet(isPresented: $isShowingSettings) { SettingsView() }
@@ -166,6 +169,7 @@ private struct Routes: ViewModifier {
             .refreshable { await model.load() }
             .navigationDestination(for: Route.self) { route in
                 switch route {
+                case .counting: CountingView()
                 case .session(let id): SessionView(id: id)
                 case .exercise(let id): ExerciseView(id: id)
                 case .records(let id): LiftRecordsView(id: id)
@@ -190,6 +194,6 @@ private struct Routes: ViewModifier {
 }
 
 extension View {
-    /// What every tab's first screen has: settings, pull to refresh and the screens it can open.
-    func routes() -> some View { modifier(Routes()) }
+    /// What every tab's first screen has: pull to refresh and the screens it can open. Only Today has the timer and the settings.
+    func routes(hasTools: Bool = false) -> some View { modifier(Routes(hasTools: hasTools)) }
 }

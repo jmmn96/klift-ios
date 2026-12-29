@@ -61,7 +61,7 @@ struct PlanOptions: View {
         Button(workout.body.weeklyOn == nil ? "Change" : "Change this time", systemImage: "pencil", action: onChange)
         // A day of the weekly plan has nothing to delete, only what you changed on this date
         if workout.body.weeklyOn == nil { Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deletePlanned(workout.id) } } }
-        else if !workout.isWeekly { Button("Back to my usual week", systemImage: "arrow.uturn.backward") { Task { await model.deletePlanned(workout.id) } } }
+        else if !workout.isWeekly { Button("Back to the usual week", systemImage: "arrow.uturn.backward") { Task { await model.deletePlanned(workout.id) } } }
     }
 }
 
@@ -187,10 +187,10 @@ struct RunPlanView: View {
                     Section("How this plan is made") {
                         LabeledContent("Starts from", value: "\(kilometres(weekly)) a week")
                         if let longest = goal.longestM { LabeledContent("Longest run", value: kilometres(longest)) }
-                        Text(goal.fromLog == true ? "The distance is the average of your two biggest weeks of the last four. Your longest run is from those weeks too."
-                            : "These are your own answers. Once your log goes back three weeks, Klift uses your real runs.")
+                        Text(goal.fromLog == true ? "From your two biggest weeks of the last four."
+                            : "From your own answers, until your log goes back three weeks.")
                             .font(.subheadline).foregroundStyle(Color.quiet)
-                        Text("Klift uses fixed rules, not AI: a week grows by 10% at most, a long run from 10 km on by 7%, every fourth week is lighter, and hard runs stay away from CrossFit when they can.")
+                        Text("Weeks grow by 10% at most, and every fourth week is lighter.")
                             .font(.subheadline).foregroundStyle(Color.quiet)
                     }
                 }
@@ -208,7 +208,7 @@ struct RunPlanView: View {
                         LabeledContent("Week of \(shortDay(week.monday))", value: kilometres(week.items.reduce(0) { $0 + ($1.body.distanceM ?? 0) }))
                     }
                 }
-                Section { Button("Change my answers", systemImage: "pencil") { isChangingGoal = true } } footer: {
+                Section { Button("Change answers", systemImage: "pencil") { isChangingGoal = true } } footer: {
                     Note {
                         Text(log.hasRunPlan(now: .now) ? "This takes the place of the runs Klift planned from today on. What you planned yourself stays." : "Tap a run to change it, or swipe to remove it. Nothing is saved until you accept.")
                     }
@@ -219,12 +219,12 @@ struct RunPlanView: View {
                 Button("Try again", systemImage: "arrow.clockwise") { Task { await load() } }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .modifier(BottomControls(behind: AnyShapeStyle(.bar)) {
             if let items, !items.isEmpty {
                 Button { Task { await accept(items) } } label: { Text("Accept \(counted(items.count, "run"))").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }
-                    .mainAction().disabled(model.isBusy).padding(.horizontal).padding(.bottom, 8)
+                    .mainAction().disabled(model.isBusy).padding(.horizontal).padding(.vertical, 8)
             }
-        }
+        })
         .navigationTitle("Run plan")
         .navigationBarTitleDisplayMode(.inline)
         .task { if items == nil { await load() } }
@@ -263,7 +263,7 @@ struct RunPlanView: View {
             } footer: {
                 Note {
                     if goal.basedOn == "goal" { Text("From your goal time.") }
-                    else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, open it in Calendar and set its kind to Race." + (goal.estimateS != nil ? " A goal time makes these paces fit your goal." : "")) }
+                    else { Text("From your runs of the last six weeks, read as easy runs. If one was a race, set its kind to Race in the Calendar.") }
                 }
             }
         } else {

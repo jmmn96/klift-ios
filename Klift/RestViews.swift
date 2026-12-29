@@ -133,7 +133,7 @@ struct TimerView: View {
                         if let problem = model.problem { Problem(problem) }
                     } footer: {
                         Note {
-                            Text("Starts when you tick a set, if the exercise has no rest time of its own. Warm-up sets rest 1:00.")
+                            Text("Starts when you tick a set, unless the exercise has its own rest. Warm-up sets rest 1:00.")
                         }
                     }
                 }
