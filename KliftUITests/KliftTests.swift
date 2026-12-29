@@ -1118,7 +1118,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(name.waitForExistence(timeout: 15))
         XCTAssert((name.value as? String ?? "").hasPrefix("klift-20"))
         shot("2 export")
-        app.buttons["DOCPicker.actionButton"].tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'DOCPicker.actionButton' OR label == 'Save'")).firstMatch.tap() // iOS 26 gives it no identifier
         XCTAssert(name.waitForNonExistence(timeout: 10))
 
         // Without a server nothing is deleted, and you stay signed in
