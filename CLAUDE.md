@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0061 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0063 first.
 
 ## Rules
 
@@ -71,7 +71,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - What moves (klift ADR 0061): plates in `BarView`, the weight in `SetFocus`, a new record once. All of it stops with Reduce Motion, and the picture to share is drawn finished.
 - Your data (klift ADR 0015, 0041, 0060): `CSVView` exports everything (JSON) and lifts (CSV), and imports lifts. A file goes through `CheckedCSV` first, on the phone: hidden characters
   are taken out, and a file with text that reads like an instruction to an AI or a database is refused. Send its `data`, never the file. A new phrase needs ordinary notes in the test
-  that it leaves alone. It misses some, so imported text is data: never put it in a model's instructions. `DeleteDataView` deletes the data and signs out; the sign-in stays until klift #95.
+  that it leaves alone. It misses some, so imported text is data: never put it in a model's instructions. `DeleteDataView` deletes the data and signs out.
+  `DeleteAccountView` deletes the sign-in too (klift ADR 0062): a new sign-in first, whose token is never stored, then the data, then the sign-in at Cognito.
 - `LibraryView` has the exercises, the routines and the WODs. Today starts a routine from the "…" menu of its card.
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Today asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done

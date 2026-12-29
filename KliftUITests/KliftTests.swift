@@ -1062,6 +1062,31 @@ final class KliftTests: XCTestCase {
         shot("1 signed out")
     }
 
+    /// Settings, "Delete account" (klift ADR 0062). A local server has no sign-in to delete, so this only sees that nothing is deleted then.
+    /// The sign-in itself is tried by hand, with a throwaway user.
+    @MainActor
+    func testDeleteAccountNeedsASignIn() async throws {
+        try launch()
+        app.navigationBars.buttons["Settings"].tap()
+        scrollTo(app.buttons["Delete account"])
+        shot("1 settings")
+        app.buttons["Delete account"].tap()
+        let word = app.textFields["Type DELETE to confirm"], delete = app.buttons["Sign in and delete"]
+        XCTAssert(app.navigationBars["Delete account"].waitForExistence(timeout: 5))
+        XCTAssertFalse(delete.isEnabled)
+        scrollTo(word)
+        word.tap()
+        word.typeText("DELETE")
+        scrollTo(delete)
+        delete.tap()
+        let problem = any(containing: "can't read")
+        XCTAssert(problem.waitForExistence(timeout: 15))
+        XCTAssert(problem.isHittable) // next to the button
+        shot("2 not deleted")
+        let log = try await send("GET", "bootstrap")
+        XCTAssertFalse((log["entries"] as? [Any] ?? []).isEmpty)
+    }
+
     /// Everything in one file, then everything gone, on the server and on the phone (klift ADR 0041).
     @MainActor
     func testDeleteEverything() async throws {
@@ -1093,7 +1118,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(name.waitForExistence(timeout: 15))
         XCTAssert((name.value as? String ?? "").hasPrefix("klift-20"))
         shot("2 export")
-        app.buttons["DOCPicker.actionButton"].tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'DOCPicker.actionButton' OR label == 'Save'")).firstMatch.tap() // iOS 26 gives it no identifier
         XCTAssert(name.waitForNonExistence(timeout: 10))
 
         // Without a server nothing is deleted, and you stay signed in

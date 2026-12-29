@@ -29,6 +29,31 @@ public actor Account {
         try store.save(signIn)
     }
 
+    /// The token of the sign-in just before the account is deleted: of the same person, who typed the password just now. It can delete the
+    /// sign-in, so it is given back and never stored (klift ADR 0062).
+    public func deletionToken(_ attempt: SignInAttempt, callback: URL) async throws -> String {
+        let code = try attempt.code(from: callback)
+        let token = try await tokens(attempt.config, previous: nil, [
+            "grant_type": "authorization_code", "code": code, "client_id": attempt.clientId,
+            "redirect_uri": SignInAttempt.redirect, "code_verifier": attempt.verifier,
+        ]).accessToken
+        guard let now = Claims(token), let me = try store.load()?.userId, now.sub == me else { throw KliftError.anotherAccount }
+        guard let made = now.iat, let typed = now.auth_time, made - typed < 300 else { throw KliftError.signInFailed("Klift needs a new sign-in for this. Nothing was deleted.") }
+        return token
+    }
+
+    /// The last step, after the data: the sign-in itself, at Cognito, with the user's own token. Three tries: without it the email address stays there.
+    public func deleteSignIn(_ token: String, _ attempt: SignInAttempt) async throws {
+        guard let url = attempt.config.deleteSignIn?.url else { throw KliftError.cannotDeleteAccount }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/x-amz-json-1.1", forHTTPHeaderField: "Content-Type")
+        request.setValue("AWSCognitoIdentityProviderService.DeleteUser", forHTTPHeaderField: "X-Amz-Target")
+        request.httpBody = try JSONEncoder().encode(["AccessToken": token])
+        for _ in 1...3 where (try? await http.send(request))?.status == 200 { return }
+        throw KliftError.signInNotDeleted
+    }
+
     /// A valid access token, refreshed in its last minute. Calls at the same moment share one refresh.
     public func accessToken() async throws -> String {
         if let refreshing { return try await refreshing.value }
@@ -73,7 +98,7 @@ public actor Account {
     }
 
     private func tokens(_ config: SignInConfig, previous: String?, _ fields: [String: String]) async throws -> SavedSignIn {
-        let all = fields.merging(["client_id": config.clientId]) { $1 }
+        let all = ["client_id": config.clientId].merging(fields) { $1 }
         let (body, status) = try await http.send(.form(config.tokenUrl, all))
         guard status == 200 else { throw KliftError.server(status) }
         guard let answer = try? JSONDecoder().decode(TokenAnswer.self, from: body) else { throw KliftError.badAnswer }

@@ -206,6 +206,7 @@ final class AppModel: LiftActions {
                 }
             }
             self.owner = user
+            self.farewell = nil
             self.isSignedIn = true
         }
     }
@@ -1116,6 +1117,34 @@ final class AppModel: LiftActions {
             keepSending()
         }
     }
+
+    /// The log and the sign-in (klift ADR 0062). Nothing goes before the new sign-in. Then the data first: when the sign-in can't be deleted after
+    /// that, it still works, and this can be done again.
+    func deleteAccount(with browser: WebAuthenticationSession) async {
+        guard !isBusy else { return }
+        stopWaiting()
+        var end: (token: String, attempt: SignInAttempt, isApple: Bool)?
+        let isDeleted = await run(needsFresh: false) {
+            guard let saved = try self.store.load() else { throw KliftError.notSignedIn }
+            let attempt = try SignInAttempt(toDelete: saved, config: try await self.api.signInConfig())
+            let callback = try await browser.authenticate(using: attempt.url, callback: .customScheme(SignInAttempt.scheme),
+                                                          preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
+            end = (try await self.account.deletionToken(attempt, callback: callback), attempt, saved.isApple)
+            try await self.api.deleteAccount()
+        }
+        guard isDeleted, let end else {
+            if log != nil { keepSending() }
+            return
+        }
+        var left: String?
+        do { try await account.deleteSignIn(end.token, end.attempt) } catch { left = KliftError.signInNotDeleted.localizedDescription }
+        await signOut()
+        if let left { problem = left } else { farewell = end.isApple ? .apple : .email }
+    }
+
+    /// The account was deleted a moment ago: the sign-in page says so.
+    enum Farewell { case email, apple }
+    private(set) var farewell: Farewell?
 
     func checkImport(_ csv: Data) async -> ImportReport? {
         var report: ImportReport?

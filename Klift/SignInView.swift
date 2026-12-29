@@ -11,6 +11,13 @@ struct SignInView: View {
             Text("Klift").font(.system(size: 52, weight: .bold))
             Text("Your training log.").font(.title3).foregroundStyle(Color.quiet)
             Spacer()
+            if let farewell = model.farewell {
+                Text("Your account is deleted.")
+                if farewell == .apple {
+                    Text("Apple still has Klift on its list of apps you sign in to. [How to remove it](https://support.apple.com/102571)")
+                        .tint(.blue) // a link must look like one
+                }
+            }
             if let problem = model.problem {
                 Problem(problem).font(.callout)
             }
