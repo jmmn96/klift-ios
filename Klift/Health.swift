@@ -7,12 +7,11 @@ enum Health {
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
     /// iOS shows its own screen, once. It doesn't tell the app what was refused: then there are simply no runs.
-    static func ask() async throws {
-        try await store.requestAuthorization(toShare: [], read: [HKObjectType.workoutType(), HKQuantityType(.distanceWalkingRunning)])
-    }
-
-    static func askForSleep() async throws {
-        try await store.requestAuthorization(toShare: [], read: [HKCategoryType(.sleepAnalysis)])
+    static func ask(runs: Bool = false, sleep: Bool = false) async throws {
+        var types: Set<HKObjectType> = []
+        if runs { types.formUnion([HKObjectType.workoutType(), HKQuantityType(.distanceWalkingRunning)]) }
+        if sleep { types.insert(HKCategoryType(.sleepAnalysis)) }
+        try await store.requestAuthorization(toShare: [], read: types)
     }
 
     /// Last night and the two weeks before. Used on this iPhone only.

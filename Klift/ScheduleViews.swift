@@ -8,6 +8,8 @@ struct PlannedRow: View {
     let log: Log
     /// The day in front, for lists of more than one day.
     var day: String?
+    /// Only on Today, where the check-in is.
+    var onCheckIn: (() -> Void)?
 
     var body: some View {
         let plan = workout.body, routine = plan.routineId.flatMap { id in log.routines.first { $0.id == id } }
@@ -19,7 +21,7 @@ struct PlannedRow: View {
                 if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now), races: model.raceList) } }
                 else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
                 else if plan.kind == .other { Button("Log it", systemImage: "square.and.pencil") { model.activityDraft = ActivityDraft(doing: workout, today: calendarDay(.now)) } }
-                PlanOptions(workout: workout) { model.changingPlan = workout }
+                PlanOptions(workout: workout, onCheckIn: onCheckIn) { model.changingPlan = workout }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
             }
@@ -41,9 +43,11 @@ extension Log {
 struct PlanOptions: View {
     @Environment(AppModel.self) private var model
     let workout: PlannedWorkout
+    var onCheckIn: (() -> Void)?
     let onChange: () -> Void
 
     var body: some View {
+        if let onCheckIn, model.checkedIn.has(workout) { Button("Check in again", systemImage: "heart.text.square", action: onCheckIn) }
         if workout.body.kind != .run { Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } } }
         if let log = model.log, workout.body.status == "planned" {
             Menu("Move to another day", systemImage: "calendar") {

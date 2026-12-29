@@ -78,7 +78,7 @@ struct TodayCard: View {
         if let distance = body.distanceM { bigText(kilometres(distance)) }
         let details = [body.pace ?? "", body.stepText, body.notes].filter { !$0.isEmpty }
         if !details.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(details, id: \.self) { Text($0) } } }
-        Button("How are you today?", systemImage: "heart.text.square") { onCheckIn(plan) }.buttonStyle(QuietButton()).accessibilityHint("Checks if today's run fits how you are")
+        if !model.checkedIn.has(plan) { CheckInButton { onCheckIn(plan) }.buttonStyle(QuietButton()) }
         buttons("Log this run", "Log this run", plan) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now), races: model.raceList) }
     }
 
@@ -163,7 +163,7 @@ struct TodayCard: View {
     /// Everything else you can start, and what you can do with the plan.
     private func more(_ plan: PlannedWorkout?) -> some View {
         Menu {
-            if let plan { Section(plan.body.name) { PlanOptions(workout: plan) { model.changingPlan = plan } } }
+            if let plan { Section(plan.body.name) { PlanOptions(workout: plan, onCheckIn: { onCheckIn(plan) }) { model.changingPlan = plan } } }
             if let session = toSave { Section { Button("Save as routine", systemImage: "list.bullet.rectangle") { model.routineDraft = RoutineDraft(from: session, in: log) } } }
             Button("Empty session", systemImage: "plus", action: onEmptySession)
             if !log.routines.isEmpty {

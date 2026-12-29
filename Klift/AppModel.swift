@@ -30,6 +30,10 @@ final class AppModel: LiftActions {
         let kept = UserDefaults.standard.dictionary(forKey: "wentOn") as? [String: Date] ?? [:]
         return Dictionary(uniqueKeysWithValues: kept.compactMap { id, date in UUID(uuidString: id).map { ($0, date) } })
     }
+    /// Which of today's runs you checked in for.
+    var checkedIn = (try? KeptFile<CheckedIn>("checked-in").load()) ?? CheckedIn() {
+        didSet { if checkedIn != oldValue { try? checkedInFile.save(checkedIn) } }
+    }
     /// A new record to show, once the screen it was saved from has closed.
     var celebration: Celebration?
     /// Shown once, right after a session is finished.
@@ -108,6 +112,10 @@ final class AppModel: LiftActions {
     private(set) var readsSleep = UserDefaults.standard.bool(forKey: "readsSleep") {
         didSet { UserDefaults.standard.set(readsSleep, forKey: "readsSleep") }
     }
+    /// A switch for Apple Health was used on this iPhone, or its card on Today was closed. Until then Today asks.
+    private(set) var hasAnsweredHealth = ["healthAnswered", "readsHealth", "readsSleep"].contains(where: UserDefaults.standard.bool) {
+        didSet { UserDefaults.standard.set(hasAnsweredHealth, forKey: "healthAnswered") }
+    }
     private(set) var isReadingHealth = false
     private(set) var healthNote: String?
 
@@ -134,6 +142,8 @@ final class AppModel: LiftActions {
     private let runDrafts = KeptFile<RunDraft>("run-draft")
     private let activityDrafts = KeptFile<ActivityDraft>("activity-draft")
     private let raceFile = KeptFile<RaceList>("races")
+    private let healthFile = KeptFile<HealthChoice>("health-choice")
+    private let checkedInFile = KeptFile<CheckedIn>("checked-in")
     private let reminderFile = KeptFile<[RaceReminder]>("race-reminders")
 
     init() {
@@ -179,7 +189,9 @@ final class AppModel: LiftActions {
             let saved = try store.load()
             // The app was closed between a new sign-in and the clearing that goes with it. No owner yet: an update of the app.
             if let user = saved?.userId, user != owner {
+                let health = try? healthFile.load()
                 if owner != nil { try clearPhone() }
+                restore(health, for: user)
                 owner = user
             }
             isSignedIn = saved != nil
@@ -205,12 +217,13 @@ final class AppModel: LiftActions {
                                                           preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
             try await self.account.finish(attempt, callback: callback)
             // After a refused refresh token, what was being written waits here for the same person, and for nobody else.
-            let user = try self.store.load()?.userId
+            let user = try self.store.load()?.userId, health = try? self.healthFile.load()
             if user == nil || user != self.owner {
                 do { try self.clearPhone() } catch {
                     try? await self.account.signOut()
                     throw error
                 }
+                self.restore(health, for: user)
             }
             self.owner = user
             self.farewell = nil
@@ -219,8 +232,8 @@ final class AppModel: LiftActions {
     }
 
     /// Also while something waits for an answer, such as a database that is waking: that stops first, or its answer would
-    /// come in after the phone is cleared.
-    func signOut() async {
+    /// come in after the phone is cleared. Your choice about Apple Health waits for you, unless your data was deleted.
+    func signOut(isDeleted: Bool = false) async {
         stopWaiting() // first: who waits for one of these is not stopped by being cancelled itself
         await account.stopRefreshing()
         while let working {
@@ -228,12 +241,25 @@ final class AppModel: LiftActions {
             _ = await working.value
         }
         await run(needsFresh: false) {
+            let health = isDeleted ? nil : self.owner.map {
+                HealthChoice(user: $0, runs: self.readsHealth, sleep: self.readsSleep, isAnswered: self.hasAnsweredHealth, deletedRuns: UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? [])
+            }
             try self.clearPhone()
+            try self.healthFile.save(health)
             try await self.account.signOut()
             self.owner = nil
             UserDefaults.standard.removeObject(forKey: "localServer") // debug builds only
             self.showSignIn()
         }
+    }
+
+    /// The same person is back: Apple Health is as they left it. For anyone else it is deleted.
+    private func restore(_ health: HealthChoice?, for user: String?) {
+        if let mine = health?.for(user) {
+            (readsHealth, readsSleep, hasAnsweredHealth) = (mine.runs, mine.sleep, mine.isAnswered)
+            UserDefaults.standard.set(mine.deletedRuns, forKey: "deletedHealthRuns")
+        }
+        try? healthFile.save(nil)
     }
 
     /// Whose work is on this phone. It stays when the sign-in ends by itself, so that only the same person gets the drafts back.
@@ -254,6 +280,9 @@ final class AppModel: LiftActions {
         try unsentFile.save(nil)
         try raceFile.save(nil)
         try reminderFile.save(nil)
+        checkedIn = CheckedIn()
+        try checkedInFile.save(nil)
+        try healthFile.save(nil)
         try copies.clear()
         (raceReminders, raceList, racesAskedOn) = ([], nil, nil)
         RaceAlerts.shared.clear()
@@ -261,8 +290,8 @@ final class AppModel: LiftActions {
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
         wodReading?.cancel()
         (readingWod, unreadableWod) = (nil, nil)
-        (readsHealth, readsSleep, healthNote) = (false, false, nil)
-        for key in ["readsHealth", "readsSleep", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport"] { UserDefaults.standard.removeObject(forKey: key) }
+        (readsHealth, readsSleep, hasAnsweredHealth, healthNote) = (false, false, false, nil)
+        for key in ["readsHealth", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
         RestClock.shared.show(nil)
     }
@@ -1061,12 +1090,26 @@ final class AppModel: LiftActions {
         }
     }
 
+    /// From the card on Today: runs and sleep, with one question of iOS.
+    func turnOnHealth() async {
+        healthNote = nil
+        do {
+            try await Health.ask(runs: true, sleep: true)
+            (readsHealth, readsSleep, hasAnsweredHealth) = (true, true, true)
+            await readHealth()
+        } catch {
+            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+        }
+    }
+
+    func leaveHealthOff() { hasAnsweredHealth = true }
+
     func setReadsHealth(_ on: Bool) async {
         healthNote = nil
-        guard on else { return readsHealth = false }
+        guard on else { return (readsHealth, hasAnsweredHealth) = (false, true) }
         do {
-            try await Health.ask()
-            readsHealth = true
+            try await Health.ask(runs: true)
+            (readsHealth, hasAnsweredHealth) = (true, true)
             await readHealth()
         } catch {
             healthNote = "Apple Health can't be used: \(error.localizedDescription)"
@@ -1075,10 +1118,10 @@ final class AppModel: LiftActions {
 
     func setReadsSleep(_ on: Bool) async {
         healthNote = nil
-        guard on else { return readsSleep = false }
+        guard on else { return (readsSleep, hasAnsweredHealth) = (false, true) }
         do {
-            try await Health.askForSleep()
-            readsSleep = true
+            try await Health.ask(sleep: true)
+            (readsSleep, hasAnsweredHealth) = (true, true)
         } catch {
             healthNote = "Apple Health can't be used: \(error.localizedDescription)"
         }
@@ -1124,7 +1167,7 @@ final class AppModel: LiftActions {
         guard !isBusy else { return }
         stopWaiting()
         if await run(needsFresh: false, { try await self.api.deleteAllData() }) {
-            await signOut()
+            await signOut(isDeleted: true)
         } else if log != nil {
             keepSending()
         }
@@ -1150,7 +1193,7 @@ final class AppModel: LiftActions {
         }
         var left: String?
         do { try await account.deleteSignIn(end.token, end.attempt) } catch { left = KliftError.signInNotDeleted.localizedDescription }
-        await signOut()
+        await signOut(isDeleted: true)
         if let left { problem = left } else { farewell = end.isApple ? .apple : .email }
     }
 

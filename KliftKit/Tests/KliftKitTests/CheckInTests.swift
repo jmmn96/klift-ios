@@ -25,6 +25,26 @@ private func me(_ change: (inout CheckIn) -> Void) -> CheckIn { var c = CheckIn(
         return log.advice(for: log.planned[0], me, now: tuesday)
     }
 
+    /// Today asks once for each run and day (#111).
+    @Test func asksOnce() throws {
+        let log = try plans([easy, run(2, "2026-12-22", "easy", 4000)]), first = log.planned[0], second = log.planned[1]
+        var checked = CheckedIn()
+        #expect(!checked.has(first))
+        checked.add(first)
+        #expect(checked.has(first) && !checked.has(second))
+        checked.add(second)
+        #expect(checked.has(first) && checked.has(second))
+        #expect(try JSONDecoder().decode(CheckedIn.self, from: JSONEncoder().encode(checked)) == checked) // after the app was closed
+        checked.remove(first)
+        #expect(!checked.has(first) && checked.has(second))
+        // The same run on the next day is a new question, and yesterday's answers go
+        let moved = try plans([run(1, "2026-12-23", "easy", 6000)]).planned[0]
+        checked.add(first)
+        #expect(!checked.has(moved))
+        checked.add(moved)
+        #expect(checked.has(moved) && !checked.has(first))
+    }
+
     /// The mornings of the experiment (helpers/coach.swift), as far as rules can know them. "move" is not possible here: with a long run on
     /// Saturday and CrossFit on Wednesday and Friday, Thursday and Sunday are the free days, and Thursday has a run.
     @Test func theTwentyMornings() throws {

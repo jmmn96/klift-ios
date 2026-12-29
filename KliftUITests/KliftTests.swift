@@ -1079,6 +1079,79 @@ final class KliftTests: XCTestCase {
         XCTAssert(session["ended_at"] is NSNull)
     }
 
+    /// Apple Health is asked about once, and waits for the same person after a sign-out. Someone else is asked again (#112).
+    @MainActor
+    func testAppleHealthIsRemembered() async throws {
+        try await send("PUT", "profile", ["level": "runs", "runs_per_week": 3])
+        let me = "health-\(UUID().uuidString)" // a new person: nothing is answered on this phone
+        app.launchEnvironment["KLIFT_LOCAL_USER"] = me
+        try launch()
+        let ask = app.staticTexts["Use Apple Health?"]
+        func open(as user: String) {
+            app.terminate()
+            app.launchEnvironment["KLIFT_LOCAL_USER"] = user
+            app.launch()
+            XCTAssert(app.tabBars.buttons["Today"].waitForExistence(timeout: 20))
+            XCTAssert(app.navigationBars.buttons["Settings"].waitForExistence(timeout: 20))
+        }
+        func signOut() throws {
+            scrollTo(app.buttons["Sign out"])
+            app.buttons["Sign out"].tap()
+            sleep(1)
+            shot("sign out")
+            try XCTUnwrap(app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.last { $0.isHittable }).tap() // the question lies over the list
+            XCTAssert(app.tabBars.buttons["Today"].waitForNonExistence(timeout: 15))
+        }
+        XCTAssert(ask.waitForExistence(timeout: 10))
+        scrollTo(app.buttons["Turn on"])
+        shot("1 asked")
+        app.buttons["Turn on"].tap()
+        // The question of iOS, only the first time on a phone. Another process shows it
+        let sheet = XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService"), all = sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"]
+        if all.waitForExistence(timeout: 8) {
+            all.tap()
+            shot("2 iOS asks")
+            // iOS 27 asks on a second page how much of it
+            func element(_ labels: [String]) -> XCUIElement { sheet.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch }
+            let go = element(["Continue", "Allow"]), everything = element(["All Recorded Data and Future Data"])
+            for _ in 0..<4 where !(go.exists && go.isHittable) { sheet.swipeUp() }
+            go.tap()
+            if everything.waitForExistence(timeout: 4) {
+                everything.tap()
+                element(["Allow"]).tap()
+            }
+        }
+        XCTAssert(ask.waitForNonExistence(timeout: 15))
+
+        app.navigationBars.buttons["Settings"].tap()
+        let runs = app.switches["Read runs from Apple Health"], night = app.switches["Use sleep in the check-in"]
+        XCTAssert(runs.waitForExistence(timeout: 5))
+        XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
+        try signOut()
+
+        open(as: me)
+        XCTAssertFalse(ask.exists)
+        app.navigationBars.buttons["Settings"].tap()
+        XCTAssert(runs.waitForExistence(timeout: 5))
+        XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
+        shot("3 the same person")
+        try signOut()
+
+        open(as: "someone-else")
+        XCTAssert(ask.waitForExistence(timeout: 10))
+        app.navigationBars.buttons["Settings"].tap()
+        XCTAssert(runs.waitForExistence(timeout: 5))
+        XCTAssertEqual([runs.value as? String, night.value as? String], ["0", "0"])
+        shot("4 someone else")
+        app.navigationBars["Settings"].buttons["Done"].tap()
+        // What was kept went with that: the first person is asked again
+        open(as: me)
+        XCTAssert(ask.waitForExistence(timeout: 10))
+        scrollTo(app.buttons["Not now"])
+        app.buttons["Not now"].tap()
+        XCTAssert(ask.waitForNonExistence(timeout: 5))
+    }
+
     /// Sign out works while something waits for a server that says nothing.
     @MainActor
     func testSignOutWhileWaiting() async throws {
@@ -1873,7 +1946,18 @@ final class KliftTests: XCTestCase {
         scrollUpTo(app.buttons["Log this run"])
         XCTAssert(app.staticTexts["Easy run"].waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '7' AND label CONTAINS 'km'")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["How are you today?"].exists) // answered (#111)
         shot("4 changed")
+        // Also after the app was closed. "…" can still open it
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Log this run"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["How are you today?"].exists)
+        app.buttons["Start something else"].tap()
+        XCTAssert(app.buttons["Check in again"].waitForExistence(timeout: 5))
+        shot("6 check in again")
+        app.buttons["Check in again"].tap()
+        XCTAssert(app.navigationBars["How are you today?"].waitForExistence(timeout: 5))
     }
 
     /// Today's run goes to tomorrow: the screen stays to say so, and Today shows it under what is coming up (klift-ios #83).
@@ -1917,7 +2001,7 @@ final class KliftTests: XCTestCase {
             shot("L settings")
             app.navigationBars["Settings"].buttons["Done"].tap()
         }
-        XCTAssert(app.buttons["Not now"].waitForNonExistence(timeout: 5))
+        XCTAssert(app.buttons["Set up"].waitForNonExistence(timeout: 5))
         XCTAssert(!button(startingWith: "See the runs").exists) // this level plans its own week
         scrollTo(app.buttons["Plan or log"])
         app.buttons["Plan or log"].tap()

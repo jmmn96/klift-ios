@@ -32,6 +32,25 @@ public struct CheckIn: Equatable, Sendable {
     public var isVeryShortNight: Bool { sleep.map { $0 < 5 } ?? false }
 }
 
+/// The runs of one day that you already checked in for, so Today doesn't ask twice (klift-ios #111). Not what you answered, and not what was decided:
+/// that is not kept (klift ADR 0038). A run on another day is asked about again, also the same one after a move.
+public struct CheckedIn: Codable, Equatable, Sendable {
+    private var day = ""
+    private var runs: Set<UUID> = []
+
+    public init() {}
+
+    public func has(_ workout: PlannedWorkout) -> Bool { day == workout.body.plannedOn && runs.contains(workout.id) }
+
+    public mutating func add(_ workout: PlannedWorkout) {
+        if day != workout.body.plannedOn { (day, runs) = (workout.body.plannedOn, []) }
+        runs.insert(workout.id)
+    }
+
+    /// After Undo.
+    public mutating func remove(_ workout: PlannedWorkout) { if has(workout) { runs.remove(workout.id) } }
+}
+
 /// What can happen to today's run. It never gets longer, faster or harder.
 public enum RunChange: Hashable, Sendable {
     case keep

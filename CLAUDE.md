@@ -11,6 +11,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   Sign-out clears the phone, then revokes the refresh token (ADR 0017).
 - What is kept on the phone belongs to one person (`AppModel.owner`). When a sign-in ends by itself, the drafts wait for the same person; a sign-in
   by anyone else clears them first. Something new that is kept goes in `AppModel.clearPhone()`.
+  One thing outlives a sign-out: `HealthChoice` (klift ADR 0066), for the same person only. Deleting the data or the account deletes it too.
 - Being offline or a server error never signs the user out. Only a refused refresh token does.
 - Product rules come from `klift`: kg everywhere, records are real rep maxes, warm-up sets don't count.
 - No third-party packages so far. Adding one needs a reason and an ADR.
@@ -106,8 +107,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   on, and warns when the goal time is too fast. Its estimate is for planning only: never show it as a record.
 - The check-in ("How are you today?", klift ADR 0038): `CheckIn.swift` decides by fixed rules, and only for today's run. `FeelingReader` is Apple's
   on-device model: it only turns words into the answers one can tap, and the app lists them first. Sleep, answers and words are never stored or
-  sent. Its first page is short on purpose: the rest is in "Sleep, gym and time". After a change it stays open and says what it did, with Undo. After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
-- Apple Health: `Health.swift` reads running workouts, only after the user turns it on, and writes nothing. `Log.missing` decides what
+  sent. Its first page is short on purpose: the rest is in "Sleep, gym and time". After a change it stays open and says what it did, with Undo.
+  Today asks once: `CheckedIn` keeps the day and the ids of the runs, and nothing else; after that it is "Check in again" in "…". After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
+- Apple Health: `Health.swift` reads running workouts, only after the user turns it on, and writes nothing. `HealthCard` on Today asks once on each iPhone. `Log.missing` decides what
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
 - `Drawings` keeps still pictures of the lifts, made once a day, and after an update, by the web app's drawing code. Every built-in exercise has one (klift ADR 0049). `LiftPicture` shows one, or nothing.
