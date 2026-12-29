@@ -94,7 +94,23 @@ extension LiftDraft {
     }
 }
 
+private extension [PlannedSets] {
+    /// The reps of the heaviest planned set. Nil when a weight is typed in: then nothing comes from last time.
+    var asked: Int? {
+        let work = filter { !$0.isWarmup }
+        return work.allSatisfy { $0.weightKg == nil } ? work.map(\.reps).min() : nil
+    }
+}
+
+private extension LiftDraft {
+    mutating func clearWeights() {
+        for i in sets.indices where sets[i].isSuggested && !sets[i].isWarmup { sets[i].weight = "" }
+    }
+}
+
 private extension Entry {
+    /// The reps of the working sets at the heaviest weight. Empty without weight.
+    var topReps: [Int] { topWork > 0 ? sets.filter { !$0.isWarmup && $0.weightKg == topWork }.map(\.reps) : [] }
     var topWork: Double { sets.filter { !$0.isWarmup }.map(\.weightKg).max() ?? 0 }
     /// The working sets of each side, in order. One list when it was logged without sides.
     var lanes: [[LiftSet]] {
@@ -113,8 +129,27 @@ extension Log {
     /// Picks an exercise in the draft and fills in its next step. Everything that shows or logs a planned lift uses this, so
     /// they all have the same numbers.
     public func pick(_ exercise: Exercise, planned: [PlannedSets] = [], in draft: inout LiftDraft, on day: String) {
-        let history = history(exercise.id, before: session(draft.sessionId))
+        let all = history(exercise.id, before: session(draft.sessionId)), alike = like(planned, all, exercise, on: day), history = alike ?? all
         draft.pick(exercise, lastTime: history.first, planned: planned)
-        draft.takeNextStep(history, planned: planned, on: day)
+        if alike == nil, let last = history.first, Self.isTooLight(last, for: planned, exercise) { draft.clearWeights() } else { draft.takeNextStep(history, planned: planned, on: day) }
+    }
+
+    /// The sessions with about as many reps as the plan asks for, when the last of them is from the last six weeks (klift ADR 0065): 10 reps on Monday
+    /// say little about 5 on Thursday. Nil when there are none.
+    private func like(_ planned: [PlannedSets], _ history: [Entry], _ exercise: Exercise, on day: String) -> [Entry]? {
+        guard let asked = planned.asked, !exercise.timed, let now = calendarDate(day) else { return nil }
+        let alike = history.filter { $0.topReps.contains { (asked - 2...asked + 3).contains($0) } }
+        return alike.first.flatMap { $0.performedOn >= calendarDay(now, addingDays: -42) ? alike : nil }
+    }
+
+    /// A heavy set (7 reps at most) after a session with many more: that weight would be far too light, and only you know the right one.
+    private static func isTooLight(_ last: Entry, for planned: [PlannedSets], _ exercise: Exercise) -> Bool {
+        guard let asked = planned.asked, asked <= RoutineGroup.heavyReps, !exercise.timed, let fewest = last.topReps.min() else { return false }
+        return fewest > asked + 3
+    }
+
+    /// The lift the numbers of this draft come from: for a plan not always the last one.
+    public func source(of draft: LiftDraft, before session: TrainingSession) -> Entry? {
+        draft.basedOn.flatMap { id in entries.first { $0.id == id } } ?? draft.exercise.flatMap { lastTime($0.id, before: session) }
     }
 }

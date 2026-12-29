@@ -82,6 +82,45 @@ private func text(_ draft: LiftDraft) -> String { (draft.sets.map { "\($0.weight
         #expect(try text(draft(squat, [three(120, 3)], plan: [plan(3, 10)])) == "×10 ×10 ×10 same") // says nothing about ten reps
     }
 
+    /// The same lift with 10 reps on one day and 5 on another (klift ADR 0065).
+    @Test func aPlanFollowsTheSessionWithAboutAsManyReps() throws {
+        let ten = three(80, 10), five = three(100, 5)
+        #expect(try text(draft(squat, [five, ten], plan: [plan(3, 5)])) == "102.5×5 102.5×5 102.5×5 +2.5 kg")
+        #expect(try text(draft(squat, [ten, five], plan: [plan(3, 10)])) == "82.5×10 82.5×10 82.5×10 +2.5 kg")
+        #expect(try text(draft(squat, [five, ten])) == "82.5×10 82.5×10 82.5×10 +2.5 kg") // without a plan: the last one, as before
+        // missed reps are counted over those sessions only
+        let short = [set(100, 5), set(100, 5), set(100, 4)]
+        #expect(try text(draft(squat, [short, ten, short, ten, short, ten], plan: [plan(3, 5)])) == "90×5 90×5 90×5 −10 kg")
+        // one set to the limit at the end is still a session of 5
+        #expect(try text(draft(squat, [[set(100, 5), set(100, 5), set(100, 9)]], plan: [plan(3, 5)])).hasSuffix("+2.5 kg"))
+        #expect(try text(draft(squat, [three(100, 8)], plan: [plan(3, 5)])).hasPrefix("102.5×5"))
+    }
+
+    @Test func aHeavySetDoesNotGetALightWeight() throws {
+        #expect(try text(draft(squat, [three(80, 10)], plan: [plan(3, 5)])) == "×5 ×5 ×5 same")
+        #expect(try text(draft(squat, [three(80, 9)], plan: [plan(3, 5)])) == "×5 ×5 ×5 same")
+        #expect(try text(draft(squat, [three(60, 15)], plan: [plan(3, 10)])).hasPrefix("62.5×10")) // only for few reps
+        #expect(try text(draft(squat, [[set(60, 5, warmup: true)] + three(80, 10)], plan: [plan(1, 5, warmup: true), plan(3, 5)])) == "60×5 ×5 ×5 ×5 same")
+        #expect(try text(draft(squat, [three(80, 10)], plan: [plan(3, 5, 95)])) == "95×5 95×5 95×5 same") // typed into the routine
+        #expect(try text(draft(pullUp, [three(0, 12)], plan: [plan(3, 5)])) == "×5 ×5 ×5 same")
+    }
+
+    @Test func aSessionFromLongAgoSaysLess() throws {
+        for (day, expected) in [("2026-11-14", "100×5 100×5 100×5 same"), ("2026-11-12", "×5 ×5 ×5 same")] { // 41 and 43 days: about as many reps, or too light
+            let log = try log([entry(1, in: monday, on: day, squat, three(100, 5)), entry(2, in: UUID().uuidString, on: "2026-12-20", squat, three(80, 10))])
+            var draft = LiftDraft(sessionId: UUID(uuidString: today)!)
+            log.pick(log.exercises[1], planned: [plan(3, 5)], in: &draft, on: "2026-12-25")
+            #expect(text(draft) == expected, "\(day)")
+        }
+    }
+
+    @Test func itSaysWhichSessionTheNumbersAreFrom() throws {
+        let log = try log([entry(1, in: monday, on: "2026-12-18", squat, three(100, 5)), entry(2, in: UUID().uuidString, on: "2026-12-20", squat, three(80, 10))])
+        let session = log.session(UUID(uuidString: today)!)!
+        #expect(log.source(of: log.planned(log.exercises[1], lines: [plan(3, 5)], in: session), before: session)?.performedOn == "2026-12-18")
+        #expect(log.source(of: log.planned(log.exercises[1], lines: [], in: session), before: session)?.performedOn == "2026-12-20")
+    }
+
     @Test func warmUpsAndLighterSetsStay() throws {
         let lift = try draft(squat, [[set(60, 5, warmup: true), set(100, 5), set(110, 3), set(90, 8)]])
         #expect(text(lift) == "60×5 100×5 112.5×3 90×8 +2.5 kg" && lift.sets.map(lift.hasStep) == [false, false, true, false])

@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0063 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0065 first.
 
 ## Rules
 
@@ -33,6 +33,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   only follows from last time when that set had about as many reps (klift ADR 0047).
 - On top of that comes the next step (klift ADR 0058): `NextStep.swift`. The web app doesn't have it. Fill in a lift with `Log.pick(_:planned:in:on:)` or `Log.planned`, never with
   `LiftDraft.pick` alone, or Today, the session and the lift show different numbers. `StepNote` shares its line with "Set 2 of 4": there is no height for a second one.
+- A plan takes its numbers from the last session (six weeks) with about as many reps (klift ADR 0065), not always the last one: show it with `Log.source(of:before:)`, never `lastTime`.
+  7 planned reps or fewer never get the weight of a much lighter set: it stays empty.
+- `Log.toDo(on:)` and `upcoming` put a session for the legs (`isForLegs`: 4 working sets, the same rule as on the server) before an easy run; a long or hard run stays first (klift ADR 0064).
 - Today (`TodayView`) opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
   today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
 - An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
@@ -50,6 +53,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   about strength and the second about how much you did: never mix them, and never call work a record.
 - "Suggest a routine" (klift ADR 0047): `RoutineMaker.swift` makes it by fixed rules from `log.routineGroups`, the server's list. `RoutineMakerView` only shows
   it: Edit opens it in the routine editor, Start now saves it and opens the session. Nothing is saved before that. `last` in the list are muscles that go at the end.
+  "Heavy legs" (klift ADR 0065) is a group with 5 reps, for people who run: `RoutineGroup.isHeavy`. Never for someone new, and never together with Legs.
   `RoutineMaker.choices` gives up to eight for the same answers (klift ADR 0050), always the same ones: `Dice`, never `shuffled()`. Open it with
   `model.isMakingRoutine`, from Today and from Library.
   `routine-groups.json` in the tests is that list: make it again when the list changes.

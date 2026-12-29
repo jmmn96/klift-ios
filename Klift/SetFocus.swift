@@ -96,7 +96,7 @@ struct SetFocus: View {
     }
 
     private var lastTime: String {
-        guard let log = model.log, let session = log.session(draft.sessionId), let last = log.lastTime(exercise.id, before: session) else {
+        guard let log = model.log, let session = log.session(draft.sessionId), let last = log.source(of: draft, before: session) else {
             return "Nothing logged before this"
         }
         return "\(dayText(last.performedOn)): \(last.summary)"

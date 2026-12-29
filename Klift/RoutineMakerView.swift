@@ -97,7 +97,9 @@ struct RoutineMakerView: View {
     }
 
     @ViewBuilder private func result(_ made: RoutineMaker) -> some View {
-        if !made.tooFew.isEmpty {
+        if made.isTooEarly {
+            Section { Label("Heavy legs is for when you know these lifts. Start with Legs.", systemImage: "info.circle") }
+        } else if !made.tooFew.isEmpty {
             Section { Label("There are too few exercises for \(names(made.tooFew)) with \(setup.name.lowercased()).", systemImage: "info.circle") }
         }
         if !made.items.isEmpty {
@@ -128,7 +130,8 @@ struct RoutineMakerView: View {
                         ForEach(made.trainedLately, id: \.muscle) { muscle, sets in
                             Text("\(muscle.name) had \(plain(sets)) sets in the last 7 days, so this has fewer.")
                         }
-                        Text("Take a weight you could lift 2 or 3 more times. For growth, train a muscle about twice a week.")
+                        if isHeavy { Text("Warm up with lighter sets first. Take a weight you could lift 2 more times. Runners who did this 2 or 3 times a week used a little less energy at the same pace.") }
+                        else { Text("Take a weight you could lift 2 or 3 more times. For growth, train a muscle about twice a week.") }
                         Text("Start now also saves it under Routines, and next time you get another one first. Edit lets you change everything.")
                         Text("This is for healthy adults. With an injury, an illness or a pregnancy, or under 18, ask a professional first.")
                     }
@@ -137,11 +140,17 @@ struct RoutineMakerView: View {
         }
     }
 
+    private var isHeavy: Bool { log.routineGroups.contains { $0.isHeavy && groups.contains($0.key) } }
+
     private func names(_ groups: [RoutineGroup]) -> String { groups.map { $0.name.lowercased() }.formatted(.list(type: .and).locale(Locale(identifier: "en_GB"))) }
 
     private func chip(_ group: RoutineGroup) -> some View {
         let isOn = groups.contains(group.key)
-        return Button { if isOn { groups.remove(group.key) } else { groups.insert(group.key) } } label: {
+        return Button {
+            if isOn { groups.remove(group.key); return }
+            if group.isHeavy { groups.remove("legs") } else if group.key == "legs" { groups.subtract(log.routineGroups.filter(\.isHeavy).map(\.key)) } // the same lifts, with other reps
+            groups.insert(group.key)
+        } label: {
             Text(group.name).fontWeight(.semibold).foregroundStyle(isOn ? Color.onAccent : Color.primary)
                 .frame(maxWidth: .infinity, minHeight: 44).background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.tertiary), in: .rect(cornerRadius: 10))
         }

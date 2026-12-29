@@ -232,7 +232,31 @@ extension Log {
 
     /// Still to do on that day, with what repeats every week.
     public func toDo(on day: String) -> [PlannedWorkout] {
-        (planned + weekly(on: day)).filter { $0.body.plannedOn == day && $0.body.status == "planned" && !isDone($0) && isShown($0) }
+        legsFirst((planned + weekly(on: day)).filter { $0.body.plannedOn == day && $0.body.status == "planned" && !isDone($0) && isShown($0) })
+    }
+
+    /// Lifting for the legs goes before an easy run on the same day: they get stronger that way, and the run doesn't suffer. A long or hard run needs
+    /// fresh legs and stays first (klift ADR 0064).
+    func legsFirst(_ day: [PlannedWorkout]) -> [PlannedWorkout] {
+        guard let run = day.firstIndex(where: { $0.body.kind == .run }), !day.contains(where: { $0.body.kind == .run && $0.body.isBig }) else { return day }
+        let legs = day[run...].filter(isForLegs)
+        return legs.isEmpty ? day : day[..<run] + legs + day[run...].filter { !isForLegs($0) }
+    }
+
+    /// From this many working sets on a routine is for the legs, the same as `LEG_DAY_SETS` on the server.
+    private static let legDaySets = 4.0
+
+    /// A gym session with a routine that works the legs. Half a set when they only help, and 3 sets for a WOD or a lift without planned sets.
+    func isForLegs(_ workout: PlannedWorkout) -> Bool {
+        guard workout.body.kind == .gym, let routine = routines.first(where: { $0.id == workout.body.routineId }) else { return false }
+        let legs = MuscleGroup.legs.muscles
+        let sets: Double = routine.items.reduce(0) { sum, item in
+            guard let muscles = item.exerciseId.flatMap(exercise)?.muscles ?? item.wodId.flatMap(wod)?.muscles else { return sum }
+            let share = legs.contains(where: muscles.isPrimary) ? 1.0 : legs.contains(where: muscles.isSecondary) ? 0.5 : 0
+            let planned = item.sets.reduce(0) { $0 + ($1.isWarmup ? 0 : $1.sets) }
+            return sum + share * Double(planned > 0 ? planned : 3)
+        }
+        return sets >= Self.legDaySets
     }
 
     /// Someone with "Weights only" has gym days, but no runs.
