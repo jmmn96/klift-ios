@@ -9,13 +9,25 @@ public struct SavedSignIn: Codable, Equatable, Sendable {
     var config: SignInConfig
 
     /// Whose sign-in this is: the `sub` of the access token. The server checks the token; this only says whose work is on the phone.
-    public var userId: String? {
-        struct Claims: Decodable { let sub: String }
-        let parts = accessToken.split(separator: ".")
+    public var userId: String? { Claims(accessToken)?.sub }
+
+    /// Cognito names someone from Sign in with Apple after it (klift ADR 0063).
+    public var isApple: Bool { Claims(accessToken)?.username?.lowercased().hasPrefix("signinwithapple_") ?? false }
+}
+
+/// What an access token says. Only to compare: the server checks it.
+struct Claims: Decodable {
+    let sub: String
+    var username: String?
+    var iat, auth_time: Double?
+
+    init?(_ token: String) {
+        let parts = token.split(separator: ".")
         guard parts.count == 3 else { return nil }
         let text = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         let whole = text.padding(toLength: (text.count + 3) / 4 * 4, withPad: "=", startingAt: 0)
-        return Data(base64Encoded: whole).flatMap { try? JSONDecoder().decode(Claims.self, from: $0) }?.sub
+        guard let claims = Data(base64Encoded: whole).flatMap({ try? JSONDecoder().decode(Claims.self, from: $0) }) else { return nil }
+        self = claims
     }
 }
 

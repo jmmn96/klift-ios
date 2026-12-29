@@ -253,6 +253,22 @@ public actor API {
         do { _ = try await write("DELETE", "me/data", Optional<String>.none) } catch KliftError.notConfirmed { throw KliftError.deleteNotConfirmed }
     }
 
+    /// Everything, and the server refuses every sign-in from before now (klift ADR 0062). Not through `write`: its small read would be refused
+    /// too when this is sent again. Again is safe, so a database that wakes gets it three times.
+    public func deleteAccount() async throws {
+        for attempt in 1...3 {
+            let status: Int
+            do { status = try await http.send(try await request("me", "DELETE")).status } catch KliftError.noAnswer { throw KliftError.deleteNotConfirmed }
+            switch status {
+            case 200...299: return
+            case 401: throw KliftError.notSignedIn
+            case 500...599: if attempt < 3 { try await wait(.seconds(2)) }
+            default: throw KliftError.server(status)
+            }
+        }
+        throw KliftError.deleteNotConfirmed
+    }
+
     /// A check first, then all or nothing. Lifts that are in the log already are skipped, so trying again is safe.
     public func importLifts(_ csv: Data, isCheck: Bool, createMissing: Bool = false) async throws -> ImportReport {
         try decode(try await write("POST", "import/lifts.csv", query: [.init(name: "dry_run", value: "\(isCheck)"), .init(name: "create_missing", value: "\(createMissing)")],
@@ -396,7 +412,7 @@ public actor API {
         switch error as? KliftError {
         case .refused, .notSignedIn, .offline, .noAnswer, .databaseAsleep, .locked: true // a save without an answer is `notConfirmed`
         case .server: (error as? KliftError)?.isFinal == true
-        case .notConfirmed, .deleteNotConfirmed, .badAnswer, .signInFailed, nil: false
+        case .notConfirmed, .deleteNotConfirmed, .cannotDeleteAccount, .anotherAccount, .signInNotDeleted, .badAnswer, .signInFailed, nil: false
         }
     }
 
