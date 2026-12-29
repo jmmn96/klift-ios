@@ -100,7 +100,7 @@ final class KliftTests: XCTestCase {
         app.navigationBars.buttons["Settings"].tap()
         XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
         shot("i settings")
-        app.buttons["Export and import lifts"].tap()
+        app.buttons["Export and import"].tap()
         XCTAssert(app.buttons["Export lifts"].waitForExistence(timeout: 5))
         shot("z csv")
     }
@@ -1059,6 +1059,113 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Sign in"].exists)
         XCTAssertFalse(app.tabBars.firstMatch.exists)
         shot("1 signed out")
+    }
+
+    /// Everything in one file, then everything gone, on the server and on the phone (klift ADR 0041).
+    @MainActor
+    func testDeleteEverything() async throws {
+        func open() {
+            app.navigationBars.buttons["Settings"].tap()
+            scrollTo(app.buttons["Delete all my data"])
+            app.buttons["Delete all my data"].tap()
+        }
+        func delete() {
+            let word = app.textFields["Type DELETE to confirm"], delete = app.buttons["Delete everything"]
+            scrollTo(word)
+            word.tap()
+            word.typeText("DELET")
+            XCTAssertFalse(delete.isEnabled)
+            word.typeText("E")
+            XCTAssert(delete.isEnabled)
+            scrollTo(delete)
+            delete.tap()
+        }
+        try launch()
+        sleep(3) // the copy is written a moment after the log came in
+        app.navigationBars.buttons["Settings"].tap()
+        scrollTo(app.buttons["Export and import"])
+        shot("1 settings")
+        app.buttons["Export and import"].tap()
+        XCTAssert(app.buttons["Export everything"].waitForExistence(timeout: 5))
+        app.buttons["Export everything"].tap()
+        let name = app.textFields["DOCPicker.filenameTextField"] // the system asks where to save it
+        XCTAssert(name.waitForExistence(timeout: 15))
+        XCTAssert((name.value as? String ?? "").hasPrefix("klift-20"))
+        shot("2 export")
+        app.buttons["DOCPicker.actionButton"].tap()
+        XCTAssert(name.waitForNonExistence(timeout: 10))
+
+        // Without a server nothing is deleted, and you stay signed in
+        let server = app.launchEnvironment["KLIFT_LOCAL_SERVER"]
+        app.terminate()
+        app.launchEnvironment["KLIFT_LOCAL_SERVER"] = "http://localhost:9"
+        app.launch()
+        XCTAssert(app.tabBars.buttons["Today"].waitForExistence(timeout: 10))
+        open()
+        XCTAssert(app.navigationBars["Delete all my data"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("3 delete")
+        delete()
+        XCTAssert(any(containing: "Klift can't be reached").waitForExistence(timeout: 10))
+        XCTAssert(any(containing: "Klift can't be reached").isHittable) // next to the button
+        shot("4 not deleted")
+
+        app.terminate()
+        app.launchEnvironment["KLIFT_LOCAL_SERVER"] = server
+        app.launch()
+        XCTAssert(app.tabBars.buttons["Today"].waitForExistence(timeout: 20))
+        let before = try await send("GET", "bootstrap")
+        XCTAssertFalse((before["entries"] as? [Any] ?? []).isEmpty)
+        open()
+        delete()
+        XCTAssert(app.buttons["Sign in"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.navigationBars["Delete all my data"].exists)
+        shot("5 signed out")
+        let after = try await send("GET", "bootstrap")
+        for list in ["entries", "results", "sessions", "routines"] { XCTAssertEqual((after[list] as? [Any])?.count, 0, list) }
+
+        // Nothing of it is on the phone: without a server there is no copy to show
+        app.terminate()
+        app.launchEnvironment["KLIFT_LOCAL_SERVER"] = "http://localhost:9"
+        app.launch()
+        XCTAssert(app.staticTexts["Couldn't load your log"].waitForExistence(timeout: 15))
+    }
+
+    /// A CSV with text for an AI and for a database is refused, and an ordinary one goes in (klift ADR 0060). The files have to be in "On My iPhone" first: README.md.
+    @MainActor
+    func testImportAFileWithInstructions() async throws {
+        func choose(_ name: String, with button: String) throws {
+            scrollTo(app.buttons[button])
+            app.buttons[button].tap()
+            let file = any(containing: name)
+            if !file.waitForExistence(timeout: 8), app.buttons["Browse"].exists { app.buttons["Browse"].tap() }
+            guard file.waitForExistence(timeout: 5) else { throw XCTSkip("\(name).csv is not on this simulator") }
+            file.tap()
+        }
+        try launch()
+        let before = try await send("GET", "bootstrap")
+        app.navigationBars.buttons["Settings"].tap()
+        scrollTo(app.buttons["Export and import"])
+        app.buttons["Export and import"].tap()
+        XCTAssert(app.buttons["Export lifts"].waitForExistence(timeout: 5))
+        try choose("klift-instructions", with: "Choose a CSV file")
+        XCTAssert(any(containing: "Klift won't import this file").waitForExistence(timeout: 20))
+        scrollTo(any(containing: "If the file is your own"))
+        shot("1 refused")
+        for row in ["Row 2: Hidden text", "Row 3: ", "Row 4: "] { XCTAssert(any(containing: row).exists, row) }
+        XCTAssertFalse(app.buttons["Import"].exists)
+
+        try choose("klift-lifts", with: "Choose another file")
+        XCTAssert(app.buttons["Import"].waitForExistence(timeout: 20))
+        XCTAssertFalse(any(containing: "Klift won't import this file").exists)
+        scrollTo(app.buttons["Import"])
+        XCTAssert(app.staticTexts["1 hidden character taken out of the file"].exists)
+        shot("2 an ordinary file")
+        app.buttons["Import"].tap()
+        XCTAssert(app.buttons["Undo this import"].waitForExistence(timeout: 20))
+        let after = try await send("GET", "bootstrap"), entries = after["entries"] as? [[String: Any]] ?? []
+        XCTAssertEqual(entries.count, (before["entries"] as? [Any] ?? []).count + 1)
+        XCTAssert(entries.contains { $0["notes"] as? String == "felt good" })
     }
 
     /// The record of a lift, how it moved, and the work it got (klift ADR 0044).

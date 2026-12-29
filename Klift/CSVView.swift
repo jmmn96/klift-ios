@@ -2,21 +2,22 @@ import KliftKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct CSVFile: FileDocument {
-    static let readableContentTypes = [UTType.commaSeparatedText]
-    let data: Data
-    init(_ data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+private struct ExportFile: FileDocument {
+    static let readableContentTypes = [UTType.commaSeparatedText, .json]
+    let data: Data, type: UTType, name: String
+    init(_ data: Data, _ type: UTType, name: String) { (self.data, self.type, self.name) = (data, type, name) }
+    init(configuration: ReadConfiguration) throws { self.init(configuration.file.regularFileContents ?? Data(), configuration.contentType, name: "") }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-/// Export and import of lifts (klift ADR 0015). The server reads the file; it says what is wrong before anything is saved.
+/// Export of everything (klift ADR 0041), and export and import of lifts (klift ADR 0015). The server reads the file; it says what is wrong before anything is
+/// saved. Before that, `CheckedCSV` refuses a file with instructions for an AI or a database, on the phone (klift ADR 0060).
 struct CSVView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("lastImport") private var lastImport = Data()
-    @State private var export: CSVFile?
+    @State private var export: ExportFile?
     @State private var isChoosing = false
-    @State private var csv: Data?
+    @State private var csv: CheckedCSV?
     @State private var report: ImportReport?
     @State private var createsMissing = false
     @State private var isUndoing = false
@@ -27,15 +28,29 @@ struct CSVView: View {
             if let problem = model.problem { Problem(problem) }
             if let note { Text(note) }
             Section {
-                Button("Export lifts", systemImage: "square.and.arrow.up") { Task { export = await model.exportLifts().map(CSVFile.init) } }
+                Button("Export everything", systemImage: "square.and.arrow.up") {
+                    Task { export = await model.exportAll().map { ExportFile($0, .json, name: "klift-\(calendarDay(.now)).json") } }
+                }
+            } header: {
+                Text("Export")
             } footer: {
                 Note {
-                    Text("One row per set. The file can be imported again as it is.")
+                    Text("One JSON file with everything Klift stores about you: lifts, WODs, runs, plans, routines, weigh-ins, your own exercises and settings.")
                 }
             }
             Section {
-                Button(report == nil ? "Choose a CSV file" : "Choose another file", systemImage: "folder") { isChoosing = true }
-                if let report { result(report) }
+                Button("Export lifts", systemImage: "square.and.arrow.up") {
+                    Task { export = await model.exportLifts().map { ExportFile($0, .commaSeparatedText, name: "lifts-\(calendarDay(.now)).csv") } }
+                }
+            } footer: {
+                Note {
+                    Text("A CSV file with one row per set. It can be imported again as it is.")
+                }
+            }
+            Section {
+                Button(csv == nil ? "Choose a CSV file" : "Choose another file", systemImage: "folder") { isChoosing = true }
+                if let csv, !csv.findings.isEmpty { refusal(csv.findings) }
+                if let csv, let report { result(report, csv) }
             } header: {
                 Text("Import")
             } footer: {
@@ -60,14 +75,14 @@ struct CSVView: View {
         .navigationTitle("Export and import")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.problem = nil }
-        .fileExporter(isPresented: Binding { export != nil } set: { if !$0 { export = nil } }, document: export, contentType: .commaSeparatedText,
-                      defaultFilename: "lifts-\(calendarDay(.now)).csv") { _ in export = nil }
+        .fileExporter(isPresented: Binding { export != nil } set: { if !$0 { export = nil } }, document: export, contentType: export?.type ?? .json,
+                      defaultFilename: export?.name) { _ in export = nil }
         .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.commaSeparatedText, .plainText]) { choice in
             if case .success(let url) = choice { Task { await check(url) } }
         }
     }
 
-    @ViewBuilder private func result(_ report: ImportReport) -> some View {
+    @ViewBuilder private func result(_ report: ImportReport, _ csv: CheckedCSV) -> some View {
         if report.entries > 0 {
             Text("\(counted(report.entries, "lift")), \(counted(report.sets, "set")) from \(report.firstDate.map(dayText) ?? "") to \(report.lastDate.map(dayText) ?? ""), \(counted(report.exercises, "exercise")), \(counted(report.sessions, "session"))")
                 .fontWeight(.medium)
@@ -84,7 +99,15 @@ struct CSVView: View {
             Text("Klift doesn't know: \(report.missingExercises.joined(separator: ", ")). Rename them in the file to Klift's names, or create them.")
             Toggle("Create them as my own exercises", isOn: $createsMissing)
         }
+        if csv.hidden > 0 { Text("\(counted(csv.hidden, "hidden character")) taken out of the file").foregroundStyle(Color.quiet) }
         Button("Import", systemImage: "square.and.arrow.down") { Task { await save() } }.fontWeight(.semibold).disabled(!report.canImport(creatingMissing: createsMissing))
+    }
+
+    @ViewBuilder private func refusal(_ findings: [CheckedCSV.Finding]) -> some View {
+        Problem("Klift won't import this file. It has text that reads like an instruction to an AI or a database. Nothing was sent.")
+        ForEach(findings.prefix(10)) { Text(verbatim: "Row \($0.row): \($0.text)").font(.subheadline) }
+        if findings.count > 10 { Text("And \(findings.count - 10) more").foregroundStyle(Color.quiet) }
+        Text("If the file is your own, change these rows and choose it again.").foregroundStyle(Color.quiet)
     }
 
     private func check(_ url: URL) async {
@@ -93,12 +116,13 @@ struct CSVView: View {
         defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else { return note = "The file can't be read." }
         guard data.count <= 2_000_000 else { return note = "The file is larger than 2 MB: split it into smaller files." }
-        csv = data
-        report = await model.checkImport(data)
+        let checked = await Task.detached { CheckedCSV(data) }.value
+        csv = checked
+        if let data = checked.data { report = await model.checkImport(data) }
     }
 
     private func save() async {
-        guard let csv, let done = await model.importLifts(csv, creatingMissing: createsMissing) else { return }
+        guard let data = csv?.data, let done = await model.importLifts(data, creatingMissing: createsMissing) else { return }
         if let id = done.importId { lastImport = (try? JSONEncoder().encode(LastImport(id: id, entries: done.entries, day: calendarDay(.now)))) ?? Data() }
         note = "Imported \(counted(done.entries, "lift"))" + (done.createdExercises.isEmpty ? "" : " and \(counted(done.createdExercises.count, "new exercise"))")
         (self.csv, report) = (nil, nil)

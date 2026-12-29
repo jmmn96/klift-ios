@@ -33,6 +33,19 @@ private let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"].f
         #expect(wrong.errors.count == 1 && wrong.errors[0].row == 2)
     }
 
+    /// The server reads what `CheckedCSV` made of a file.
+    @Test func importsWhatWasChecked() async throws {
+        let csv = CheckedCSV(Data("\u{FEFF}date;exercise;weight_kg;reps;notes\r\n2025-03-05;Sna\u{200B}tch;60,5;2;easy\r\n2025-03-05;Snatch;60;many;\r\n".utf8))
+        let report = try await api.importLifts(try #require(csv.data), isCheck: true)
+        #expect(csv.hidden == 1 && report.errors.map(\.row) == [3] && report.missingExercises == [])
+    }
+
+    @Test func exportsEverythingAsJSON() async throws {
+        let file = try await api.exportAll()
+        let all = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
+        #expect(all["klift_export"] as? Int == 1 && all["lift_entries"] is [Any])
+    }
+
     @Test func makesAnExerciseAndChangesItsMuscles() async throws {
         var new = NewExercise(name: "Klift test \(UUID().uuidString.prefix(8))")
         new.muscles.next(.quads)
