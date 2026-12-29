@@ -6,7 +6,7 @@ extension HelpLevel {
         switch self {
         case .lifts: "Weights only"
         case .journal: "Weights and runs"
-        case .runs, .coach: "Klift plans my runs"
+        case .runs, .coach: "Klift plans your runs"
         }
     }
     var detail: String {
@@ -72,7 +72,7 @@ struct HelpForm: View {
             }
             .disabled(model.isBusy)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Your training")
+            .navigationTitle("Training")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -97,7 +97,7 @@ struct HelpForm: View {
             Text("What do you do on which day?")
         } footer: {
             Note {
-                Text("Runs go on your free days first. Long and hard runs stay away from days that make your legs tired, such as CrossFit and HYROX.")
+                Text("Runs go on your free days first. Long and hard runs stay away from CrossFit and HYROX.")
             }
         }
         Section {
@@ -108,7 +108,7 @@ struct HelpForm: View {
             Text("Running")
         } footer: {
             Note {
-                Text("The plan starts at what you run now. You get fewer runs if the distance is too short for them. After three weeks of logging, Klift uses your real runs instead.")
+                Text("The plan starts from this. After three weeks of logging it uses your real runs.")
             }
         }
         Section {
@@ -135,7 +135,7 @@ struct HelpForm: View {
             Text("Goal")
         } footer: {
             Note {
-                if profile.goal.isRace { Text("A goal is optional. It sets your paces. Without it, Klift uses your runs of the last six weeks.") }
+                if profile.goal.isRace { Text("A goal time sets your paces. Without one they come from your runs.") }
             }
         }
     }
@@ -246,10 +246,6 @@ struct HelpCard: View {
                     }
                 }
                 .padding(.vertical, 4)
-            } footer: {
-                Note {
-                    Text("You can change this later in Settings.")
-                }
             }
         }
     }
@@ -263,7 +259,7 @@ struct HealthSection: View {
             Section {
                 Toggle("Read runs from Apple Health", isOn: Binding { model.readsHealth } set: { on in Task { await model.setReadsHealth(on) } })
                     .disabled(model.isReadingHealth)
-                Toggle("Use my sleep in the check-in", isOn: Binding { model.readsSleep } set: { on in Task { await model.setReadsSleep(on) } })
+                Toggle("Use sleep in the check-in", isOn: Binding { model.readsSleep } set: { on in Task { await model.setReadsSleep(on) } })
                 if let note = model.healthNote { Text(note).foregroundStyle(Color.quiet) }
             } footer: {
                 Note {

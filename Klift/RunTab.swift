@@ -83,7 +83,7 @@ private struct RunRows: View {
             ForEach(ahead.prefix(3)) { PlannedRow(workout: $0, log: log, day: dayText($0.body.plannedOn)) }
             if ahead.isEmpty { Text("Nothing planned").foregroundStyle(Color.quiet) }
             if ahead.count > 3 { NavigationLink("All \(ahead.count) planned runs", value: Route.plannedRuns) }
-            if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "wand.and.stars") } }
+            if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
             Button("Plan a run", systemImage: "calendar.badge.plus", action: onPlan)
         }
         Section("Latest runs") {
@@ -203,7 +203,7 @@ struct AllRunsView: View {
                     LabeledContent((calendarDate(month.month + "-01") ?? .now).formatted(.dateTime.month(.wide).year()), value: "\(km(month.runs.reduce(0) { $0 + $1.distanceM })) km")
                 }
             }
-            Section {} footer: { Note { Text("The last 13 months. Races from before that are under Races.") } }
+            Section {} footer: { Note { Text("The last 13 months. Older races are under Races.") } }
         }
         .navigationTitle("All runs")
         .navigationBarTitleDisplayMode(.inline)

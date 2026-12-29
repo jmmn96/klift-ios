@@ -21,6 +21,7 @@ struct WeekView: View {
                 if number <= 0 {
                     comparison(week, TrainingWeek(log, week: number - 1, now: .now))
                     muscles(week, log)
+                    CountingLink()
                 }
             }
             .navigationTitle("Your week")
@@ -52,7 +53,7 @@ struct WeekView: View {
         return Section {
             ForEach(full) { TrainingRows(day: $0, log: log, showsDay: true) }
             if full.isEmpty { Text(number > 0 ? "Nothing planned" : number == 0 ? "Nothing yet this week" : "No training this week").foregroundStyle(Color.quiet) }
-            else if !rest.isEmpty { Text("Rest on \(names.formatted(.list(type: .and)))").foregroundStyle(Color.quiet) }
+            else if !rest.isEmpty { Text(counted(rest.count, "rest day")).foregroundStyle(Color.quiet).accessibilityLabel("Rest on \(names.formatted(.list(type: .and)))") }
             if log.hasSchedule, number >= 0 { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
         } header: {
             HStack(alignment: .firstTextBaseline) {
@@ -91,8 +92,6 @@ struct WeekView: View {
             }
         } header: {
             Text("Compared with the week before")
-        } footer: {
-            if number == 0 { Note { Text("This week is still going.") } }
         }
     }
 
@@ -105,8 +104,7 @@ struct WeekView: View {
     }
 
     private func muscles(_ week: TrainingWeek, _ log: Log) -> some View {
-        let most = max(1, week.groups.first?.sets ?? 1)
-        return Section {
+        Section {
             if let type = log.settings.bodyType, !week.groups.isEmpty {
                 HStack(spacing: 24) {
                     ForEach([true, false], id: \.self) { BodyMap(isMale: type == "male", isFront: $0, work: week.work) { _ in }.allowsHitTesting(false) }
@@ -126,7 +124,7 @@ struct WeekView: View {
                             Text(days).monospacedDigit().foregroundStyle(Color.quiet)
                         }
                     }
-                    ProgressView(value: hit.sets / most).tint(.kliftRed)
+                    ProgressView(value: hit.share).tint(.kliftRed)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(hit.group.name): \(sets) \(days)")
@@ -134,8 +132,6 @@ struct WeekView: View {
             if !week.missed.isEmpty { Text("Not worked: \(week.missed.map { $0.name.lowercased() }.formatted(.list(type: .and)))").foregroundStyle(Color.quiet) }
         } header: {
             Text("Muscles")
-        } footer: {
-            Note { Text("Working sets. A muscle that only helps counts half. A WOD counts as 3 to 6 sets: more when it is long or hard. A run counts for the legs: 1 set for every 30 minutes, 2 when it is hard.") }
         }
     }
 }

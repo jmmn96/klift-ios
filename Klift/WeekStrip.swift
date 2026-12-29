@@ -22,7 +22,7 @@ struct WeekStrip: View {
                 HStack {
                     let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
                     layout {
-                        Text("\(counted(week.trainedDays, "day")) trained this week").fontWeight(.medium)
+                        Text("\(counted(week.trainedDays, "day")) this week").fontWeight(.medium)
                         if !textSize.isAccessibilitySize { Spacer() }
                         Text("\(last.trainedDays) last week").foregroundStyle(Color.quiet)
                     }

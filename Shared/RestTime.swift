@@ -30,7 +30,7 @@ struct RestProgress: View {
                 ProgressView(value: timer.left(at: .now), total: max(1, timer.total))
             }
         }
-        .tint(.kliftRed)
+        .tint(.gray) // a rest isn't red: that means "do this now" (klift ADR 0061)
         .accessibilityHidden(true)
     }
 }

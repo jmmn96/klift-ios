@@ -22,7 +22,7 @@ struct NewExerciseView: View {
                 Toggle("One side at a time", isOn: $new.unilateral)
                 Toggle("Counted in seconds", isOn: $new.timed)
             } footer: {
-                Note { Text("In seconds: for a hold, such as a plank or a wall sit. You can't change it later.") }
+                Note { Text("Seconds are for holds, such as a plank. You can't change this later.") }
             }
             MuscleRows(muscles: $new.muscles)
         }
@@ -56,7 +56,7 @@ struct MuscleRows: View {
             Text("Muscles (optional)")
         } footer: {
             Note {
-                Text("Tap once for primary, twice for secondary. Up to 6 of each. They count on the body map.")
+                Text("Tap once for primary, twice for secondary. Up to 6 of each.")
             }
         }
     }
