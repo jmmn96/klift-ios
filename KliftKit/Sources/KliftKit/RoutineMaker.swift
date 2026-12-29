@@ -19,6 +19,10 @@ public struct RoutineGroup: Codable, Equatable, Identifiable, Sendable {
     /// Counted in seconds: `reps` holds them. Apart, because an app from before would say reps (klift ADR 0052).
     let timed: [Pick]?
     var all: [Pick] { picks + (timed ?? []) }
+    /// Up to here a set needs a heavy weight.
+    static let heavyReps = 7
+    /// Few reps with much weight, for people who run too (klift ADR 0064). It has the same lifts as Legs: one of the two.
+    public var isHeavy: Bool { !all.isEmpty && all.allSatisfy { $0.reps <= Self.heavyReps } }
     public var id: String { key }
 }
 
@@ -79,6 +83,8 @@ public struct RoutineMaker: Equatable, Sendable {
     public private(set) var trainedLately: [(muscle: Muscle, sets: Double)] = []
     /// Chosen groups with too few exercises for this equipment. They are not in the routine.
     public private(set) var tooFew: [RoutineGroup] = []
+    /// "Heavy legs" for someone new: then it isn't about the equipment.
+    public private(set) var isTooEarly = false
     /// Chosen groups with too few one-sided exercises. They get the usual ones.
     public private(set) var notOneSided: [RoutineGroup] = []
 
@@ -157,8 +163,10 @@ public struct RoutineMaker: Equatable, Sendable {
             }
         }
         func oneSided(_ group: RoutineGroup) -> [RoutineGroup.Pick] { usable(group).filter { known[$0.exerciseId]!.unilateral } }
-        let chosen = log.routineGroups.filter { wish.groups.contains($0.key) }
+        // What is heavy comes first, and a lift that is in two groups has the reps of that one
+        let all = log.routineGroups.filter { wish.groups.contains($0.key) }, chosen = all.filter(\.isHeavy) + all.filter { !$0.isHeavy }
         tooFew = chosen.filter { usable($0).count < 2 }
+        isTooEarly = wish.isNew && tooFew.contains(where: \.isHeavy)
         let groups = chosen.filter { usable($0).count >= 2 }
         if wish.oneSided { notOneSided = groups.filter { oneSided($0).count < 2 } }
         guard !groups.isEmpty else { return }
@@ -176,7 +184,7 @@ public struct RoutineMaker: Equatable, Sendable {
                 // The heavier kinds stay before the lighter ones, and the best of them come first more often. Alike exercises are as good as each
                 // other, but one with weights goes before one without: no bodyweight squats in a gym while there is a rack
                 let heavy = Set(all.filter { $0.reps <= 10 }.map(\.pattern))
-                for kind in kinds { place[kind]! += dice.roll() * 3 + (heavy.contains(kind) || heavy.isEmpty ? 0 : 100) }
+                for kind in kinds { place[kind]! += dice.roll() * (group.isHeavy ? 2 : 3) + (heavy.contains(kind) || heavy.isEmpty ? 0 : 100) }
                 for pick in all { turn[pick.exerciseId] = dice.roll() + (pick.setup == Setup.none.rawValue ? 1 : 0) }
             }
             return all.sorted { a, b in

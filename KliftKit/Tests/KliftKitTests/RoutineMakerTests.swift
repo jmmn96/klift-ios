@@ -8,7 +8,7 @@ import Testing
         let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "routine-groups.json")
         return try! String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
     }()
-    static let every = ["glutes", "legs", "chest", "back", "shoulders", "arms", "core"]
+    static let every = ["glutes", "legs", "heavy_legs", "chest", "back", "shoulders", "arms", "core"]
 
     /// Lifts as (day, name, sets).
     func log(_ lifts: [(String, String, [String])] = [], routines: String = "[]", restS: Int = 120) throws -> Log {
@@ -56,7 +56,7 @@ import Testing
                     for item in made.items {
                         for key in item.exercise.primaryMuscles { sets[key, default: 0] += Double(item.sets) }
                         for key in item.exercise.secondaryMuscles { sets[key, default: 0] += Double(item.sets) / 2 }
-                        let pick = try #require(left.compactMap { byKey[$0]!.all.first { $0.exerciseId == item.id } }.first, "\(what)")
+                        let pick = try #require(left.sorted { byKey[$0]!.isHeavy && !byKey[$1]!.isHeavy }.compactMap { byKey[$0]!.all.first { $0.exerciseId == item.id } }.first, "\(what)")
                         #expect(setup.has.contains(pick.setup) && (pick.simple || !isNew) && item.reps == pick.reps, "\(what) \(item.exercise.name)")
                         #expect(isNew ? item.sets == 2 : (2...3).contains(item.sets), "\(what) \(item.exercise.name)")
                     }
@@ -87,6 +87,22 @@ import Testing
         let both = make(log, ["legs", "chest"], 60)
         #expect(both.items.last?.exercise.name == "Calf raise" && lines(both).contains("Bench press 3 × 10"))
         #expect(!lines(make(log, ["glutes"], 60)).contains { $0.hasPrefix("Calf") })
+    }
+
+    /// For people who run too (klift ADR 0064).
+    @Test func heavyLegs() throws {
+        let log = try log(), made = make(log, ["heavy_legs"])
+        #expect(lines(made) == ["Back squat 3 × 5", "Romanian deadlift 3 × 5", "Leg curl 2 × 5", "Calf raise 2 × 5"] && made.name == "Heavy legs")
+        #expect(log.routineGroups.filter(\.isHeavy).map(\.key) == ["heavy_legs"])
+        // with another group: what is heavy first, and a lift of both has its reps
+        let both = lines(make(log, ["glutes", "heavy_legs"], 60))
+        #expect(both.first == "Back squat 3 × 5" && both.allSatisfy { !$0.hasPrefix("Hip thrust") || $0.hasSuffix("× 5") }, "\(both)")
+        for made in choices(log, "heavy_legs") { #expect(made.items[0].exercise.name != "Leg curl" && made.items.allSatisfy { $0.reps == 5 }, "\(lines(made))") }
+        #expect(choices(log, "heavy_legs").count >= 4)
+        // not for someone new, whatever there is to train with; without a gym it is about the equipment
+        let new = make(log, ["heavy_legs"], isNew: true), home = make(log, ["heavy_legs"], 45, .dumbbells)
+        #expect(new.items.isEmpty && new.isTooEarly && home.items.isEmpty && !home.isTooEarly && home.tooFew.count == 1)
+        #expect(!make(log, ["legs"], isNew: true).isTooEarly)
     }
 
     @Test func aServerWithoutLastMuscles() throws {

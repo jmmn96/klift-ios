@@ -15,10 +15,10 @@ private func week(_ days: [(Int, String?)], source: String = "self", since: Stri
     "[" + days.map { #"{"weekday":\#($0),"routine_id":\#($1.map { "\"\($0)\"" } ?? "null"),"source":"\#(source)","starts_on":"\#(since)"}"# }.joined(separator: ",") + "]"
 }
 
-private func made(_ planned: [String] = [], gym: [Int] = [1, 3], crossfit: [Int] = [], gymWeek: String? = week([(1, legs), (3, nil), (6, push)]), level: String = "runs", entries: [String] = []) throws -> Log {
+private func made(_ planned: [String] = [], gym: [Int] = [1, 3], crossfit: [Int] = [], gymWeek: String? = week([(1, legs), (3, nil), (6, push)]), level: String = "runs", entries: [String] = [], sets: String = "[]") throws -> Log {
     let profile = #"{"level":"\#(level)","gym_days":\#(gym),"crossfit_days":\#(crossfit),"runs_per_week":0,"weekly_run_m":null,"longest_run_m":null,"goal":"none","goal_on":null,"goal_time_s":null,"watch":"none"}"#
     let more = rest.replacingOccurrences(of: #""profile":null,"runs":[],"planned":[]"#, with: #""profile":\#(profile),"runs":[],"planned":[\#(planned.joined(separator: ","))]\#(gymWeek.map { ",\"gym_week\":\($0)" } ?? "")"#)
-        .replacingOccurrences(of: #""routines":[]"#, with: #""routines":[\#(routines)]"#)
+        .replacingOccurrences(of: #""routines":[]"#, with: #""routines":[\#(routines.replacingOccurrences(of: #""sets":[]"#, with: #""sets":\#(sets)"#))]"#)
     return try API.decoder.decode(Log.self, from: Data(#"{"bests":{},\#(more),"exercises":[\#(lift)],"sessions":[\#(session(early, "2026-12-10", title: "Old"))],"entries":[\#(entries.joined(separator: ","))],"results":[]}"#.utf8))
 }
 private let early = "6F9619FF-8B86-4011-B42D-00CF4FC964E1"
@@ -62,6 +62,22 @@ private func text(_ workouts: [PlannedWorkout]) -> [String] { workouts.map { "\(
     @Test func anOlderServerHasNone() throws {
         let log = try made(gymWeek: nil)
         #expect(!log.hasGymWeek && log.upcoming(now: noon).isEmpty)
+    }
+
+    /// Legs before an easy run, and a long or hard run before everything (klift ADR 0063). Monday has the routine Legs: a squat without planned sets is 3 sets.
+    @Test func legsGoBeforeAnEasyRun() throws {
+        let day = "2026-12-28"
+        func order(_ runKind: String, sets: String = #"[{"sets":4,"reps":5,"weight_kg":null,"is_warmup":false}]"#) throws -> [String] {
+            let log = try made([planned(1, day, "run", title: "Run", runKind: runKind)], sets: sets)
+            #expect(text(log.upcoming(now: noon)).prefix(2).map { String($0.dropFirst(6)) } == log.toDo(on: day).map(\.body.name)) // the Calendar says the same
+            return log.toDo(on: day).map(\.body.name)
+        }
+        #expect(try order("easy") == ["Legs", "Run"])
+        for kind in ["long", "tempo", "intervals", "race"] { #expect(try order(kind) == ["Run", "Legs"], "\(kind)") }
+        #expect(try order("easy", sets: "[]") == ["Run", "Legs"]) // 3 sets: hardly a leg day
+        #expect(try order("easy", sets: #"[{"sets":5,"reps":5,"weight_kg":null,"is_warmup":true},{"sets":3,"reps":5,"weight_kg":null,"is_warmup":false}]"#) == ["Run", "Legs"]) // warm-ups don't count
+        // a gym day without a routine, or a WOD, stays where it was
+        #expect(try made([planned(1, "2026-12-30", "run", title: "Run")]).toDo(on: "2026-12-30").map(\.body.name) == ["Run", "Gym"])
     }
 
     @Test func todayStartsWithIt() throws {

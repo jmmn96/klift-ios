@@ -58,7 +58,8 @@ extension Log {
         guard hasSchedule else { return [] }
         let today = calendarDay(now), all = planned + (0..<Self.weeksAhead * 7).flatMap { weekly(on: calendarDay(now, addingDays: $0)) }
         let ahead = all.filter { $0.body.plannedOn >= today && $0.body.status == "planned" && !isDone($0) && (showsRuns || $0.body.kind != .run) }
-        return Array(ahead.enumerated().sorted { ($0.element.body.plannedOn, $0.offset) < ($1.element.body.plannedOn, $1.offset) }.map(\.element).prefix(limit))
+        let days = Dictionary(grouping: ahead, by: \.body.plannedOn)
+        return Array(days.keys.sorted().flatMap { legsFirst(days[$0]!) }.prefix(limit))
     }
 
     /// What a session was, in one line: its heaviest lifts first in the order they were done, then its WODs. "Snatch 72.5 kg, Back squat 115 kg, Fran 4:32"

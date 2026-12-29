@@ -156,6 +156,57 @@ final class KliftTests: XCTestCase {
         shot("x in the list")
     }
 
+    /// Few reps with much weight, for people who run: not for someone new, not together with Legs, and with the weight of a session of 5 (#104)
+    @MainActor
+    func testHeavyLegs() throws {
+        try launch()
+        openTab("Library")
+        app.segmentedControls.buttons["Routines"].tap()
+        button(startingWith: "Make me a routine").tap()
+        let heavy = app.buttons["Heavy legs"], legs = app.buttons["Legs"], start = button(startingWith: "Start now")
+        XCTAssert(legs.waitForExistence(timeout: 5))
+        legs.tap()
+        heavy.tap()
+        XCTAssert(heavy.isSelected && !legs.isSelected)
+        shot("1 for someone new") // the test log has few days
+        XCTAssert(app.swipeUpUntil(any(containing: "Start with Legs")))
+        XCTAssertFalse(start.exists)
+        scrollTo(app.switches["I'm new to lifting"])
+        app.switches["I'm new to lifting"].switches.firstMatch.tap()
+        XCTAssert(start.waitForExistence(timeout: 5))
+        app.swipeUp()
+        XCTAssert(any(containing: "3 × 5").waitForExistence(timeout: 5))
+        shot("2 heavy legs")
+        app.swipeUp()
+        shot("3 the note")
+        start.tap()
+        XCTAssert(app.navigationBars["Make me a routine"].waitForNonExistence(timeout: 10))
+        XCTAssert(any(containing: "Back squat").waitForExistence(timeout: 10))
+        XCTAssert(any(containing: "102.5").waitForExistence(timeout: 5)) // 100 kg × 5 last time
+        shot("4 started")
+    }
+
+    /// Legs and an easy run on one day: the legs come first. A long run stays first (#103)
+    @MainActor
+    func testLegsBeforeAnEasyRun() async throws {
+        let log = try await send("GET", "bootstrap"), exercises = try XCTUnwrap(log["exercises"] as? [[String: Any]])
+        let squat = try XCTUnwrap(exercises.first { $0["name"] as? String == "Back squat" }?["id"])
+        let routine = try await send("POST", "routines", ["name": "Squat day", "items": [["exercise_id": squat, "sets": [["sets": 5, "reps": 5]]]]])
+        let id = try XCTUnwrap(routine["id"] as? String), weekday = (Calendar.current.component(.weekday, from: .now) + 5) % 7 + 1
+        try await send("PUT", "profile", ["level": "journal"])
+        try await send("PUT", "gym-week", ["days": [["weekday": weekday, "routine_id": id, "starts_on": day(0)]]])
+        try await send("POST", "planned", ["planned_on": day(0), "kind": "run", "run_kind": "easy", "distance_m": 5_000, "title": "Easy run 5 km"])
+        try launch(showing: app.buttons["Start Squat day"])
+        shot("1 legs first")
+        XCTAssertFalse(app.buttons["Log this run"].exists)
+        XCTAssert(app.swipeUpUntil(any(containing: "Easy run 5 km"))) // still there, below
+        shot("2 the run below")
+        app.terminate()
+        try await send("POST", "planned", ["planned_on": day(0), "kind": "run", "run_kind": "long", "distance_m": 12_000, "title": "Long run 12 km"])
+        try launch(showing: app.buttons["Log this run"])
+        shot("3 a long run first")
+    }
+
     /// On Today too, and other exercises for the same muscles (klift #136)
     @MainActor
     func testOtherExercises() throws {

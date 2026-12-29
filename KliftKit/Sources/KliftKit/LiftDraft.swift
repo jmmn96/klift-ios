@@ -70,6 +70,8 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     public internal(set) var sets: [DraftSet]
     /// What was changed in the sets from last time, if anything (klift ADR 0058).
     var nextStep: NextStep?
+    /// The lift the numbers of a plan come from (klift ADR 0064). Nil without a plan, and in a draft of an older version.
+    public internal(set) var basedOn: UUID?
     public var notes: String
     private var original: Original?
     /// The lifts in the session before the first try to save this one. Set once a save was tried, so a
@@ -94,8 +96,9 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         let untouched = entryId == nil && !sets.contains(where: Self.isTouched)
         self.exercise = exercise
         guard untouched else { return }
-        nextStep = nil
+        (nextStep, basedOn) = (nil, nil)
         if !planned.isEmpty {
+            basedOn = lastTime?.id
             sets = planned.sets(for: exercise, lastTime: lastTime?.sets ?? [])
             return
         }
