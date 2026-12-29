@@ -78,13 +78,13 @@ struct CalendarView: View {
     }
 
     private func comingUp(_ log: Log) -> some View {
-        Section("Coming up") {
+        Section {
             // The whole week ahead, and at least three
             let all = log.upcoming(now: .now), last = calendarDay(.now, addingDays: 7), plans = all.prefix(max(3, all.count { $0.body.plannedOn < last }))
             ForEach(plans) { PlannedRow(workout: $0, log: log, day: dayText($0.body.plannedOn)) }
-            if plans.isEmpty { Text("Nothing planned").foregroundStyle(Color.quiet) }
-            GymWeekLink(log: log)
-            if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
+            PlanningRows(log: log, isEmpty: plans.isEmpty)
+        } header: {
+            ComingUpHeader(log: log, onAdd: { isPlanning = true }) { model.calendarPath.append($0) }
         }
     }
 
@@ -94,14 +94,18 @@ struct CalendarView: View {
         ForEach(Array(trained), id: \.0) { number, week in
             Section {
                 ForEach(week.days.filter(\.isTrained).reversed()) { TrainingRows(day: $0, log: log, showsPlans: false, showsDay: true) }
-                NavigationLink("Week details", value: Route.week(number)).accessibilityLabel("Details of the week of \(shortDay(week.days[0].day))")
             } header: {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(number == 0 ? "This week" : number == -1 ? "Last week" : "\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))")
-                    Spacer()
-                    Text(totals(week)).font(.subheadline.weight(.regular)).foregroundStyle(Color.quiet)
+                Button { model.calendarPath.append(.week(number)) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(number == 0 ? "This week" : number == -1 ? "Last week" : "\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))")
+                        Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Color.quiet)
+                        Spacer()
+                        Text(totals(week)).font(.subheadline.weight(.regular)).foregroundStyle(Color.quiet)
+                    }
+                    .frame(minHeight: 44).contentShape(.rect)
                 }
-                .accessibilityElement(children: .combine)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Details of the week of \(shortDay(week.days[0].day)): \(totals(week))")
             }
         }
         if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty && log.activities.isEmpty ? "Nothing logged yet. Start a session on Today." : "No training in this month").foregroundStyle(Color.quiet) } }

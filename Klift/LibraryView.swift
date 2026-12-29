@@ -43,7 +43,7 @@ struct LibraryView: View {
                 Menu("New", systemImage: "plus") {
                     Button("New exercise", systemImage: "dumbbell") { isCreating = true }
                     Button("New routine", systemImage: "list.bullet.rectangle") { model.routineDraft = RoutineDraft() }
-                    if model.log?.routineGroups.isEmpty == false { Button("Make me a routine", systemImage: "wand.and.stars") { model.isMakingRoutine = true } }
+                    if model.log?.routineGroups.isEmpty == false { Button("Suggest a routine", systemImage: "list.bullet.rectangle") { model.isMakingRoutine = true } }
                     Button("Log a class WOD", systemImage: "stopwatch") { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
                 }
                 if shelf == .exercises, let all = model.log?.exercises {
@@ -130,7 +130,7 @@ private struct RoutineRows: View {
                 }
                 .buttonStyle(.borderless)
             }
-            if !log.routineGroups.isEmpty { Button("Make me a routine", systemImage: "wand.and.stars") { model.isMakingRoutine = true } }
+            if !log.routineGroups.isEmpty { Button("Suggest a routine", systemImage: "list.bullet.rectangle") { model.isMakingRoutine = true } }
             if !log.sessionsForRoutines(now: model.now).isEmpty { Button("From a past session", systemImage: "clock.arrow.circlepath", action: onPastSession) }
             Button("New routine", systemImage: "plus") { model.routineDraft = RoutineDraft() }
         } footer: {
@@ -164,7 +164,7 @@ private struct PastSessions: View {
                             .accessibilityHint("Opens it as a new routine")
                         }
                     } footer: {
-                        Note { Text("Weights aren't copied: a routine starts from what you did last time. Sessions you already have as a routine aren't here.") }
+                        Note { Text("Weights aren't copied: a routine starts from what you did last time.") }
                     }
                 }
             }

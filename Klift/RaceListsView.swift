@@ -23,7 +23,7 @@ struct RaceListsView: View {
                         }
                     }
                 } footer: {
-                    Note { Text("One race counts in every list that has it. Klift isn't connected to these series: they decide what counts for their medals.") }
+                    Note { Text("Klift isn't connected to these series. They decide what counts for their medals.") }
                 }
             }
         }
@@ -167,7 +167,7 @@ struct ListedRaceView: View {
                         Label("In your plan on \(dayText(day))", systemImage: "checkmark.circle.fill")
                     } else {
                         ForEach(days, id: \.self) { day in
-                            Button(days.count > 1 ? "Add to my plan: \(dayText(day))" : "Add to my plan", systemImage: "calendar.badge.plus") { Task { await model.plan(race, on: day) } }
+                            Button(days.count > 1 ? "Add to plan: \(dayText(day))" : "Add to plan", systemImage: "calendar.badge.plus") { Task { await model.plan(race, on: day) } }
                         }
                     }
                     if race.url.scheme == "https" { Link(destination: race.url) { Label("Organiser's site", systemImage: "safari") } }
@@ -188,7 +188,7 @@ struct ListedRaceView: View {
                         }
                     }
                     if mine.isEmpty { Text("Not in your log yet").foregroundStyle(Color.quiet) }
-                    if !found.isEmpty { Button("Choose from my races", systemImage: "list.bullet") { isChoosing = true } }
+                    if !found.isEmpty { Button("Choose a race you ran", systemImage: "list.bullet") { isChoosing = true } }
                     Button(mine.isEmpty ? "I ran it: log it" : "Log another year", systemImage: "square.and.pencil") { model.runDraft = RunDraft(ran: race, today: calendarDay(model.now)) }
                 } header: {
                     Text("Your races here")

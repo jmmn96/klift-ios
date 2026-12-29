@@ -42,6 +42,8 @@ public struct TrainingWeek: Sendable {
         public let sets: Double
         public let days: Int
         public var id: String { group.id }
+        /// How full its bar is. The same scale as the body and the list of muscles, so a quiet week looks quiet (klift ADR 0061).
+        public var share: Double { min(1, sets / MuscleWork.weeklyTarget) }
     }
 
     public let days: [Day]
@@ -110,4 +112,9 @@ extension Log {
         guard let last = planned.map(\.body.plannedOn).max(), let date = calendarDate(last), let monday = calendarDate(thisWeek(now)[0]) else { return 4 }
         return max(4, (gregorian.dateComponents([.day], from: monday, to: date).day ?? 0) / 7)
     }
+}
+
+extension String {
+    /// "rear delts and biceps" → "Rear delts and biceps"
+    public var firstUppercased: String { prefix(1).uppercased() + dropFirst() }
 }

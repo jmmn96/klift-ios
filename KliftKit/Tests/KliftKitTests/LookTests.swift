@@ -60,6 +60,8 @@ import Testing
             ("a colour that crashes off the main thread: use Color(light:dark:), or @Sendable", #"(?<!-> )UIColor \{(?! @Sendable)"#, []),
             ("the system's grey, too light on white: use Color.quiet", #"foregroundStyle\((Color)?\.secondary\)|Color\.secondary|AnyShapeStyle\(\.secondary\)|\? (Color)?\.primary : \.secondary"#, []),
             ("a change of the log that no screen hears of: wait for the answer first, then change the log (klift-ios #44)", #"log\?\.\w+(\(| = )(try )?await"#, []),
+            ("a wand or sparkles: Klift's suggestions follow fixed rules (klift ADR 0061)", "wand\\.and|\"sparkle", []),
+            ("\"my\" on a button or a title: Klift talks to you (klift ADR 0061)", #"(Button|navigationTitle|Label|Toggle)\("[^"]*\b(my|My)\b"#, []),
             ("orange or green for a state: filled is done", #"Color\.(orange|green)|foregroundStyle\(\.(orange|green)\)"#, []),
         ]
         let folder = root.appending(path: "Klift"), files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".swift") }

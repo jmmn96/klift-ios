@@ -102,14 +102,13 @@ struct TodayView: View {
     }
 
     private func schedule(_ log: Log) -> some View {
-        Section("Coming up") {
+        Section {
             let next = log.nextPlanned(now: .now)
             if let next { ForEach(next.workouts) { PlannedRow(workout: $0, log: log, day: dayText(next.day)) } }
             if let gym = log.nextGym(now: .now), gym.body.plannedOn != next?.day { PlannedRow(workout: gym, log: log, day: dayText(gym.body.plannedOn)) }
-            GymWeekLink(log: log)
-            if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan my runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
-            if log.showsRuns { Button("Log a run", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now)) } }
-            if log.hasSchedule { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
+            PlanningRows(log: log, isEmpty: next == nil)
+        } header: {
+            ComingUpHeader(log: log, onAdd: { isPlanning = true }) { model.todayPath.append($0) }
         }
     }
 

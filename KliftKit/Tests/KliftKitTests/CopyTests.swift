@@ -39,6 +39,7 @@ import Testing
     @Test func aHeavierSetSaysByHowMuch() throws {
         let new = try #require(Celebration(try lift([set(115, 2)]), before: try log().bests[1]))
         #expect(new.big == "115" && new.unit == "kg × 2" && new.gain == "+5 kg" && new.old == "110 kg × 3" && new.barWeight == 115)
+        #expect(new.from == (try log().bests[1]?.heaviest?.weightKg)) // it counts up from there
         #expect(Celebration(try lift([set(100, 5)]), before: try log().bests[1]) == nil)
         #expect(Celebration(try lift([set(100, 5)]), before: nil) == nil) // the first time is not a record
     }
