@@ -219,12 +219,13 @@ struct RunPlanView: View {
                 Button("Try again", systemImage: "arrow.clockwise") { Task { await load() } }
             }
         }
-        .modifier(BottomControls(behind: AnyShapeStyle(.bar)) {
+        .safeAreaInset(edge: .bottom) {
             if let items, !items.isEmpty {
                 Button { Task { await accept(items) } } label: { Text("Accept \(counted(items.count, "run"))").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }
                     .mainAction().disabled(model.isBusy).padding(.horizontal).padding(.vertical, 8)
+                    .background(Color(.systemGroupedBackground)) // solid: with rows showing around it, a tap next to it accepted the plan
             }
-        })
+        }
         .navigationTitle("Run plan")
         .navigationBarTitleDisplayMode(.inline)
         .task { if items == nil { await load() } }

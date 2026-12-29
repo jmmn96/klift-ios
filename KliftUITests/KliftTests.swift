@@ -634,7 +634,7 @@ final class KliftTests: XCTestCase {
     /// Hold a run of the week and drag it to another day, or move it with "…". Next week, so that it works on a Sunday too (klift-ios #83).
     @MainActor
     func testMoveRuns() async throws {
-        let monday = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: .now)!.end
+        let monday = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: .now)!.end.addingTimeInterval(12 * 3_600) // noon: `.iso8601` writes the day in UTC, and midnight here is the day before
         func day(_ n: Int) -> String { Calendar.current.date(byAdding: .day, value: n, to: monday)!.formatted(.iso8601.year().month().day()) }
         try await seedRuns(plans: false)
         for (n, metres, kind) in [(0, 8_000, "easy"), (3, 7_000, "tempo"), (5, 17_000, "long")] {
@@ -705,7 +705,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(row.waitForExistence(timeout: 5) || app.swipeUpUntil(row))
         shot("3 month")
         row.tap()
-        let add = app.buttons["Add to my plan"]
+        let add = app.buttons["Add to plan"]
         XCTAssert(add.waitForExistence(timeout: 5))
         sleep(1)
         XCTAssert(add.isHittable || ProcessInfo.processInfo.environment["KLIFT_LARGE_TEXT"] != nil) // in view without scrolling, on an iPhone SE too
@@ -771,7 +771,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(valencia.exists || app.swipeUpUntil(valencia))
         scrollTo(valencia)
         valencia.tap()
-        let choose = app.buttons["Choose from my races"]
+        let choose = app.buttons["Choose a race you ran"]
         XCTAssert(choose.waitForExistence(timeout: 5))
         shot("4 a race")
         choose.tap()
@@ -779,8 +779,8 @@ final class KliftTests: XCTestCase {
         XCTAssert(choose.waitForExistence(timeout: 10))
         XCTAssert(any(containing: "1:52:10").waitForExistence(timeout: 5))
         shot("5 chosen")
-        if any(containing: "Add to my plan").exists {
-            button(startingWith: "Add to my plan").tap()
+        if any(containing: "Add to plan").exists {
+            button(startingWith: "Add to plan").tap()
             XCTAssert(any(containing: "In your plan on").waitForExistence(timeout: 10))
         }
         app.navigationBars.buttons.firstMatch.tap()
@@ -1521,7 +1521,8 @@ final class KliftTests: XCTestCase {
         // The same goal as a pace, and then another one
         scrollTo(app.buttons["Goal pace"])
         app.buttons["Goal pace"].tap()
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'That is a time of 1:5'")).firstMatch.waitForExistence(timeout: 5))
+        let time = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'That is a time of 1:5'")).firstMatch
+        XCTAssert(time.waitForExistence(timeout: 2) || app.swipeUpUntil(time)) // it can be just below the screen
         fill("Pace seconds", "20", isFilled: true)
         XCTAssert(app.staticTexts["That is a time of 1:52:31."].waitForExistence(timeout: 5))
         shot("X goal pace")

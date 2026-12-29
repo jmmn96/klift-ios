@@ -23,10 +23,10 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Red means: do this now, or work done on the body (klift ADR 0037). `mainAction()` is the one red button of a screen; a filled button
   that isn't it uses `filledAction()`, because the accent colour is white in dark mode. A list row that is a button needs a symbol.
 - Say it once (klift ADR 0061): a `Note` stays only if it changes what you would do on that screen. How things are counted is on `CountingView` ("How Klift counts"): change it when a rule changes. Notes that always stay:
-  privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes, credits. No "my" or "me" on buttons and titles, no wand or sparkles: `LookTests` checks both.
+  privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes, credits. No "my" on buttons and titles, no wand or sparkles: `LookTests` checks both.
 - Weights and other results are shown with `board("115 kg × 5")`, and errors with `Problem`. Plate colours are for weights only.
 - A new lift is logged in `SetFocus` (one set, then its rest; klift ADR 0031). `LiftEditor`'s list is "All sets", and the screen for
-  changing a saved lift: Add set, notes and how it's done are there. − and + stand on both sides of the weight and of the reps. A rest is grey and red in its last ten seconds (`RestTimer.isEnding`), on the lock screen always grey. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
+  changing a saved lift: Add set, notes and how it's done are there. − and + stand on both sides of the weight and of the reps. A rest is grey; its last ten seconds are red and start from a full screen (`RestTimer.level`), on the lock screen always grey. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`. A weight

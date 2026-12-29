@@ -57,7 +57,7 @@ struct SetFocus: View {
                     heading.lineLimit(isShort ? 1 : 2)
                     progress(current: set, isShort: isShort)
                     Spacer(minLength: 0)
-                    weight(set, number, size: isShort ? 88 : space.size.height < 640 ? 100 : 116, width: space.size.width - 40)
+                    weight(set, number, size: isShort ? (textSize.isAccessibilitySize ? 74 : 88) : space.size.height < 640 ? 100 : 116, width: space.size.width - 40)
                     if !isTyping {
                         load(set, isShort: isShort)
                         Spacer(minLength: 0)
@@ -141,7 +141,7 @@ struct SetFocus: View {
                 Text("Set \(number) of \(draft.sets.count)\(set.isWarmup ? " · warm-up" : "")").foregroundStyle(Color.quiet)
                 if let step = draft.stepToShow, draft.hasStep(set) { StepNote(step: step) }
             }
-            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true) // smaller only when it is too wide
+            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxxLarge) // smaller only when it is too wide
             HStack(spacing: 8) {
                 round("minus", "\(plain(step)) kg less") { nudge(set, by: -step) }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -193,8 +193,10 @@ struct SetFocus: View {
             let plates = parseNumber(set.weight).flatMap { PlateLoad(total: $0, bar: bar) }
             VStack(spacing: 10) {
                 BarView(plates: plates?.plates ?? []) { nudge(set, by: -2 * $0) }.opacity(plates == nil ? 0.45 : 1)
+                if !isShort || !textSize.isAccessibilitySize { // or the row under it doesn't fit: "All sets" has it too
                 Text(plates.map { $0.plates.isEmpty ? "Empty \(plain(bar)) kg bar" : "\(plain(bar)) kg bar + \($0.plates.map(plain).joined(separator: " · ")) each side" } ?? "Tap a plate, or type a weight")
                     .font(.subheadline).foregroundStyle(Color.quiet)
+                }
                 if !isShort {
                     HStack(spacing: 8) {
                         ForEach([25, 20, 15, 10, 5, 2.5], id: \.self) { plate in
@@ -218,19 +220,17 @@ struct SetFocus: View {
         }
     }
 
-    /// One row under the weight. With very large text it takes two.
+    /// One row under the weight. Its text stops growing at some point: a second row would be under the main button on a small screen.
     private func repsAndMarks(_ set: DraftSet) -> some View {
-        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            stepper(set.reps.isEmpty ? exercise.countName.capitalized : "\(set.reps) \(exercise.timed ? "s" : "reps")", less: exercise.timed ? "\(LiftDraft.secondsStep) seconds less" : "One rep less", more: exercise.timed ? "\(LiftDraft.secondsStep) seconds more" : "One rep more") { model.draft?.nudgeReps(set.id, by: $0) }
-            HStack(spacing: 8) {
-                mark("Warm-up", isOn: set.isWarmup) { model.draft?.toggleWarmup(set.id) }
-                if exercise.unilateral {
-                    mark(set.side == .left ? "Left" : set.side == .right ? "Right" : "Both", isOn: set.side != nil) { model.draft?.nextSide(set.id) }
-                        .accessibilityLabel(set.side == .left ? "Left side" : set.side == .right ? "Right side" : "Both sides")
-                }
+        HStack(spacing: 8) {
+            stepper(set.reps.isEmpty ? exercise.countName.capitalized : "\(set.reps) \(exercise.timed ? "s" : set.reps == "1" ? "rep" : "reps")", less: exercise.timed ? "\(LiftDraft.secondsStep) seconds less" : "One rep less", more: exercise.timed ? "\(LiftDraft.secondsStep) seconds more" : "One rep more") { model.draft?.nudgeReps(set.id, by: $0) }
+            mark("Warm-up", isOn: set.isWarmup) { model.draft?.toggleWarmup(set.id) }
+            if exercise.unilateral {
+                mark(set.side == .left ? "Left" : set.side == .right ? "Right" : "Both", isOn: set.side != nil) { model.draft?.nextSide(set.id) }
+                    .accessibilityLabel(set.side == .left ? "Left side" : set.side == .right ? "Right side" : "Both sides")
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func stepper(_ text: String, less: String, more: String, _ change: @escaping (Int) -> Void) -> some View {
@@ -365,7 +365,7 @@ private struct RestFocus: View {
             TimelineView(.animation(minimumInterval: 0.25, paused: timer.isPaused)) { context in
                 GeometryReader { space in
                     (timer.isEnding(at: context.date) ? Color(red: 0.5, green: 0.09, blue: 0.075) : Color(red: 0.137, green: 0.149, blue: 0.173))
-                        .frame(height: (space.size.height + 80) * timer.left(at: context.date) / max(1, timer.total))
+                        .frame(height: (space.size.height + 80) * timer.level(at: context.date))
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
@@ -384,7 +384,7 @@ private struct RestFocus: View {
                         Text(plain(rpe)).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundStyle(isOn ? Color.rubber : .white)
                             .frame(maxWidth: .infinity).frame(height: 44)
-                            .background(isOn ? Color.white : Color.rubber.opacity(0.7), in: .capsule)
+                            .background(isOn ? Color.white : .white.opacity(0.1), in: .capsule)
                     }
                     .accessibilityLabel("RPE \(plain(rpe))")
                     .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -412,14 +412,14 @@ private struct RestFocus: View {
               if let load { BarView(plates: load.plates) }
             }
             .padding(16)
-            .background(Color.rubber, in: .rect(cornerRadius: 24))
+            .background(.white.opacity(0.08), in: .rect(cornerRadius: 24))
         }
         .buttonStyle(.plain)
         .accessibilityHint("Shows the set, so you can change it")
     }
 
     private func control(_ text: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(text).font(.headline).frame(maxWidth: .infinity, minHeight: 52).background(Color.rubber, in: .capsule) }
+        Button(action: action) { Text(text).font(.headline).frame(maxWidth: .infinity, minHeight: 52).background(.white.opacity(0.1), in: .capsule) }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
     }

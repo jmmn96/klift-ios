@@ -23,6 +23,7 @@ import Testing
         var timer = timer()
         #expect(!timer.isEnding(at: after(0)) && !timer.isEnding(at: after(109)))
         #expect(timer.isEnding(at: after(110)) && timer.isEnding(at: after(119)))
+        #expect(timer.level(at: after(60)) == 0.5 && timer.level(at: after(110)) == 1 && timer.level(at: after(115)) == 0.5)
         timer.add(15, at: after(115))
         #expect(!timer.isEnding(at: after(115)))
         timer.check(at: after(500))
