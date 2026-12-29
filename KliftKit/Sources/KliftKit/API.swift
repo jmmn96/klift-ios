@@ -253,7 +253,7 @@ public actor API {
         do { _ = try await write("DELETE", "me/data", Optional<String>.none) } catch KliftError.notConfirmed { throw KliftError.deleteNotConfirmed }
     }
 
-    /// Everything, and the server refuses every sign-in from before now (klift ADR 0061). Not through `write`: its small read would be refused
+    /// Everything, and the server refuses every sign-in from before now (klift ADR 0062). Not through `write`: its small read would be refused
     /// too when this is sent again. Again is safe, so a database that wakes gets it three times.
     public func deleteAccount() async throws {
         for attempt in 1...3 {

@@ -30,7 +30,7 @@ public actor Account {
     }
 
     /// The token of the sign-in just before the account is deleted: of the same person, who typed the password just now. It can delete the
-    /// sign-in, so it is given back and never stored (klift ADR 0061).
+    /// sign-in, so it is given back and never stored (klift ADR 0062).
     public func deletionToken(_ attempt: SignInAttempt, callback: URL) async throws -> String {
         let code = try attempt.code(from: callback)
         let token = try await tokens(attempt.config, previous: nil, [

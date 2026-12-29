@@ -1061,7 +1061,7 @@ final class KliftTests: XCTestCase {
         shot("1 signed out")
     }
 
-    /// Settings, "Delete my account" (klift ADR 0061). A local server has no sign-in to delete, so this only sees that nothing is deleted then.
+    /// Settings, "Delete my account" (klift ADR 0062). A local server has no sign-in to delete, so this only sees that nothing is deleted then.
     /// The sign-in itself is tried by hand, with a throwaway user.
     @MainActor
     func testDeleteAccountNeedsASignIn() async throws {

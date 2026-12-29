@@ -1118,7 +1118,7 @@ final class AppModel: LiftActions {
         }
     }
 
-    /// The log and the sign-in (klift ADR 0061). Nothing goes before the new sign-in. Then the data first: when the sign-in can't be deleted after
+    /// The log and the sign-in (klift ADR 0062). Nothing goes before the new sign-in. Then the data first: when the sign-in can't be deleted after
     /// that, it still works, and this can be done again.
     func deleteAccount(with browser: WebAuthenticationSession) async {
         guard !isBusy else { return }

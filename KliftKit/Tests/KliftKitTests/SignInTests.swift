@@ -209,7 +209,7 @@ func saved(expiresIn seconds: TimeInterval, refresh: String? = "r1") -> SavedSig
         await #expect(throws: KliftError.offline) { try await api(FakeHTTP([])).deleteAllData() }
     }
 
-    // MARK: Delete the account (klift ADR 0061)
+    // MARK: Delete the account (klift ADR 0062)
 
     static func token(_ claims: String) -> String {
         "h." + Data(claims.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "").replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_") + ".s"

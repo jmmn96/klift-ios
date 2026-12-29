@@ -1,7 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 
-/// The log and the sign-in, gone (klift ADR 0061), as in the web app. You type DELETE, and sign in once more before anything is deleted.
+/// The log and the sign-in, gone (klift ADR 0062), as in the web app. You type DELETE, and sign in once more before anything is deleted.
 struct DeleteAccountView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var browser

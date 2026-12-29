@@ -11,7 +11,7 @@ public struct SavedSignIn: Codable, Equatable, Sendable {
     /// Whose sign-in this is: the `sub` of the access token. The server checks the token; this only says whose work is on the phone.
     public var userId: String? { Claims(accessToken)?.sub }
 
-    /// Cognito names someone from Sign in with Apple after it (klift ADR 0062).
+    /// Cognito names someone from Sign in with Apple after it (klift ADR 0063).
     public var isApple: Bool { Claims(accessToken)?.username?.lowercased().hasPrefix("signinwithapple_") ?? false }
 }
 

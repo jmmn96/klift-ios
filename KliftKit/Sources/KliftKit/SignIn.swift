@@ -9,7 +9,7 @@ public struct SignInConfig: Codable, Equatable, Sendable {
     public let tokenUrl: URL
     public let revokeUrl: URL?
     public let scope: String
-    /// How to delete your own sign-in (klift ADR 0061). Nil = a server that can't.
+    /// How to delete your own sign-in (klift ADR 0062). Nil = a server that can't.
     public var deleteSignIn: DeleteSignIn?
 
     public struct DeleteSignIn: Codable, Equatable, Sendable {
@@ -44,7 +44,7 @@ public struct SignInAttempt: Sendable {
         self.init(config: config, verifier: try Self.random(48), state: try Self.random(16))
     }
 
-    /// The sign-in just before the account is deleted (klift ADR 0061).
+    /// The sign-in just before the account is deleted (klift ADR 0062).
     public init(toDelete saved: SavedSignIn, config: SignInConfig) throws {
         self.init(config: config, verifier: try Self.random(48), state: try Self.random(16), toDelete: saved)
         guard config.deleteSignIn != nil else { throw KliftError.cannotDeleteAccount }
