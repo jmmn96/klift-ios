@@ -64,7 +64,7 @@ private func text(_ workouts: [PlannedWorkout]) -> [String] { workouts.map { "\(
         #expect(!log.hasGymWeek && log.upcoming(now: noon).isEmpty)
     }
 
-    /// Legs before an easy run, and a long or hard run before everything (klift ADR 0063). Monday has the routine Legs: a squat without planned sets is 3 sets.
+    /// Legs before an easy run, and a long or hard run before everything (klift ADR 0064). Monday has the routine Legs: a squat without planned sets is 3 sets.
     @Test func legsGoBeforeAnEasyRun() throws {
         let day = "2026-12-28"
         func order(_ runKind: String, sets: String = #"[{"sets":4,"reps":5,"weight_kg":null,"is_warmup":false}]"#) throws -> [String] {

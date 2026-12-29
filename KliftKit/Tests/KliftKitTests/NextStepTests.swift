@@ -82,7 +82,7 @@ private func text(_ draft: LiftDraft) -> String { (draft.sets.map { "\($0.weight
         #expect(try text(draft(squat, [three(120, 3)], plan: [plan(3, 10)])) == "×10 ×10 ×10 same") // says nothing about ten reps
     }
 
-    /// The same lift with 10 reps on one day and 5 on another (klift ADR 0064).
+    /// The same lift with 10 reps on one day and 5 on another (klift ADR 0065).
     @Test func aPlanFollowsTheSessionWithAboutAsManyReps() throws {
         let ten = three(80, 10), five = three(100, 5)
         #expect(try text(draft(squat, [five, ten], plan: [plan(3, 5)])) == "102.5×5 102.5×5 102.5×5 +2.5 kg")

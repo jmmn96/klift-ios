@@ -21,7 +21,7 @@ public struct RoutineGroup: Codable, Equatable, Identifiable, Sendable {
     var all: [Pick] { picks + (timed ?? []) }
     /// Up to here a set needs a heavy weight.
     static let heavyReps = 7
-    /// Few reps with much weight, for people who run too (klift ADR 0064). It has the same lifts as Legs: one of the two.
+    /// Few reps with much weight, for people who run too (klift ADR 0065). It has the same lifts as Legs: one of the two.
     public var isHeavy: Bool { !all.isEmpty && all.allSatisfy { $0.reps <= Self.heavyReps } }
     public var id: String { key }
 }

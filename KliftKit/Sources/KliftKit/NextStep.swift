@@ -134,7 +134,7 @@ extension Log {
         if alike == nil, let last = history.first, Self.isTooLight(last, for: planned, exercise) { draft.clearWeights() } else { draft.takeNextStep(history, planned: planned, on: day) }
     }
 
-    /// The sessions with about as many reps as the plan asks for, when the last of them is from the last six weeks (klift ADR 0064): 10 reps on Monday
+    /// The sessions with about as many reps as the plan asks for, when the last of them is from the last six weeks (klift ADR 0065): 10 reps on Monday
     /// say little about 5 on Thursday. Nil when there are none.
     private func like(_ planned: [PlannedSets], _ history: [Entry], _ exercise: Exercise, on day: String) -> [Entry]? {
         guard let asked = planned.asked, !exercise.timed, let now = calendarDate(day) else { return nil }

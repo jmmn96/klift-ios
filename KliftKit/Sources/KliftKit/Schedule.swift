@@ -236,7 +236,7 @@ extension Log {
     }
 
     /// Lifting for the legs goes before an easy run on the same day: they get stronger that way, and the run doesn't suffer. A long or hard run needs
-    /// fresh legs and stays first (klift ADR 0063).
+    /// fresh legs and stays first (klift ADR 0064).
     func legsFirst(_ day: [PlannedWorkout]) -> [PlannedWorkout] {
         guard let run = day.firstIndex(where: { $0.body.kind == .run }), !day.contains(where: { $0.body.kind == .run && $0.body.isBig }) else { return day }
         let legs = day[run...].filter(isForLegs)

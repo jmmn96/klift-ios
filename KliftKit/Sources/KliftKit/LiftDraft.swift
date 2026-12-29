@@ -70,7 +70,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     public internal(set) var sets: [DraftSet]
     /// What was changed in the sets from last time, if anything (klift ADR 0058).
     var nextStep: NextStep?
-    /// The lift the numbers of a plan come from (klift ADR 0064). Nil without a plan, and in a draft of an older version.
+    /// The lift the numbers of a plan come from (klift ADR 0065). Nil without a plan, and in a draft of an older version.
     public internal(set) var basedOn: UUID?
     public var notes: String
     private var original: Original?

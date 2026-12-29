@@ -89,7 +89,7 @@ import Testing
         #expect(!lines(make(log, ["glutes"], 60)).contains { $0.hasPrefix("Calf") })
     }
 
-    /// For people who run too (klift ADR 0064).
+    /// For people who run too (klift ADR 0065).
     @Test func heavyLegs() throws {
         let log = try log(), made = make(log, ["heavy_legs"])
         #expect(lines(made) == ["Back squat 3 × 5", "Romanian deadlift 3 × 5", "Leg curl 2 × 5", "Calf raise 2 × 5"] && made.name == "Heavy legs")
