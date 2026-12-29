@@ -12,17 +12,19 @@ struct ComingUpHeader: View {
         HStack {
             Text("Coming up")
             Spacer()
-            Menu {
-                if log.hasSchedule { Button("Add to schedule", systemImage: "calendar.badge.plus", action: onAdd) }
-                if log.showsRuns { Button("Log a run", systemImage: "figure.run") { model.runDraft = RunDraft(today: calendarDay(.now)) } }
-                if log.gymWeek != nil { Button(log.gymDays.isEmpty ? "Plan gym week" : "Gym week", systemImage: "dumbbell") { onOpen(.gymWeek) } }
-                if log.plansRuns { Button(log.hasRunPlan(now: .now) ? "Plan runs again" : "See the runs Klift proposes", systemImage: "calendar") { onOpen(.runPlan) } }
-            } label: {
-                Image(systemName: "plus").fontWeight(.semibold).frame(width: 44, height: 44).contentShape(.rect)
+            if log.hasSchedule || log.showsRuns || !log.gymDays.isEmpty { // else it would only repeat the row under it
+                Menu {
+                    if log.hasSchedule { Button("Add to schedule", systemImage: "calendar.badge.plus", action: onAdd) }
+                    if log.showsRuns { Button("Log a run", systemImage: "figure.run") { model.runDraft = RunDraft(today: calendarDay(.now)) } }
+                    if log.gymWeek != nil { Button(log.gymDays.isEmpty ? "Plan gym week" : "Gym week", systemImage: "dumbbell") { onOpen(.gymWeek) } }
+                    if log.plansRuns { Button(log.hasRunPlan(now: .now) ? "Plan runs again" : "See the runs Klift proposes", systemImage: "calendar") { onOpen(.runPlan) } }
+                } label: {
+                    Image(systemName: "plus").fontWeight(.semibold).frame(width: 44, height: 44).contentShape(.rect)
+                }
+                .menuStyle(.button).buttonStyle(.plain)
+                .padding(.vertical, -10).padding(.trailing, -12)
+                .accessibilityLabel("Plan or log")
             }
-            .menuStyle(.button).buttonStyle(.plain)
-            .padding(.vertical, -10).padding(.trailing, -12)
-            .accessibilityLabel("Plan or log")
         }
     }
 }

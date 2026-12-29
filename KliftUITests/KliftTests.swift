@@ -1576,7 +1576,8 @@ final class KliftTests: XCTestCase {
         XCTAssert(button(startingWith: "Long run").waitForExistence(timeout: 15))
         shot("E plan")
         // Change one run: Klift's name for it no longer fits
-        button(startingWith: "Long run").tap()
+        app.swipeUp(velocity: .slow) // the first one can be behind the bar with Accept
+        try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Long run'")).allElementsBoundByIndex.first { $0.isHittable && $0.frame.maxY < button(startingWith: "Accept ").frame.minY }).tap()
         XCTAssert(app.navigationBars["Change run"].waitForExistence(timeout: 5))
         fill("Distance in km", "9", isFilled: true)
         app.navigationBars["Change run"].buttons["Save"].tap()
