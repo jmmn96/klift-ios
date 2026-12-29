@@ -184,7 +184,7 @@ struct WodEditor: View {
 }
 
 struct WodPicker: View {
-    static let groups = [("girl", "The Girls"), ("hero", "Hero WODs"), ("benchmark", "Benchmarks"), ("custom", "My WODs")]
+    static let groups = [("girl", "The Girls"), ("hero", "Hero WODs"), ("benchmark", "Benchmarks"), ("custom", "Your own")]
 
     @Environment(AppModel.self) private var model
     @State private var query = ""

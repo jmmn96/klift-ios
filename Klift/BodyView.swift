@@ -41,7 +41,7 @@ private struct WeightSections: View {
                 .padding(.vertical, 8)
             } footer: {
                 Note {
-                    Text("Dots are single weigh-ins. The line is the 7-day average: judge progress by the line.")
+                    Text("The dots are weigh-ins, the line is the 7-day average.")
                 }
             }
             Section("Recent weigh-ins") {
@@ -86,6 +86,7 @@ struct MuscleMapView: View {
                         if selected != nil { withAnimation { scroll.scrollTo(work.ranked.contains(muscle) ? muscle.id : "rest", anchor: .center) } }
                     }
                     list(work)
+                    CountingLink()
                     if log.settings.bodyType != nil {
                         Section {
                             Picker("Body on the map", selection: bodyType(log)) {
@@ -149,10 +150,6 @@ struct MuscleMapView: View {
             if !work.unmapped.isEmpty { Text("Not counted, because no muscles are set: \(work.unmapped.joined(separator: ", "))").foregroundStyle(Color.quiet) }
         } header: {
             Text(ranked.isEmpty ? "Muscles worked" : "\(ranked.count) of \(Muscle.allCases.count) muscles worked")
-        } footer: {
-            Note {
-                Text("Your work in sets, most first. Warm-ups don't count, a secondary muscle counts half, and a set on one side counts half. A WOD counts as 3 to 6 sets: more when it is long or hard. A run counts for the legs: 1 set for every 30 minutes, 2 when it is hard. Full red is 15 sets a week or more.")
-            }
         }
     }
 

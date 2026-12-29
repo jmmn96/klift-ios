@@ -39,7 +39,7 @@ struct ActivityEditor: View {
                 if draft.kind == .other { TextField("Name, such as Climbing", text: text(\.title)) }
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.activityDraft?.day = calendarDay($0) }, in: ...Date.now, displayedComponents: .date)
             } footer: {
-                Note { Text("It makes a trained day. It doesn't count for your muscles or your records.") }
+                Note { Text("Counts as a trained day, not for muscles or records.") }
             }
             Section("Optional") {
                 LabeledContent("Time") {

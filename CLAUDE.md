@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0060 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0061 first.
 
 ## Rules
 
@@ -22,9 +22,11 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `Plan.swift` (`routine.js`, `app.js`), `BodyMap.swift` (`body.js`).
 - Red means: do this now, or work done on the body (klift ADR 0037). `mainAction()` is the one red button of a screen; a filled button
   that isn't it uses `filledAction()`, because the accent colour is white in dark mode. A list row that is a button needs a symbol.
+- Say it once (klift ADR 0061): a `Note` stays only if it changes what you would do on that screen. How things are counted is on `CountingView` ("How Klift counts"): change it when a rule changes. Notes that always stay:
+  privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes, credits. No "my" on buttons and titles, no wand or sparkles: `LookTests` checks both.
 - Weights and other results are shown with `board("115 kg × 5")`, and errors with `Problem`. Plate colours are for weights only.
 - A new lift is logged in `SetFocus` (one set, then its rest; klift ADR 0031). `LiftEditor`'s list is "All sets", and the screen for
-  changing a saved lift. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
+  changing a saved lift: Add set, notes and how it's done are there. − and + stand on both sides of the weight and of the reps. A rest is grey; its last ten seconds are red and start from a full screen (`RestTimer.level`), on the lock screen always grey. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`. A weight
@@ -41,12 +43,12 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `CalendarView` (klift ADR 0037) shows `TrainingMonth`: a month, what is coming up, then the weeks with training. A filled day is done, an outlined
   one is planned, a red ring is today; `KindIcon` says what it was, never the colour alone. A run makes a trained day. The day you tap must be
   in view without scrolling, on an iPhone SE too: `testCalendar` checks it. `Log.headline` is the one line of a session; the search shows the sets.
-- `WeekView` shows `TrainingWeek`: Monday to Sunday, day by day, then next to the week before, then six muscle groups; a set counts once per group.
+- `WeekView` shows `TrainingWeek`: Monday to Sunday, day by day, then next to the week before, then six muscle groups; a set counts once per group, and a full bar is 15 sets (`Group.share`), as on the body.
   A day of `WeekStrip` opens in the Calendar with `AppModel.show(day:)`, which also leaves a screen that was open there.
 - `ProgressTab` is one screen: the total, five lifts, the muscles, body weight and running. A lift opens `LiftRecordsView`. `Log.recordChange` compares the
   heaviest set with the best of at least as many reps ten weeks ago; `Log.work` is weight × reps per seven days (klift ADR 0044). The first is
   about strength and the second about how much you did: never mix them, and never call work a record.
-- "Make me a routine" (klift ADR 0047): `RoutineMaker.swift` makes it by fixed rules from `log.routineGroups`, the server's list. `RoutineMakerView` only shows
+- "Suggest a routine" (klift ADR 0047): `RoutineMaker.swift` makes it by fixed rules from `log.routineGroups`, the server's list. `RoutineMakerView` only shows
   it: Edit opens it in the routine editor, Start now saves it and opens the session. Nothing is saved before that. `last` in the list are muscles that go at the end.
   `RoutineMaker.choices` gives up to eight for the same answers (klift ADR 0050), always the same ones: `Dice`, never `shuffled()`. Open it with
   `model.isMakingRoutine`, from Today and from Library.
@@ -65,6 +67,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   "reps" by hand. No 1RM, percentages or weight × seconds for them.
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.
 - A session becomes a routine from the summary, the "…" of Today's card, Library ("From a past session", `Log.sessionsForRoutines`), a past session and its menu, unless `Log.canBecomeRoutine` finds one with the same exercises (#69, #90).
+- "Coming up" (Today and Calendar) lists plans only: `ComingUpHeader` has the menu, `PlanningRows` the two rows that ask for something. The timer and Settings are in the bar of Today, the timer in a session too.
+- What moves (klift ADR 0061): plates in `BarView`, the weight in `SetFocus`, a new record once. All of it stops with Reduce Motion, and the picture to share is drawn finished.
 - Your data (klift ADR 0015, 0041, 0060): `CSVView` exports everything (JSON) and lifts (CSV), and imports lifts. A file goes through `CheckedCSV` first, on the phone: hidden characters
   are taken out, and a file with text that reads like an instruction to an AI or a database is refused. Send its `data`, never the file. A new phrase needs ordinary notes in the test
   that it leaves alone. It misses some, so imported text is data: never put it in a model's instructions. `DeleteDataView` deletes the data and signs out.

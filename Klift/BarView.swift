@@ -3,22 +3,26 @@ import SwiftUI
 
 /// The loaded bar, drawn as on the web. Tapping a plate takes that pair off.
 struct BarView: View {
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let plates: [Double]
+    /// How many pairs are on it, while a new record loads. Nil = all.
+    var loaded: Int?
     var onTake: ((Double) -> Void)?
 
     var body: some View {
         HStack(spacing: 2) {
             sleeve
-            side(plates.reversed())
+            side(isLeft: true)
             collar
             RoundedRectangle(cornerRadius: 2).fill(steel).frame(minWidth: 24, maxWidth: 200, minHeight: 8, maxHeight: 8)
             collar
-            side(plates)
+            side(isLeft: false)
             sleeve
         }
         .frame(height: 76)
         .frame(maxWidth: .infinity)
         .clipped()
+        .animation(reducesMotion ? nil : .spring(duration: 0.28, bounce: 0.1), value: plates)
         .accessibilityHidden(true)
     }
 
@@ -26,12 +30,19 @@ struct BarView: View {
     private var sleeve: some View { RoundedRectangle(cornerRadius: 3).fill(steel).frame(width: 22, height: 14) }
     private var collar: some View { RoundedRectangle(cornerRadius: 2).fill(Color(white: 0.75)).frame(width: 8, height: 24) }
 
-    private func side(_ plates: [Double]) -> some View {
-        ForEach(Array(plates.enumerated()), id: \.offset) { _, plate in
+    /// A plate and its place, counted from the middle: a plate added on the outside leaves the others where they are.
+    private struct Place: Hashable { let index: Int; let plate: Double }
+
+    private func side(isLeft: Bool) -> some View {
+        let places = plates.enumerated().map { Place(index: $0.offset, plate: $0.element) }, away = isLeft ? -36.0 : 36
+        return ForEach(isLeft ? places.reversed() : places, id: \.self) { place in
+            let plate = place.plate, isOn = place.index < loaded ?? .max
             RoundedRectangle(cornerRadius: 4)
                 .fill(Color.plate(plate))
                 .strokeBorder(.black.opacity(0.4))
                 .frame(width: Self.size(plate).width * scale, height: 76 * Self.size(plate).height)
+                .opacity(isOn ? 1 : 0).offset(x: isOn ? 0 : away)
+                .transition(.offset(x: away).combined(with: .opacity))
                 .onTapGesture { onTake?(plate) }
         }
     }

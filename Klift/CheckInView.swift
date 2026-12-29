@@ -58,7 +58,7 @@ struct CheckInView: View {
             } header: {
                 Text("Today: \(workout.body.name)")
             } footer: {
-                Note { Text("Fixed rules, not AI, and no medical advice. Only today's run changes.") }
+                Note { Text("Only today's run changes. This isn't medical advice.") }
             }
             .listRowSeparator(.hidden)
         }
@@ -94,7 +94,7 @@ struct CheckInView: View {
                 Section {
                     TextField("Calves very sore, slept badly…", text: $words, axis: .vertical).lineLimit(2...5).focused($isTyping)
                     Button { Task { await read() } } label: {
-                        HStack { Label("Fill in from my words", systemImage: "text.badge.checkmark"); if isReading { Spacer(); ProgressView() } }
+                        HStack { Label("Fill in the answers", systemImage: "text.badge.checkmark"); if isReading { Spacer(); ProgressView() } }
                     }
                     .disabled(isReading || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if let note { Text(note).foregroundStyle(Color.quiet) }
@@ -153,7 +153,7 @@ struct CheckInView: View {
                         let usual = me.usualSleep.map { " Usual for you: \(hours($0))." } ?? ""
                         Text("Your sleep comes from Apple Health." + usual)
                     }
-                    Text("The gym comes from your log of yesterday and today, against your own leg days. You can change both.")
+                    Text("The gym comes from your log of yesterday and today. You can change both.")
                 }
             }
         }

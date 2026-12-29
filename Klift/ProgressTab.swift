@@ -35,9 +35,7 @@ struct ProgressTab: View {
                 ForEach(all.prefix(5)) { LiftProgressRow(exercise: $0, log: log) }
                 NavigationLink(value: Route.allRecords) { Text(all.count > 5 ? "All \(all.count) lifts, and WODs" : "All records, and WODs") }
             } header: {
-                Text("Your records")
-            } footer: {
-                Note { Text("Compared with \(Log.progressWeeks) weeks ago, for at least the same number of reps. Real lifts only.") }
+                Text("Records")
             }
         }
     }
@@ -111,9 +109,7 @@ struct ProgressTab: View {
                 .font(.footnote).foregroundStyle(Color.quiet).accessibilityHidden(true)
             }
         } header: {
-            Text("Running")
-        } footer: {
-            Note { Text("Km a week, from Monday. The last bar is this week, which is still going.") }
+            Text("Running, km a week")
         }
     }
 }
@@ -192,12 +188,12 @@ extension RecordChange {
     }
 }
 
-/// A quiet line that ends in a dot: now.
+/// A quiet line that ends in a dot: now. With fewer than four values it would only say up or down, and the row says that already.
 struct Trend: View {
     let values: [Double]
 
     var body: some View {
-        if values.count > 1 {
+        if values.count > 3 {
             Chart(Array(values.enumerated()), id: \.offset) { index, value in
                 LineMark(x: .value("Day", index), y: .value("kg", value)).foregroundStyle(Color.quiet).lineStyle(.init(lineWidth: 2, lineCap: .round))
                 if index == values.count - 1 { PointMark(x: .value("Day", index), y: .value("kg", value)).foregroundStyle(Color.accentColor).symbolSize(36) }

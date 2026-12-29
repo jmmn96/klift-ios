@@ -37,7 +37,7 @@ struct DeleteDataView: View {
         }
         .disabled(model.isBusy)
         .overlay { if model.isBusy { ProgressView() } }
-        .navigationTitle("Delete all my data")
+        .navigationTitle("Delete all data")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.problem = nil }
     }

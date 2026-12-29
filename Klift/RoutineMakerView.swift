@@ -7,7 +7,7 @@ extension RoutineMaker.Setup {
     }
 }
 
-/// "Make me a routine" (klift ADR 0047): a few taps, and the routine shows at once. The rules are in `RoutineMaker`. Nothing is saved here:
+/// "Suggest a routine" (klift ADR 0047): a few taps, and the routine shows at once. The rules are in `RoutineMaker`. Nothing is saved here:
 /// it opens in the routine editor, or "Start now" saves it and opens the session.
 struct RoutineMakerView: View {
     @Environment(AppModel.self) private var model
@@ -56,7 +56,7 @@ struct RoutineMakerView: View {
                     Picker("You have", selection: $setup) { ForEach(RoutineMaker.Setup.allCases) { Text($0.name).tag($0) } }
                     if setup == .gym { Toggle("Dumbbells instead of a barbell", isOn: $noBarbell) }
                     Toggle("One arm or leg at a time", isOn: $oneSided)
-                    Toggle("I'm new to lifting", isOn: $isNew)
+                    Toggle("New to lifting", isOn: $isNew)
                 } footer: {
                     Note { if isNew { Text("Simpler exercises, and 2 sets of each.") } }
                 }
@@ -68,7 +68,7 @@ struct RoutineMakerView: View {
                 choices = RoutineMaker.choices(wish, log: log, now: .now)
                 show(0)
             }
-            .navigationTitle("Make me a routine")
+            .navigationTitle("Suggest a routine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(model.isBusy) } }
         }
@@ -126,7 +126,7 @@ struct RoutineMakerView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if !made.notOneSided.isEmpty { Text("There are too few exercises for one side at a time for \(names(made.notOneSided)), so these are the usual ones.") }
                         ForEach(made.trainedLately, id: \.muscle) { muscle, sets in
-                            Text("\(muscle.name) had \(plain(sets)) sets in the last 7 days, so this has fewer. Above about 20 a week, more sets add little.")
+                            Text("\(muscle.name) had \(plain(sets)) sets in the last 7 days, so this has fewer.")
                         }
                         Text("Take a weight you could lift 2 or 3 more times. For growth, train a muscle about twice a week.")
                         Text("Start now also saves it under Routines, and next time you get another one first. Edit lets you change everything.")

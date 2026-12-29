@@ -108,13 +108,13 @@ final class KliftTests: XCTestCase {
     /// Apple's own check for text that is hard to read, on the first view of every tab and on a session (klift ADR 0037). Run it in both
     /// looks. "Failed" means too faint at any size, and fails this test. "Not high enough unless font size is larger" is often the system's own grey
     /// for secondary text (about 3.4:1 on white): those are kept in the attachment.
-    /// "Make me a routine": taps only, the routine shows at once, and it is saved only in the editor
+    /// "Suggest a routine": taps only, the routine shows at once, and it is saved only in the editor
     @MainActor
     func testMakeARoutine() throws {
         try launch()
         openTab("Library")
         app.segmentedControls.buttons["Routines"].tap()
-        button(startingWith: "Make me a routine").tap()
+        button(startingWith: "Suggest a routine").tap()
         XCTAssert(app.buttons["Glutes"].waitForExistence(timeout: 5))
         let start = button(startingWith: "Start now")
         XCTAssertFalse(start.exists) // nothing chosen yet
@@ -142,12 +142,12 @@ final class KliftTests: XCTestCase {
         shot("q saved")
 
         // Start now: saved and started in one tap
-        button(startingWith: "Make me a routine").tap()
+        button(startingWith: "Suggest a routine").tap()
         XCTAssert(app.buttons["Legs"].waitForExistence(timeout: 5))
         app.buttons["Legs"].tap()
         XCTAssert(start.waitForExistence(timeout: 5))
         start.tap()
-        XCTAssert(app.navigationBars["Make me a routine"].waitForNonExistence(timeout: 10))
+        XCTAssert(app.navigationBars["Suggest a routine"].waitForNonExistence(timeout: 10))
         XCTAssert(any(containing: "Leg").waitForExistence(timeout: 10))
         shot("w started")
         openTab("Library")
@@ -160,7 +160,7 @@ final class KliftTests: XCTestCase {
     @MainActor
     func testOtherExercises() throws {
         try launch()
-        let make = app.buttons["Make me a routine"]
+        let make = app.buttons["Suggest a routine"]
         XCTAssert(make.waitForExistence(timeout: 5))
         sleep(3) // the drawings and the log
         shot("0 today")
@@ -171,7 +171,7 @@ final class KliftTests: XCTestCase {
         app.swipeUp()
         let other = button(startingWith: "Other exercises")
         XCTAssert(other.waitForExistence(timeout: 5))
-        if other.frame.minY < app.navigationBars["Make me a routine"].frame.maxY { app.swipeDown(velocity: .slow) } // it went under the title
+        if other.frame.minY < app.navigationBars["Suggest a routine"].frame.maxY { app.swipeDown(velocity: .slow) } // it went under the title
         let first = app.staticTexts["Barbell curl"]
         XCTAssert(first.waitForExistence(timeout: 5) || any(containing: "Barbell curl").exists)
         XCTAssert(other.label.contains("1 of"))
@@ -181,7 +181,7 @@ final class KliftTests: XCTestCase {
         XCTAssertFalse(any(containing: "Barbell curl").exists)
         shot("8 second")
         button(startingWith: "Start now").tap()
-        XCTAssert(app.navigationBars["Make me a routine"].waitForNonExistence(timeout: 10))
+        XCTAssert(app.navigationBars["Suggest a routine"].waitForNonExistence(timeout: 10))
         openTab("Today")
         XCTAssertFalse(make.exists) // not while a session is open
     }
@@ -364,6 +364,7 @@ final class KliftTests: XCTestCase {
         sleep(1)
         try check("One lift, below")
         app.navigationBars.buttons.firstMatch.tap()
+        openTab("Today")
         app.navigationBars.buttons["Settings"].tap()
         XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
         try check("Settings")
@@ -489,19 +490,19 @@ final class KliftTests: XCTestCase {
         }
         try launch()
         openTab("Calendar")
-        scrollTo(app.buttons["Plan my gym week"])
-        app.buttons["Plan my gym week"].tap()
-        XCTAssert(app.navigationBars["My gym week"].waitForExistence(timeout: 5))
+        scrollTo(app.buttons["Plan gym week"])
+        app.buttons["Plan gym week"].tap()
+        XCTAssert(app.navigationBars["Gym week"].waitForExistence(timeout: 5))
         let name = Calendar.current.date(byAdding: .day, value: 2, to: .now)!.formatted(.dateTime.weekday(.wide))
         let row = app.buttons[name]
         XCTAssertEqual(row.value as? String, "No gym")
         row.tap()
         app.buttons["Heavy legs"].tap()
-        XCTAssert(app.buttons["Save my gym week"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Save gym week"].waitForExistence(timeout: 5))
         XCTAssertEqual(row.value as? String, "Heavy legs")
         shot("1 my gym week")
-        app.buttons["Save my gym week"].tap()
-        XCTAssert(app.buttons["Save my gym week"].waitForNonExistence(timeout: 10))
+        app.buttons["Save gym week"].tap()
+        XCTAssert(app.buttons["Save gym week"].waitForNonExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
 
         // The next one, and the one a week later
@@ -551,13 +552,13 @@ final class KliftTests: XCTestCase {
     func testKliftMakesAGymWeek() async throws {
         try launch()
         openTab("Calendar")
-        scrollTo(app.buttons["Plan my gym week"])
-        app.buttons["Plan my gym week"].tap()
-        let make = app.buttons["Let Klift make my routines"]
+        scrollTo(app.buttons["Plan gym week"])
+        app.buttons["Plan gym week"].tap()
+        let make = app.buttons["Suggest routines"]
         scrollTo(make)
         make.tap()
-        XCTAssert(app.navigationBars["Klift makes my gym week"].waitForExistence(timeout: 5))
-        let accept = button(startingWith: "Save my gym week")
+        XCTAssert(app.navigationBars["Suggest routines"].waitForExistence(timeout: 5))
+        let accept = button(startingWith: "Save gym week")
         XCTAssertFalse(accept.exists)
         // The page behind it has the same names
         for name in ["Monday", "Tuesday", "Thursday", "Friday"] { try XCTUnwrap(app.buttons.matching(identifier: name).allElementsBoundByIndex.first(where: \.isHittable)).tap() }
@@ -573,7 +574,7 @@ final class KliftTests: XCTestCase {
         let none = try await send("GET", "bootstrap")["routines"] as? [Any]
         XCTAssertEqual(none?.count, 0)
         accept.tap()
-        XCTAssert(app.navigationBars["Klift makes my gym week"].waitForNonExistence(timeout: 10))
+        XCTAssert(app.navigationBars["Suggest routines"].waitForNonExistence(timeout: 10))
         XCTAssertEqual(app.buttons["Monday"].value as? String, "Upper body A")
         XCTAssertEqual(app.buttons["Friday"].value as? String, "Lower body B")
         XCTAssertEqual(app.buttons["Sunday"].value as? String, "No gym")
@@ -633,7 +634,7 @@ final class KliftTests: XCTestCase {
     /// Hold a run of the week and drag it to another day, or move it with "…". Next week, so that it works on a Sunday too (klift-ios #83).
     @MainActor
     func testMoveRuns() async throws {
-        let monday = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: .now)!.end
+        let monday = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: .now)!.end.addingTimeInterval(12 * 3_600) // noon: `.iso8601` writes the day in UTC, and midnight here is the day before
         func day(_ n: Int) -> String { Calendar.current.date(byAdding: .day, value: n, to: monday)!.formatted(.iso8601.year().month().day()) }
         try await seedRuns(plans: false)
         for (n, metres, kind) in [(0, 8_000, "easy"), (3, 7_000, "tempo"), (5, 17_000, "long")] {
@@ -704,7 +705,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(row.waitForExistence(timeout: 5) || app.swipeUpUntil(row))
         shot("3 month")
         row.tap()
-        let add = app.buttons["Add to my plan"]
+        let add = app.buttons["Add to plan"]
         XCTAssert(add.waitForExistence(timeout: 5))
         sleep(1)
         XCTAssert(add.isHittable || ProcessInfo.processInfo.environment["KLIFT_LARGE_TEXT"] != nil) // in view without scrolling, on an iPhone SE too
@@ -770,7 +771,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(valencia.exists || app.swipeUpUntil(valencia))
         scrollTo(valencia)
         valencia.tap()
-        let choose = app.buttons["Choose from my races"]
+        let choose = app.buttons["Choose a race you ran"]
         XCTAssert(choose.waitForExistence(timeout: 5))
         shot("4 a race")
         choose.tap()
@@ -778,8 +779,8 @@ final class KliftTests: XCTestCase {
         XCTAssert(choose.waitForExistence(timeout: 10))
         XCTAssert(any(containing: "1:52:10").waitForExistence(timeout: 5))
         shot("5 chosen")
-        if any(containing: "Add to my plan").exists {
-            button(startingWith: "Add to my plan").tap()
+        if any(containing: "Add to plan").exists {
+            button(startingWith: "Add to plan").tap()
             XCTAssert(any(containing: "In your plan on").waitForExistence(timeout: 10))
         }
         app.navigationBars.buttons.firstMatch.tap()
@@ -1091,8 +1092,8 @@ final class KliftTests: XCTestCase {
     func testDeleteEverything() async throws {
         func open() {
             app.navigationBars.buttons["Settings"].tap()
-            scrollTo(app.buttons["Delete all my data"])
-            app.buttons["Delete all my data"].tap()
+            scrollTo(app.buttons["Delete all data"])
+            app.buttons["Delete all data"].tap()
         }
         func delete() {
             let word = app.textFields["Type DELETE to confirm"], delete = app.buttons["Delete everything"]
@@ -1127,7 +1128,7 @@ final class KliftTests: XCTestCase {
         app.launch()
         XCTAssert(app.tabBars.buttons["Today"].waitForExistence(timeout: 10))
         open()
-        XCTAssert(app.navigationBars["Delete all my data"].waitForExistence(timeout: 5))
+        XCTAssert(app.navigationBars["Delete all data"].waitForExistence(timeout: 5))
         sleep(1)
         shot("3 delete")
         delete()
@@ -1144,7 +1145,7 @@ final class KliftTests: XCTestCase {
         open()
         delete()
         XCTAssert(app.buttons["Sign in"].waitForExistence(timeout: 15))
-        XCTAssertFalse(app.navigationBars["Delete all my data"].exists)
+        XCTAssertFalse(app.navigationBars["Delete all data"].exists)
         shot("5 signed out")
         let after = try await send("GET", "bootstrap")
         for list in ["entries", "results", "sessions", "routines"] { XCTAssertEqual((after[list] as? [Any])?.count, 0, list) }
@@ -1217,12 +1218,12 @@ final class KliftTests: XCTestCase {
         XCTAssert(row.waitForExistence(timeout: 5))
         XCTAssert(row.label.contains("+10 kg in 10 weeks"), row.label)
         shot("1 progress")
-        scrollTo(app.staticTexts["Running"])
+        scrollTo(app.staticTexts["Running, km a week"])
         app.swipeUp()
         shot("2 progress below")
         scrollUpTo(row)
         row.tap()
-        XCTAssert(any(containing: "Your record, ").waitForExistence(timeout: 5))
+        XCTAssert(any(containing: "Record, ").waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts["100, kg × 5"].exists || any(containing: "kg × 5").exists)
         shot("3 lift")
         // Lately 90 × 5, twice 95 × 5 and three times 100 × 5, without the warm-ups
@@ -1533,8 +1534,8 @@ final class KliftTests: XCTestCase {
         // Which day, for the run plan: more than one a day, and a question Klift can't answer itself
         openTab("Today")
         app.navigationBars.buttons["Settings"].tap()
-        button(startingWith: "Your training").tap()
-        button(startingWith: "Klift plans my runs").tap()
+        button(startingWith: "Training").tap()
+        button(startingWith: "Klift plans your runs").tap()
         choose(["Lifting", "Yoga"], on: "Tuesday")
         choose(["HYROX"], on: "Saturday")
         choose(["Cycling"], on: "Sunday")
@@ -1543,8 +1544,8 @@ final class KliftTests: XCTestCase {
         scrollTo(legs)
         legs.switches.firstMatch.tap()
         shot("5 which day")
-        app.navigationBars["Your training"].buttons["Save"].tap()
-        XCTAssert(app.navigationBars["Your training"].waitForNonExistence(timeout: 10))
+        app.navigationBars["Training"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Training"].waitForNonExistence(timeout: 10))
         let profile = try await send("GET", "profile"), days = try XCTUnwrap(profile["other_days"] as? [[String: Any]])
         XCTAssertEqual(days.map { "\($0["day"] ?? "") \($0["kind"] ?? "") \($0["tired_legs"] ?? "")" }, ["2 yoga 0", "6 hyrox 1", "7 cycling 1"])
         XCTAssertEqual(profile["gym_days"] as? [Int], [2])
@@ -1561,11 +1562,11 @@ final class KliftTests: XCTestCase {
             app.buttons["Set up"].tap()
         } else {
             app.navigationBars.buttons["Settings"].tap()
-            button(startingWith: "Your training").tap()
+            button(startingWith: "Training").tap()
         }
         XCTAssert(button(startingWith: "Weights only").waitForExistence(timeout: 5))
         XCTAssert(!app.steppers.firstMatch.exists) // only a run plan needs the other questions
-        button(startingWith: "Klift plans my runs").tap()
+        button(startingWith: "Klift plans your runs").tap()
         for day in ["Monday", "Wednesday", "Friday"] { choose(["CrossFit"], on: day) }
         fill("Km a week now", "3")
         fill("Longest run now, km", "3")
@@ -1575,7 +1576,7 @@ final class KliftTests: XCTestCase {
         app.switches["There is a race date"].switches.firstMatch.tap()
         XCTAssert(app.datePickers.firstMatch.waitForExistence(timeout: 5))
         shot("C goal")
-        app.navigationBars["Your training"].buttons["Save"].tap()
+        app.navigationBars["Training"].buttons["Save"].tap()
         if !isNew {
             app.buttons["Done"].firstMatch.tap()
             scrollTo(button(startingWith: "See the runs"))
@@ -1590,17 +1591,18 @@ final class KliftTests: XCTestCase {
         XCTAssertEqual(app.buttons["Monday"].value as? String, "CrossFit")
         fill("Km a week now", "24", isFilled: true)
         fill("Longest run now, km", "120", isFilled: true)
-        app.navigationBars["Your training"].buttons["Save"].tap()
+        app.navigationBars["Training"].buttons["Save"].tap()
         XCTAssert(app.alerts["Not saved"].waitForExistence(timeout: 5))
         app.alerts.buttons["OK"].tap()
         fill("Longest run now, km", "12", isFilled: true)
         pickGoal("Half marathon")
-        app.navigationBars["Your training"].buttons["Save"].tap()
+        app.navigationBars["Training"].buttons["Save"].tap()
         XCTAssert(app.staticTexts["This race is far for this plan"].waitForNonExistence(timeout: 15))
         XCTAssert(button(startingWith: "Long run").waitForExistence(timeout: 15))
         shot("E plan")
         // Change one run: Klift's name for it no longer fits
-        button(startingWith: "Long run").tap()
+        app.swipeUp(velocity: .slow) // the first one can be behind the bar with Accept
+        try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Long run'")).allElementsBoundByIndex.first { $0.isHittable && $0.frame.maxY < button(startingWith: "Accept ").frame.minY }).tap()
         XCTAssert(app.navigationBars["Change run"].waitForExistence(timeout: 5))
         fill("Distance in km", "9", isFilled: true)
         app.navigationBars["Change run"].buttons["Save"].tap()
@@ -1644,20 +1646,21 @@ final class KliftTests: XCTestCase {
         shot("T paces")
         app.swipeUp(velocity: .slow)
         shot("U plan with paces")
-        scrollTo(app.buttons["Change my answers"])
-        app.buttons["Change my answers"].tap()
-        XCTAssert(app.navigationBars["Your training"].waitForExistence(timeout: 5))
+        scrollTo(app.buttons["Change answers"])
+        app.buttons["Change answers"].tap()
+        XCTAssert(app.navigationBars["Training"].waitForExistence(timeout: 5))
         scrollTo(app.textFields.matching(NSPredicate(format: "label CONTAINS 'Goal minutes'")).firstMatch)
         shot("V goal time")
         // The same goal as a pace, and then another one
         scrollTo(app.buttons["Goal pace"])
         app.buttons["Goal pace"].tap()
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'That is a time of 1:5'")).firstMatch.waitForExistence(timeout: 5))
+        let time = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'That is a time of 1:5'")).firstMatch
+        XCTAssert(time.waitForExistence(timeout: 2) || app.swipeUpUntil(time)) // it can be just below the screen
         fill("Pace seconds", "20", isFilled: true)
         XCTAssert(app.staticTexts["That is a time of 1:52:31."].waitForExistence(timeout: 5))
         shot("X goal pace")
-        app.navigationBars["Your training"].buttons["Save"].tap()
-        XCTAssert(app.navigationBars["Your training"].waitForNonExistence(timeout: 10))
+        app.navigationBars["Training"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Training"].waitForNonExistence(timeout: 10))
         let from = app.staticTexts["Starts from"] // above a long list of runs, and not a button: seeing it is enough
         for _ in 0..<8 where !(from.exists && from.frame.minY > 100) { app.swipeDown() }
         XCTAssert(from.exists)
@@ -1708,11 +1711,11 @@ final class KliftTests: XCTestCase {
         button(startingWith: "Sleep, gym and time").tap()
         XCTAssert(app.navigationBars["Sleep, gym and time"].waitForExistence(timeout: 5))
         shot("2 the rest")
-        if app.buttons["Fill in from my words"].exists { // only with Apple Intelligence on the Mac
+        if app.buttons["Fill in the answers"].exists { // only with Apple Intelligence on the Mac
             let words = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
             words.tap()
             words.typeText("my legs are very sore from squats")
-            app.buttons["Fill in from my words"].tap()
+            app.buttons["Fill in the answers"].tap()
             XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Is that right?' OR label CONTAINS 'Tap your answers'")).firstMatch.waitForExistence(timeout: 30))
         }
         app.navigationBars["Sleep, gym and time"].buttons.firstMatch.tap()
@@ -1769,12 +1772,12 @@ final class KliftTests: XCTestCase {
         try launch()
         if app.buttons["Set up"].waitForExistence(timeout: 3) { app.buttons["Set up"].tap() } else {
             app.navigationBars.buttons["Settings"].tap()
-            button(startingWith: "Your training").tap()
+            button(startingWith: "Training").tap()
         }
         XCTAssert(button(startingWith: "Weights and runs").waitForExistence(timeout: 5))
         button(startingWith: "Weights and runs").tap()
-        app.navigationBars["Your training"].buttons["Save"].tap()
-        XCTAssert(app.navigationBars["Your training"].waitForNonExistence(timeout: 10))
+        app.navigationBars["Training"].buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Training"].waitForNonExistence(timeout: 10))
         if app.navigationBars["Settings"].exists {
             XCTAssert(app.switches["Read runs from Apple Health"].waitForExistence(timeout: 10))
             shot("L settings")
@@ -1782,7 +1785,8 @@ final class KliftTests: XCTestCase {
         }
         XCTAssert(app.buttons["Not now"].waitForNonExistence(timeout: 5))
         XCTAssert(!button(startingWith: "See the runs").exists) // this level plans its own week
-        scrollTo(app.buttons["Log a run"])
+        scrollTo(app.buttons["Plan or log"])
+        app.buttons["Plan or log"].tap()
         app.buttons["Log a run"].tap()
         app.navigationBars["Log a run"].buttons["Save"].tap()
         XCTAssert(app.staticTexts["Enter the distance in km"].waitForExistence(timeout: 5))
@@ -1860,7 +1864,7 @@ final class KliftTests: XCTestCase {
     private func dismissRecord(_ gain: String) {
         let record = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'New record' AND label CONTAINS %@", gain)).firstMatch
         XCTAssert(record.waitForExistence(timeout: 10))
-        XCTAssert(button(startingWith: "Share image").exists)
+        XCTAssert(app.buttons["Share image"].exists)
         sleep(1)
         shot("y record")
         app.buttons["Done"].firstMatch.tap()
@@ -1940,6 +1944,7 @@ final class KliftTests: XCTestCase {
         // Change it, then finish
         row.tap()
         XCTAssert(app.buttons["Save changes"].waitForExistence(timeout: 5))
+        if app.buttons["Add set"].frame.maxY > app.buttons["Save changes"].frame.minY { app.swipeUp() } // an iPhone SE: it is half under the bar
         app.buttons["Add set"].tap()
         app.buttons["Save changes"].tap()
         XCTAssert(button(startingWith: "Back squat, set 3: 102.5 kg times 5").waitForExistence(timeout: 10))

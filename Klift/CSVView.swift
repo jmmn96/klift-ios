@@ -97,7 +97,7 @@ struct CSVView: View {
         }
         if !report.missingExercises.isEmpty {
             Text("Klift doesn't know: \(report.missingExercises.joined(separator: ", ")). Rename them in the file to Klift's names, or create them.")
-            Toggle("Create them as my own exercises", isOn: $createsMissing)
+            Toggle("Add them as new exercises", isOn: $createsMissing)
         }
         if csv.hidden > 0 { Text("\(counted(csv.hidden, "hidden character")) taken out of the file").foregroundStyle(Color.quiet) }
         Button("Import", systemImage: "square.and.arrow.down") { Task { await save() } }.fontWeight(.semibold).disabled(!report.canImport(creatingMissing: createsMissing))

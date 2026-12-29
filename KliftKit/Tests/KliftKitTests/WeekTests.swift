@@ -36,6 +36,9 @@ import Testing
         #expect(week.groups.map(\.group) == [.legs, .back, .arms, .core])
         #expect(week.groups.map(\.sets) == [3, 3, 2.5, 1.5] && week.groups.map(\.days) == [2, 2, 2, 2])
         #expect(week.missed == [.chest, .shoulders])
+        // A full bar is 15 sets, as on the body: the busiest group of a quiet week isn't full (klift ADR 0061)
+        #expect(week.groups.map(\.share) == [0.2, 0.2, 2.5 / 15, 0.1])
+        #expect(TrainingWeek.Group(group: .legs, sets: 22, days: 3).share == 1)
         #expect(week.days[2].groups == [.arms, .legs, .back, .core]) // that day the arms had 1.5
         #expect(week.work.sets[.quads] == 3 && week.work.sets[.abs] == 1.5)
     }

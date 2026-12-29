@@ -27,7 +27,7 @@ struct TodayCard: View {
                 ForgottenButtons(session: session, forgotten: forgotten, isEmpty: isEmpty, onFinish: { model.finish(session, at: $0) }, onEdit: onEnd, onDelete: { isDeleting = true })
             case .planned(let plan): if plan.body.kind == .run { run(plan) } else { gym(plan) }
             case .suggestion(let suggestion):
-                heading(suggestion.name, "Works your \(list(suggestion.works).lowercased())")
+                heading(suggestion.name, list(suggestion.works).lowercased().firstUppercased)
                 lines(log.plan(of: suggestion))
                 buttons("Start", "Start \(suggestion.name)") { await model.start(suggestion) }
             case .done(let sessions, let runs, let others): done(sessions, runs, others)
@@ -36,7 +36,9 @@ struct TodayCard: View {
                 buttons("Start session", "Start session") { onEmptySession() }
             }
             if model.openSession == nil, !log.routineGroups.isEmpty {
-                Button("Make me a routine", systemImage: "wand.and.stars") { model.isMakingRoutine = true }.buttonStyle(QuietButton(height: isShort ? 44 : 52))
+                // Text only: Start is the one button of the card (klift ADR 0061)
+                Button { model.isMakingRoutine = true } label: { Text("Suggest a routine").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+                    .buttonStyle(.plain).padding(.vertical, isShort ? -8 : -6)
             }
         }
         .foregroundStyle(.white)
