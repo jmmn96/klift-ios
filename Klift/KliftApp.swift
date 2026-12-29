@@ -98,7 +98,7 @@ struct RootView: View {
         .sheet(isPresented: $model.isMakingRoutine, onDismiss: openMade) {
             if let log = model.log { RoutineMakerView(log) { made = $0 } }
         }
-        .sheet(isPresented: Binding { model.routineDraft != nil } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
+        .sheet(isPresented: Binding { model.routineDraft != nil && !model.isRoutineForPlan } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .sheet(isPresented: Binding { model.runDraft != nil } set: { if !$0 { model.runDraft = nil } }) { RunEditor() }
         .sheet(isPresented: Binding { model.activityDraft != nil } set: { if !$0 { model.activityDraft = nil } }) { ActivityEditor() }
         .fullScreenCover(item: Bindable(model).summary, onDismiss: openMade) { summary in

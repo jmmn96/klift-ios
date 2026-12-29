@@ -89,6 +89,23 @@ public struct PlannedBody: Codable, Equatable, Sendable {
         routineId = routine?.id
     }
 
+    /// Another kind, in a plan that was `saved` like this. When it was a run that Klift planned, Klift's title and notes don't fit a gym day: they go, and what you
+    /// wrote stays. It is your plan from then on, or the next run plan would delete it. Going back to the run brings back what was there.
+    public mutating func change(to new: PlannedKind, saved: PlannedBody, in log: Log) {
+        defer { kind = new }
+        guard saved.kind == .run, saved.source != "self", (kind == .run) != (new == .run) else { return }
+        if new == .run {
+            choose(nil, in: log)
+            source = saved.source
+            if title.isEmpty, (distanceM, runKind) == (saved.distanceM, saved.runKind), steps == saved.steps { title = saved.title }
+            if notes.isEmpty { notes = saved.notes }
+        } else {
+            source = "self"
+            if title == saved.title { title = "" }
+            if notes == saved.notes { notes = "" }
+        }
+    }
+
     /// Only what fits its kind goes to the server.
     func checked() throws -> PlannedBody {
         var body = self

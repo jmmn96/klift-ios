@@ -57,6 +57,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `RoutineMaker.choices` gives up to eight for the same answers (klift ADR 0050), always the same ones: `Dice`, never `shuffled()`. Open it with
   `model.isMakingRoutine`, from Today and from Library.
   `routine-groups.json` in the tests is that list: make it again when the list changes.
+- `PlanEditor` can make the routine of a gym day (#109): "Suggest a routine" (`RoutineMakerView` with `onUse`: "Use this routine" saves it and starts nothing) and "New routine". The editor
+  opens on top of the plan with `AppModel.writeForPlan`, never by setting `routineDraft`: the app behind it already shows a sheet. A run of Klift that becomes a gym day goes through
+  `PlannedBody.change(to:saved:in:)`: it is `self` from then on, or the next run plan deletes it.
 - Gym days repeat every week (klift ADR 0056). `Log.weekly(on:)` makes the days that have no row, with an id made from the date (`isWeekly`); `toDo(on:)` and `upcoming` have them in it.
   Saving one of them is always a POST with `weeklyOn`: only `AppModel.save` decides that. Ask `hasSchedule`, not `showsRuns`, for what is about planned days: "Weights only" has gym days too.
   `GymWeekPlan` makes a routine for each day with `RoutineMaker.choices` and one count of sets for the week.

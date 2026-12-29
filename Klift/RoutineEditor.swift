@@ -6,6 +6,7 @@ struct RoutineEditor: View {
     private enum Adding: Hashable { case lift, wod }
 
     @Environment(AppModel.self) private var model
+    var onSaved: (Routine) -> Void = { _ in }
     @State private var adding: Adding?
     @State private var isDiscarding = false
     @State private var isDeleting = false
@@ -62,7 +63,7 @@ struct RoutineEditor: View {
                                 Button("Keep editing", role: .cancel) {}
                             }
                     }
-                    ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await model.saveRoutine() } }.disabled(model.isBusy) }
+                    ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { if let routine = await model.saveRoutine() { onSaved(routine) } } }.disabled(model.isBusy) }
                 }
             }
         }
