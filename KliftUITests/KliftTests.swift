@@ -403,8 +403,8 @@ final class KliftTests: XCTestCase {
                 let line = "\(screen): “\(issue.element?.label.prefix(60) ?? "no element")” \(issue.compactDescription), y \(Int(frame.minY))–\(Int(frame.maxY)), bar at \(end)"
                 // The title over a dark screen: the check sees the light bar it belongs to. The pixels are what you read
                 if let element = issue.element, self.app.navigationBars.firstMatch.frame.contains(frame), self.pixelContrast(element) >= 4.5 { return true }
-                // The app icons in Settings: the check takes the colours of the picture for those of the name under it, which is white
-                if screen == "Settings, top", ["Platform", "Red plate", "Blue plate", "Steel"].contains(issue.element?.label ?? "") { return true }
+                // The app icons in Settings: the check takes the colours of the picture for those of the name under it, which is white, or black in light
+                if screen == "Settings, top", ["Platform", "Chalk", "Red plate", "Blue plate", "Yellow plate", "Steel"].contains(issue.element?.label ?? "") { return true }
                 if issue.element == nil { unknown.append(line) } // the check sometimes can't say what it saw: nothing to look at
                 else if frame.maxY > end || slidesUnderTheTop(issue.element) { hidden.append(line) } else if issue.detailedDescription.contains("unless font size is larger") { faint.append(line) } else { failed.append(line) }
                 return true // collected, so that one run shows every problem on every screen
