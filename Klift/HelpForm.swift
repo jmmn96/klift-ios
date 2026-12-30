@@ -260,7 +260,8 @@ struct HealthCard: View {
     var body: some View {
         if Health.isAvailable {
             if !model.hasAnsweredHealth {
-                card("Use Apple Health?", "Workouts and runs from your watch come in by themselves, and \"How are you today?\" knows how long you slept. Your sleep stays on this iPhone.",
+                card("Use Apple Health?", model.log?.showsRuns == true ? "Workouts and runs from your watch come in by themselves, and \"How are you today?\" knows how long you slept. Your sleep stays on this iPhone."
+                        : "Workouts from your watch come in by themselves.",
                      turnOn: { await model.turnOnHealth() }, notNow: model.leaveHealthOff)
             } else if model.readsHealth, model.readsWorkouts == nil {
                 card("Your other workouts too?", "Strength training, cycling, yoga and more from Apple Health.",

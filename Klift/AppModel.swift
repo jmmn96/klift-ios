@@ -1138,7 +1138,7 @@ final class AppModel: LiftActions {
         await run {
             guard let id = self.activityDraft?.id else { return }
             try await self.api.deleteActivity(id)
-            if self.readsWorkouts == true { self.keepAway(id.uuidString) }
+            self.keepAway(id.uuidString) // also with the switch off: it may be turned on again
             self.log?.removeActivity(id)
             self.activityDraft = nil
         }
@@ -1268,7 +1268,7 @@ final class AppModel: LiftActions {
         if await save(plan, id: workout.id) {
             // a day of the weekly plan has a row of its own from now on
             let id = workout.isWeekly ? log?.planned.first { $0.body.weeklyOn == plan.weeklyOn && $0.body.kind == plan.kind }?.id ?? workout.id : workout.id
-            moved = isUndo ? nil : MovedPlan(id: id, name: plan.name, day: day, from: now.body.plannedOn, isDragged: isDragged)
+            moved = isUndo ? nil : MovedPlan(id: id, kind: plan.kind, name: plan.name, day: day, from: now.body.plannedOn, isDragged: isDragged)
         }
     }
 
@@ -1290,13 +1290,14 @@ final class AppModel: LiftActions {
         UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []) + [id], forKey: "deletedHealthRuns")
     }
 
-    /// From the card on Today: runs, other workouts and sleep, with one question of iOS.
+    /// From the card on Today: runs, other workouts and sleep, with one question of iOS. With "Weights only" there are other workouts only.
     func turnOnHealth() async {
         healthNote = nil
         do {
-            try await Health.ask(runs: true, workouts: true, sleep: true)
-            (readsHealth, readsSleep, hasAnsweredHealth) = (true, true, true)
-            readsWorkouts = true
+            let runs = log?.showsRuns == true
+            try await Health.ask(runs: runs, workouts: true, sleep: runs)
+            if runs { (readsHealth, readsSleep) = (true, true) }
+            (readsWorkouts, hasAnsweredHealth) = (true, true)
             await readHealth()
         } catch {
             healthNote = "Apple Health can't be used: \(error.localizedDescription)"
@@ -1521,6 +1522,7 @@ final class AppModel: LiftActions {
 
 struct MovedPlan: Equatable {
     let id: UUID
+    let kind: PlannedKind
     let name, day, from: String
     /// In the week of the Run tab: the note is there then, and not over it.
     let isDragged: Bool

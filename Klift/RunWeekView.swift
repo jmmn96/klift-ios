@@ -225,8 +225,8 @@ private struct MovedLine: View {
 
     var body: some View {
         let text = "Moved to \(nearDay(moved.day))" + (isShort ? "" : ": \(moved.name)")
-        // the day it left is free now, perhaps for lifting (klift-ios #127)
-        let canAdd = model.log?.canAddLifting(on: moved.from, now: model.now) == true
+        // the day a run left is free now, perhaps for lifting (klift-ios #127)
+        let canAdd = moved.kind == .run && model.log?.canAddLifting(on: moved.from, now: model.now) == true
         HStack(spacing: isShort ? 4 : 12) {
             Text(text).font(.subheadline.weight(.medium)).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
             if canAdd {

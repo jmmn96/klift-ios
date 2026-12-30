@@ -42,7 +42,13 @@ private func lifted(_ day: String = friday, started: String = "null", ended: Str
         #expect(try new(made(), [workout(1), workout(2, after: 30)], ignored: [id(1).uuidString]).isEmpty) // the other watch doesn't bring it back
     }
 
-    @Test func aKindThatIsLoggedThatDayIsLeftOut() throws {
+    @Test func twoRidesOfOneDayBothComeIn() throws {
+        let both = [workout(1), workout(2, after: 4000)]
+        #expect(try new(made(), both) == [id(1), id(2)])
+        #expect(try new(made(activities: [activity(id(1), "cycling")]), both) == [id(2)]) // the second one read later
+    }
+
+    @Test func aKindThatIsTypedInThatDayIsLeftOut() throws {
         let log = try made(activities: [activity(id(9), "cycling"), activity(id(8), "other", title: "Rowing")])
         #expect(new(log, [workout(1)]).isEmpty)
         #expect(new(log, [workout(1, .swimming)]) == [id(1)])

@@ -28,9 +28,11 @@ public struct HealthWorkout: Equatable, Sendable {
 
 extension Log {
     /// The workouts of Apple Health that are not in the log yet, oldest first. Left out: shorter than 5 minutes, ones deleted in Klift
-    /// before (`ignored`), the same time recorded twice, a kind that is logged that day, and strength work that is a session in Klift.
+    /// before (`ignored`), the same time recorded twice, a kind you typed in for that day, and strength work that is a session in Klift.
     public func missing(_ found: [HealthWorkout], ignored: Set<String>, now: Date) -> [HealthWorkout] {
         let known = Set(activities.map(\.id.uuidString)).union(ignored)
+        // an activity that didn't come from here: two bike rides of one day must both come in
+        let health = Set(found.map(\.id)), typed = activities.filter { !health.contains($0.id) }
         var taken: [(Date, Date)] = [], new: [HealthWorkout] = []
         for workout in found.sorted(by: { $0.start < $1.start }) {
             guard (300...259_200).contains(workout.seconds), !taken.contains(where: { workout.overlaps($0.0, $0.1) }) else { continue }
@@ -38,7 +40,7 @@ extension Log {
             taken.append((workout.start, workout.start.addingTimeInterval(workout.seconds)))
             let day = calendarDay(workout.start)
             if known.contains(workout.id.uuidString) { continue }
-            if activities.contains(where: { $0.performedOn == day && $0.kind == workout.kind && (workout.kind != .other || Self.normal($0.title) == Self.normal(workout.title)) }) { continue }
+            if typed.contains(where: { $0.performedOn == day && $0.kind == workout.kind && (workout.kind != .other || Self.normal($0.title) == Self.normal(workout.title)) }) { continue }
             if workout.isLifting, hasSession(at: workout, now: now) { continue }
             new.append(workout)
         }
