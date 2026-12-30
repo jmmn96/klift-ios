@@ -118,7 +118,7 @@ private struct StretchHold: View {
                 VStack(spacing: 8) {
                     ProgressView(value: part).tint(.white).accessibilityLabel("Session")
                     Spacer(minLength: 0)
-                    StretchPicture(stretch.id, side: hold.side, suit: model.me.colour.color).frame(maxWidth: .infinity)
+                    StretchPicture(stretch.id, side: hold.side, suit: model.me.colour.color, moves: true).frame(maxWidth: .infinity)
                         .frame(height: space.size.height * (textSize.isAccessibilitySize ? 0.28 : 0.42))
                     Text(stretch.name).font(.system(.largeTitle, weight: .semibold).width(.condensed)).multilineTextAlignment(.center)
                     // Always a line, so nothing under it moves

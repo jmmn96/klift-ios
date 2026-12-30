@@ -19,6 +19,7 @@ struct KliftApp: App {
         }
         .onChange(of: phase, initial: true) {
             if phase == .active { model.cameToFront() }
+            if phase != .active { model.leftScreen() }
             RestClock.shared.setOnScreen(phase == .active)
             if phase == .background, !model.raceReminders.isEmpty { RaceAlerts.askForCheck() }
         }
@@ -93,18 +94,19 @@ struct RootView: View {
             }
         }
         .foregroundStyle(Color.primary) // headings of lists too; a note under a list goes in `Note`
-        .fullScreenCover(isPresented: Binding { model.draft != nil && !model.isLiftAside } set: { if !$0 { model.leaveLift() } }, onDismiss: model.goOn) { LiftEditor() }
+        .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }, onDismiss: model.presentRefused) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         // Here and not on its row: iOS 26 makes a screen on a row again when a menu on it opens, which closes the menu and loses what you typed
         .sheet(item: $model.changingPlan) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }
+        .sheet(item: $model.liftingDay, onDismiss: { model.problem = nil }) { LiftingDayView(day: $0.day) }
         .sheet(isPresented: $model.isMakingRoutine, onDismiss: openMade) {
             if let log = model.log { RoutineMakerView(log) { made = $0 } }
         }
         .sheet(isPresented: Binding { model.routineDraft != nil && !model.isRoutineForPlan } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .sheet(isPresented: Binding { model.runDraft != nil } set: { if !$0 { model.runDraft = nil } }) { RunEditor() }
         .sheet(isPresented: Binding { model.activityDraft != nil } set: { if !$0 { model.activityDraft = nil } }) { ActivityEditor() }
-        // Only the model closes the player: saved or thrown away. Measuring comes once it is gone
-        .fullScreenCover(isPresented: Binding { model.stretchClock != nil } set: { _ in }, onDismiss: model.measureNext) { StretchPlayer() }
+        // The list of a session, then its player. Only the model closes it: Close, saved or thrown away. Measuring comes once it is gone
+        .fullScreenCover(isPresented: Binding { model.stretchClock != nil || model.stretchToSee != nil } set: { _ in }, onDismiss: model.measureNext) { StretchCover() }
         .sheet(item: $model.measuring, onDismiss: { model.problem = nil }) { StretchMeasureView($0) }
         .fullScreenCover(item: Bindable(model).summary, onDismiss: openMade) { summary in
             SummaryView(summary: summary) { made = model.log.map { RoutineDraft(from: summary.session, in: $0) } }

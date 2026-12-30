@@ -4,11 +4,10 @@ import SwiftUI
 
 /// What opens on top of the stretching page, here and in the Library.
 enum StretchSheet: Identifiable {
-    case goal(StretchGoal?), routine(StretchRoutine), stretch(String)
+    case goal(StretchGoal?), stretch(String)
     var id: String {
         switch self {
         case .goal(let goal): "goal \(goal?.rawValue ?? "")"
-        case .routine(let routine): "routine \(routine.rawValue)"
         case .stretch(let id): "stretch \(id)"
         }
     }
@@ -18,18 +17,11 @@ enum StretchSheet: Identifiable {
 struct StretchSheets: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var sheet: StretchSheet?
-    /// The session opens after the sheet is gone: two at once don't show.
-    @State private var starting: StretchSession?
 
     func body(content: Content) -> some View {
-        content.sheet(item: $sheet, onDismiss: {
-            model.problem = nil
-            if let starting { model.startStretching(starting) }
-            starting = nil
-        }) { shown in
+        content.sheet(item: $sheet, onDismiss: { model.problem = nil }) { shown in
             switch shown {
             case .goal(let goal): StretchGoalForm(goal)
-            case .routine(let routine): StretchRoutineView(routine: routine) { starting = $0 }
             case .stretch(let id): StretchDetail(stretch: .of(id))
             }
         }
@@ -64,7 +56,7 @@ struct StretchRows: View {
             if let progress = StretchProgress(log, now: model.now) { goal(progress) } else { choice }
             Section("Other stretching") {
                 ForEach(StretchRoutine.allCases) { routine in
-                    Button { onOpen(.routine(routine)) } label: {
+                    Button { model.startStretching(StretchSession(routine)) } label: {
                         HStack(spacing: 12) {
                             StretchPicture(routine.picture, suit: model.me.colour.color).frame(width: 72, height: 56)
                             InfoRow(title: routine.name, detail: routine.note ?? "", value: "\(StretchSession(routine).minutes) min")
@@ -233,41 +225,13 @@ private struct StretchDetail: View {
     var body: some View {
         NavigationStack {
             List {
-                StretchPicture(stretch.id, suit: model.me.colour.color).frame(maxWidth: .infinity, maxHeight: 280)
+                StretchPicture(stretch.id, suit: model.me.colour.color, moves: true).frame(maxWidth: .infinity, maxHeight: 280)
                 Text(stretch.how)
                 LabeledContent("Works", value: stretch.works)
             }
             .navigationTitle(stretch.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-    }
-}
-
-/// A session without a goal, before it starts.
-private struct StretchRoutineView: View {
-    @Environment(\.dismiss) private var dismiss
-    let routine: StretchRoutine
-    let onStart: (StretchSession) -> Void
-
-    var body: some View {
-        let session = StretchSession(routine)
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(session.stretches) { StretchRow(stretch: $0, detail: holds($0, session.holdS)) }
-                } footer: {
-                    Note { if let note = routine.note { Text(note) } }
-                }
-            }
-            .navigationTitle(routine.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .safeAreaInset(edge: .bottom) {
-                Button { onStart(session); dismiss() } label: { Text("Start, \(session.minutes) min").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }
-                    .mainAction().padding(.horizontal).padding(.vertical, 8)
-                    .background(Color(.systemGroupedBackground)) // solid: no tap goes through to a row
-            }
         }
     }
 }

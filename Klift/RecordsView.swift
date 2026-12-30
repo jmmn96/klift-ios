@@ -172,7 +172,7 @@ struct LiftRecordsView: View {
         Section("Last time, \(dayText(last.performedOn))") {
             LazyVGrid(columns: SetCell.columns(last.sets.count), spacing: 6) {
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
-                    SetCell(weight: set.weightKg, reps: last.exercise.times(set.reps), isWarmup: set.isWarmup, state: .done)
+                    SetCell(weight: set.weightKg, reps: last.exercise.times(set.reps), isWarmup: set.isWarmup)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weightKg > 0 ? "\(plain(set.weightKg)) kg times " : "")\(last.exercise.times(set.reps))")
                 }

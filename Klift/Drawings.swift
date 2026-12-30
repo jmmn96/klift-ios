@@ -13,7 +13,7 @@ final class Drawings: NSObject, WKScriptMessageHandler {
     private let folder = URL.cachesDirectory.appending(path: "drawings")
     private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
     /// Raise it when the drawing code below changes, so the kept pictures are made again.
-    private let version = "2"
+    private let version = "3"
 
     override private init() {
         super.init()
@@ -67,11 +67,11 @@ final class Drawings: NSObject, WKScriptMessageHandler {
           return out;
         };
         const png = async svg => {
-          const s = svg.cloneNode(true), [, , w, h] = s.getAttribute('viewBox').split(/[ ,]+/).map(Number), k = 264 / Math.max(w, h);
+          const s = svg.cloneNode(true), [, , w, h] = s.getAttribute('viewBox').split(/[ ,]+/).map(Number), k = 400 / Math.max(w, h);
           s.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); s.setAttribute('width', w * k); s.setAttribute('height', h * k);
           const image = new Image(); image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(s)); await image.decode();
-          const c = document.createElement('canvas'); c.width = c.height = 264;
-          c.getContext('2d').drawImage(image, (264 - w * k) / 2, (264 - h * k) / 2, w * k, h * k);
+          const c = document.createElement('canvas'); c.width = c.height = 400;
+          c.getContext('2d').drawImage(image, (400 - w * k) / 2, (400 - h * k) / 2, w * k, h * k);
           return cropped(c).toDataURL('image/png').split(',')[1];
         };
         try {
@@ -101,7 +101,7 @@ struct LiftPicture: View {
 
     var body: some View {
         if let picture = Drawings.shared.pictures[exercise.name], !exercise.custom {
-            Image(uiImage: picture).resizable().scaledToFit().padding(3)
+            Image(uiImage: picture).renderingMode(.original).resizable().scaledToFit().padding(3)
                 .frame(width: size, height: size)
                 .background(Color.rubber, in: .rect(cornerRadius: size / 4))
                 .accessibilityHidden(true)

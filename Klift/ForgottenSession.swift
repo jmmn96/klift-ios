@@ -65,7 +65,7 @@ struct DeleteSessionAlert: ViewModifier {
     }
 }
 
-/// Finished or deleted here, but the server doesn't have it yet. Nothing when it arrives within a moment.
+/// Finished, deleted or logged here, but the server doesn't have it yet. Nothing when it arrives within a moment.
 struct UnsentNote: View {
     @Environment(AppModel.self) private var model
     /// Only about this session.
@@ -73,13 +73,19 @@ struct UnsentNote: View {
 
     var body: some View {
         if model.isWaiting {
-            ForEach(model.unsent.filter { session == nil || $0.id == session }) { item in
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("\(item.name) is \(item.isDelete ? "deleted" : "finished") on this iPhone, but not saved yet. Klift keeps trying.").foregroundStyle(Color.quiet)
-                }
-                .accessibilityElement(children: .combine)
+            ForEach(model.unsent.filter { $0.isSession && (session == nil || $0.id == session) }) { item in
+                note("\(item.name) is \(item.isDelete ? "deleted" : "finished") on this iPhone, but not saved yet. Klift keeps trying.")
             }
+            let lifts = model.unsent.count { !$0.isSession && (session == nil || $0.draft?.sessionId == session) }
+            if lifts > 0 { note("\(counted(lifts, "lift")) not sent yet. Klift keeps trying.") }
         }
+    }
+
+    private func note(_ text: String) -> some View {
+        HStack(spacing: 12) {
+            ProgressView()
+            Text(text).foregroundStyle(Color.quiet)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

@@ -30,7 +30,7 @@ import Testing
         let log = try maker.log([("2026-12-20", "Plank", [set(0, 45)])])
         var draft = LiftDraft(sessionId: UUID())
         draft.pick(plank(log), lastTime: log.entries[0])
-        draft.nudgeReps(draft.sets[0].id, by: 1)
+        draft.type("50", in: .reps, of: draft.sets[0].id)
         #expect(draft.sets[0].reps == "50" && draft.status(rest: 60)?.next?.text == "50 s")
         draft.toggleDone(draft.sets[0].id)
         #expect(try draft.setsToSave() == [LiftSet(weightKg: 0, reps: 50, rpe: nil, side: nil, isWarmup: false)]) // no weight needed

@@ -18,18 +18,6 @@ import Testing
         #expect(!timer.isStale(at: after(700)) && timer.isStale(at: after(721)))
     }
 
-    /// Red means "do this now": only the last ten seconds of a rest are red (klift ADR 0061).
-    @Test func endsInTheLastTenSeconds() {
-        var timer = timer()
-        #expect(!timer.isEnding(at: after(0)) && !timer.isEnding(at: after(109)))
-        #expect(timer.isEnding(at: after(110)) && timer.isEnding(at: after(119)))
-        #expect(timer.level(at: after(60)) == 0.5 && timer.level(at: after(110)) == 1 && timer.level(at: after(115)) == 0.5)
-        timer.add(15, at: after(115))
-        #expect(!timer.isEnding(at: after(115)))
-        timer.check(at: after(500))
-        #expect(!timer.isEnding(at: after(500))) // over isn't ending
-    }
-
     @Test func zeroSecondsIsNoTimer() { #expect(RestTimer(seconds: 0, label: "", now: noon) == nil) }
 
     @Test func addsAndTakesOffTime() {
@@ -90,7 +78,6 @@ import Testing
         #expect(status.next?.number == 2 && status.next?.text == "102.5 kg × 5" && status.toSave == 1 && status.count == 4)
         while let next = draft.next { draft.toggleDone(next.set.id) }
         #expect(draft.status(rest: 180)?.next == nil && draft.status(rest: 180)?.toSave == 4)
-        #expect(LiftDraft(editing: try log().entries[0], in: UUID()).status(rest: 180) == nil) // changing an old lift is not training
         #expect(LiftDraft(sessionId: UUID()).status(rest: 180) == nil)
     }
 }

@@ -67,7 +67,7 @@ struct TodayView: View {
     /// The main button again, for when the top is scrolled away. Nil when there is nothing to start.
     private var start: TodayBar.Start? {
         guard let log = model.log else { return nil }
-        switch log.firstCard(DueMuscles(log, now: model.now), now: model.now, wentOn: model.wentOn) {
+        switch log.firstCard(DueMuscles(log, now: model.now), now: model.now, wentOn: model.wentOn, touched: model.touched) {
         case .open(let session): return .init(name: session.name, detail: "", title: "Continue") { model.show(session.id) }
         case .suggestion(let suggestion):
             return .init(name: suggestion.name, detail: log.preview(log.plan(of: suggestion), now: model.now).main?.top ?? "", title: "Start") { await model.start(suggestion) }
@@ -110,7 +110,7 @@ struct TodayView: View {
                 MonthOffer(log: log)
                 RaceBanners(isSoonest: false).sheetCard()
                 if log.profile == nil || (hasNotAsked && log.profile?.level == .lifts), !model.isCopy { HelpCard { isAskingHelp = true }.sheetCard() }
-                if log.showsRuns, !model.isCopy { HealthCard().sheetCard() }
+                if !model.isCopy { HealthCard().sheetCard() }
             }
             alsoToday(log, due)
             HomeSession(log: log, due: due)
@@ -130,7 +130,8 @@ struct TodayView: View {
     /// What is planned for today besides the first card. While a session is going on, the gym plan is what you are doing.
     @ViewBuilder private func alsoToday(_ log: Log, _ due: DueMuscles) -> some View {
         let plans = log.alsoToday(due, now: model.now, wentOn: model.wentOn)
-        if !plans.isEmpty {
+        let offersLifting = log.offersLiftingToday(due, now: model.now, wentOn: model.wentOn)
+        if !plans.isEmpty || offersLifting {
             HomeSection("Also today") {
                 ForEach(plans) { plan in
                     VStack(alignment: .leading, spacing: 4) {
@@ -139,6 +140,10 @@ struct TodayView: View {
                         if plan.body.isStretching { Button("Start") { model.startStretching(log.stretchToStart(now: .now)) }.buttonStyle(.bordered).disabled(model.isBusy).accessibilityLabel("Start stretching").padding(.bottom, 8) }
                     }
                     .homeRow()
+                }
+                if offersLifting {
+                    Button("Add lifting today", systemImage: "dumbbell") { model.liftingDay = LiftingDay(calendarDay(model.now)) }
+                        .buttonStyle(.plain).disabled(model.isBusy).homeRow()
                 }
             }
         }

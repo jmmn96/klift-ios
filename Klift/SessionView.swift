@@ -8,15 +8,20 @@ struct SessionView: View {
     @State private var isEditing = false
     @State private var isDeleting = false
     @State private var isShowingTimer = false
+    @State private var isAskingToFinish = false
     let id: UUID
 
     var body: some View {
         if let log = model.log, let session = log.session(id) {
             let entries = log.entries(in: id), results = log.results(in: id), isOpen = session.isOpen(at: model.now)
+            let sheet = isOpen && model.sheet?.sessionId == id ? model.sheet : nil
             Group {
-                if isOpen { LiveSession(session: session, log: log, onFinish: { finish(session, at: $0) }, onEdit: { isEditing = true }, onDelete: { isDeleting = true }) } else { closed(session, entries, results) }
+                if let sheet {
+                    LiveSession(session: session, log: log, sheet: sheet, onFinish: { finish(session, at: $0) }, onEdit: { isEditing = true }, onDelete: { isDeleting = true })
+                } else {
+                    closed(session, entries, results).disabled(model.isBusy)
+                }
             }
-            .disabled(model.isBusy)
             .refreshable { await model.load() }
             .navigationTitle(session.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -24,7 +29,7 @@ struct SessionView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Timer", systemImage: "timer") { isShowingTimer = true }
                 Menu("More", systemImage: "ellipsis") {
-                    Button("Edit session", systemImage: "pencil") { isEditing = true }
+                    Button("Edit session", systemImage: "pencil") { isEditing = true }.disabled(model.isBusy)
                     if !entries.isEmpty, !isOpen {
                         Button("Repeat today", systemImage: "arrow.clockwise") { Task { await model.repeatSession(session) } }
                     }
@@ -33,11 +38,16 @@ struct SessionView: View {
                     }
                     Button("Delete session", systemImage: "trash", role: .destructive) { isDeleting = true }
                 }
-                .disabled(model.isBusy)
+                .disabled(!isOpen && model.isBusy)
                 }
-                if isOpen, model.canFinishInBar(session) {
+                if let sheet, model.forgotten(session) == nil {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-                    ToolbarItem(placement: .topBarTrailing) { Button("Finish") { finish(session, at: .now) }.disabled(model.isBusy).accessibilityLabel("Finish session") }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Finish") { if sheet.setsNotDone > 0 { isAskingToFinish = true } else { finish(session, at: .now) } }
+                            .confirmationDialog("\(counted(sheet.setsNotDone, "set")) \(sheet.setsNotDone == 1 ? "is" : "are") not done. Finish anyway?", isPresented: $isAskingToFinish, titleVisibility: .visible) {
+                                Button("Finish anyway") { finish(session, at: .now) }
+                            }
+                    }
                 }
             }
             .sheet(isPresented: $isEditing) { SessionForm(session: session) }
@@ -49,9 +59,7 @@ struct SessionView: View {
     }
 
     private func finish(_ session: TrainingSession, at end: Date) {
-        let waits = model.hasLiftAside(in: id) // then that lift opens first
-        model.finish(session, at: end)
-        if !waits { dismiss() }
+        if model.finish(session, at: end) { dismiss() } // else a lift has to be put right first
     }
 
     private func closed(_ session: TrainingSession, _ entries: [Entry], _ results: [WodResult]) -> some View {
@@ -61,7 +69,6 @@ struct SessionView: View {
                 UnsentNote(session: id)
                 if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                 if let problem = model.problem, model.draft == nil { Problem(problem) }
-                if model.hasLiftAside(in: id), let name = model.draft?.exercise?.name { Button("Back to \(name)", systemImage: "arrow.uturn.backward") { model.isLiftAside = false }.fontWeight(.semibold) }
             }
             if !entries.isEmpty { Section("Lifts") { ForEach(entries) { DoneLift(entry: $0) } } }
             if !results.isEmpty { Section("WODs") { ForEach(results) { DoneWod(result: $0) } } }
@@ -73,44 +80,10 @@ struct SessionView: View {
                 }
             }
             Section {
-                Button("Add lift", systemImage: "plus") { model.open(LiftDraft(sessionId: id)) }.fontWeight(.semibold)
+                Button("Add lift", systemImage: "plus") { model.addPastLift(to: id) }.fontWeight(.semibold)
                 Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }.fontWeight(.semibold)
             }
         }
-    }
-}
-
-/// Something the plan of an open session still has. The main button opens the next one, so that row needs no button.
-struct StepRow: View {
-    @Environment(AppModel.self) private var model
-    let step: Plan.Step
-    let session: TrainingSession
-    let log: Log
-    let isNext: Bool
-
-    var body: some View {
-        Group {
-            if case .lift(let id, let lines) = step.item, let exercise = log.exercise(id) {
-                let waiting = isWaiting ? model.draft : nil
-                let filled = waiting ?? log.planned(exercise, lines: lines, in: session)
-                LiftBoard(exercise: exercise, detail: [log.source(of: filled, before: session).map { "Last time \(dayText($0.performedOn))" } ?? "First time", filled.stepToShow?.text ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
-                          sets: filled.numbers, isDone: false, current: waiting.map { ($0.next?.number ?? 0) - 1 } ?? (isNext ? 0 : nil), ticked: Set(waiting?.sets.indices.filter { waiting?.sets[$0].isDone == true } ?? []), onTap: { model.begin(step, in: session, at: $0) }) { log(exercise.name) }
-            } else if case .wod(let id) = step.item, let wod = log.wod(id) {
-                HStack {
-                    InfoRow(title: wod.name, detail: "WOD · \(firstLines(wod.description))")
-                    log(wod.name)
-                }
-            }
-        }
-        .swipeActions { Button("Skip") { model.skip(step) } }
-        .disabled(model.hasLiftAside(in: session.id) && !isWaiting) // one lift at a time: "Back to…" is the main button
-    }
-
-    /// The lift you left for a moment, with its ticked sets.
-    private var isWaiting: Bool { if case .lift(let id, _) = step.item { isNext && model.hasLiftAside(in: session.id) && model.draft?.exercise?.id == id } else { false } }
-
-    @ViewBuilder private func log(_ name: String) -> some View {
-        if !isNext { Button("Log") { model.begin(step, in: session) }.buttonStyle(.bordered).accessibilityLabel("Log \(name)") }
     }
 }
 

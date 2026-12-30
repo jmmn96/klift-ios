@@ -1,28 +1,21 @@
 import KliftKit
 import SwiftUI
 
-/// Logs a new lift or changes one. The rules are in `LiftDraft`.
+/// A lift of a session that is over: a new one, or one to change. The rules are in `LiftDraft`; the open session has its own list (`LiveSession`).
 struct LiftEditor: View {
-    private struct Spot: Hashable { let set: UUID; let field: DraftSet.Field }
-
     @Environment(AppModel.self) private var model
     @AppStorage("bar") private var bar = 20.0
-    @FocusState private var focus: Spot?
+    @FocusState private var focus: SetSpot?
     @State private var isPicking = false
     @State private var isDiscarding = false
     @State private var isDeleting = false
-    @State private var showsAllSets = false
     @State private var showsDetails = false
 
     var body: some View {
         NavigationStack {
             Group {
                 if let draft = model.draft, let exercise = draft.exercise, !isPicking {
-                    if draft.entryId == nil, !showsAllSets {
-                        SetFocus(draft: draft, exercise: exercise) { isPicking = true }.id(lift(draft)) // the next lift starts as a new screen
-                    } else {
-                        form(draft, exercise)
-                    }
+                    form(draft, exercise)
                 } else {
                     ExercisePicker { exercise in
                         model.pick(exercise)
@@ -31,40 +24,22 @@ struct LiftEditor: View {
                 }
             }
             .toolbar {
-                if let session = liveSession, !isPicking {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Back to the session", systemImage: "chevron.down") { model.leaveLift() }.labelStyle(.iconOnly).disabled(model.isBusy)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        if isPicking { isPicking = false } else if model.isDraftChanged { isDiscarding = true } else { model.draft = nil }
                     }
-                    ToolbarItem(placement: .principal) {
-                        if let started = session.startedAt, !showsAllSets { SessionClock(started: started).font(.system(.title2, weight: .semibold).width(.condensed)).frame(minWidth: 90).multilineTextAlignment(.center).foregroundStyle(.white) }
-                    }
-                } else {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") {
-                            if isPicking { isPicking = false } else if model.draft?.isDirty == true { isDiscarding = true } else { model.draft = nil }
-                        }
-                        .disabled(model.isBusy)
-                        .modifier(ThrowAway(isAsking: $isDiscarding))
-                    }
-                }
-                if let draft = model.draft, draft.exercise != nil, draft.entryId == nil, !isPicking {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        if showsAllSets { Button("One set") { showsAllSets = false } } else { Button("All sets", systemImage: "list.bullet") { showsAllSets = true }.labelStyle(.iconOnly) }
+                    .confirmationDialog(isSaved ? "Throw away the changes?" : "Throw away this lift?", isPresented: $isDiscarding, titleVisibility: .visible) {
+                        Button("Throw away", role: .destructive) { model.draft = nil }
+                        Button("Keep editing", role: .cancel) {}
                     }
                 }
             }
         }
-        .onAppear { model.problem = nil }
         .sheet(isPresented: $showsDetails) { if let draft = model.draft, let exercise = draft.exercise { LiftDetailsSheet(exercise: exercise, session: draft.sessionId) } }
     }
 
-    /// A new lift in the session that is going on: then you can look at the session and come back.
-    private var liveSession: TrainingSession? {
-        guard let draft = model.draft, draft.entryId == nil, draft.exercise != nil, let session = model.openSession, session.id == draft.sessionId else { return nil }
-        return session
-    }
-
-    private func lift(_ draft: LiftDraft) -> Int { model.log?.entries(in: draft.sessionId).count ?? 0 }
+    /// Is it in the log already?
+    private var isSaved: Bool { model.draft?.entryId != nil || model.draft?.liftId != nil }
 
     private func form(_ draft: LiftDraft, _ exercise: Exercise) -> some View {
         ScrollViewReader { scroll in
@@ -86,9 +61,14 @@ struct LiftEditor: View {
             Section { load(draft, exercise) }
                 .listRowBackground(Color.rubber)
             Section {
-                if let step = draft.stepToShow { StepNote(step: step) }
+                if let step = draft.stepToShow { StepNote(step: step) { model.draft?.useLastTime() } }
                 ForEach(Array(draft.sets.enumerated()), id: \.element.id) { index, set in
-                    row(index + 1, set, oneSided: exercise.unilateral)
+                    SetRow(number: index + 1, set: set, exercise: exercise, focus: $focus,
+                           text: { field in model.draft?.sets.first { $0.id == set.id }?[field] ?? "" },
+                           onType: { model.draft?.type($0, in: $1, of: set.id) },
+                           onToggle: { model.toggleDone(set, number: index + 1) },
+                           onSide: { model.draft?.nextSide(set.id) },
+                           onWarmup: { model.draft?.toggleWarmup(set.id) })
                         .id(set.id)
                         .swipeActions { Button("Remove", role: .destructive) { model.draft?.remove(set.id) } }
                 }
@@ -114,20 +94,18 @@ struct LiftEditor: View {
                     }
                 }
             }
-            if draft.entryId == nil { Section { Button("How it's done, and your records", systemImage: "figure.strengthtraining.traditional") { showsDetails = true } } }
-            if liveSession != nil, draft.isDirty { Section { Button("Throw away this lift", role: .destructive) { isDiscarding = true }.modifier(ThrowAway(isAsking: $isDiscarding)) } }
-            if draft.entryId != nil {
+            if !isSaved { Section { Button("How it's done, and your records", systemImage: "figure.strengthtraining.traditional") { showsDetails = true } } }
+            if isSaved {
                 Section {
                     Button("Delete lift", role: .destructive) { isDeleting = true }
                         .confirmationDialog("Delete this lift?", isPresented: $isDeleting, titleVisibility: .visible) {
-                            Button("Delete lift", role: .destructive) { Task { await model.deleteLift() } }
+                            Button("Delete lift", role: .destructive) { model.deleteLift() }
                         }
                 }
             }
         }
-        .disabled(model.isBusy)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(draft.entryId == nil ? "Add lift" : "Change lift")
+        .navigationTitle(isSaved ? "Change lift" : "Add lift")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { if focus == nil { saveBar(draft) } } // the keyboard has its own bar
         .toolbar {
@@ -165,7 +143,7 @@ struct LiftEditor: View {
                         .opacity(plates == nil ? 0.45 : 1)
                 }
                 if focus == nil { // while typing, the row needs the room, and the keyboard has −/+
-                    Text(caption(exercise, weight, plates)).font(.footnote).foregroundStyle(.white.opacity(0.7))
+                    Text(caption(exercise, weight)).font(.footnote).foregroundStyle(.white.opacity(0.7))
                     HStack(spacing: 6) {
                         let step = exercise.step ?? 2.5
                         stepButton("−\(plain(step))", "\(plain(step)) kg less on set") { model.draft?.nudge(set.id, by: -step, bar: bar) }
@@ -197,14 +175,11 @@ struct LiftEditor: View {
         .accessibilityLabel(label)
     }
 
-    private func caption(_ exercise: Exercise, _ weight: Double?, _ load: PlateLoad?) -> String {
+    private func caption(_ exercise: Exercise, _ weight: Double?) -> String {
         guard exercise.isBarbell else {
             return ["dumbbell": "Weight per hand", "kettlebell": "Weight per bell", "bodyweight": "Bodyweight: add kg only if you load it"][exercise.equipment] ?? ""
         }
-        guard weight != nil else { return "Tap a plate, or type a weight" }
-        guard let load else { return "Lighter than the \(plain(bar)) kg bar" }
-        return (load.plates.isEmpty ? "Empty \(plain(bar)) kg bar" : "\(plain(bar)) kg bar + \(load.plates.map(plain).joined(separator: " · ")) each side")
-            + (load.left > 0 ? " (\(plain(load.left)) kg won't load)" : "")
+        return weight == nil ? "Tap a plate, or type a weight" : plateLine(weight, bar: bar)
     }
 
     private func saveBar(_ draft: LiftDraft) -> some View {
@@ -215,15 +190,11 @@ struct LiftEditor: View {
             }
             Button {
                 focus = nil
-                Task { await model.saveLift() }
+                model.saveLift()
             } label: {
-                Group {
-                    if model.isBusy { ProgressView() } else { Text(saveTitle(draft)).fontWeight(.semibold) }
-                }
-                .frame(maxWidth: .infinity, minHeight: 28)
+                Text(saveTitle(draft)).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 28)
             }
             .mainAction()
-            .disabled(model.isBusy)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
@@ -231,77 +202,8 @@ struct LiftEditor: View {
     }
 
     private func saveTitle(_ draft: LiftDraft) -> String {
-        if draft.entryId != nil { return "Save changes" }
+        if isSaved { return "Save changes" }
         let count = draft.countToSave
         return count == 0 ? "Save lift" : "Save \(count) set\(count == 1 ? "" : "s")"
-    }
-
-    private func row(_ number: Int, _ set: DraftSet, oneSided: Bool) -> some View {
-        HStack(spacing: 8) {
-            Button {
-                model.toggleDone(set, number: number)
-                if !set.isDone, set[.reps].isEmpty { focus = Spot(set: set.id, field: .reps) } // done, but how many?
-            } label: {
-                Image(systemName: set.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(set.isDone ? Color.accentColor : Color.quiet)
-                    .frame(width: 36, height: 44)
-            }
-            .accessibilityLabel("Set \(number) done")
-            .accessibilityAddTraits(set.isDone ? .isSelected : [])
-            Group {
-                field("kg", set, .weight, "Set \(number) weight in kg")
-                Text("×").foregroundStyle(Color.quiet)
-                field(model.draft?.exercise?.timed == true ? "sec" : "reps", set, .reps, "Set \(number) \(model.draft?.exercise?.countName ?? "reps")")
-                field("RPE", set, .rpe, "Set \(number) RPE")
-            }
-            .opacity(set.isSuggested && !set.isDone ? 0.45 : 1)
-            if oneSided {
-                Button(set.side?.rawValue ?? "L/R") { model.draft?.nextSide(set.id) }
-                    .foregroundStyle(set.side == nil ? Color.quiet : Color.primary)
-                    .frame(width: 34, height: 44)
-                    .accessibilityLabel("Set \(number) side")
-                    .accessibilityValue(set.side == .left ? "left" : set.side == .right ? "right" : "both")
-            }
-            Button { model.draft?.toggleWarmup(set.id) } label: {
-                Text("W").fontWeight(.semibold)
-                    .foregroundStyle(set.isWarmup ? Color.onAccent : Color.quiet)
-                    .frame(width: 30, height: 30)
-                    .background(set.isWarmup ? Color.accentColor : Color(.tertiarySystemFill), in: .circle)
-                    .frame(height: 44)
-            }
-            .accessibilityLabel("Set \(number) is a warm-up")
-            .accessibilityAddTraits(set.isWarmup ? .isSelected : [])
-        }
-        .buttonStyle(.borderless)
-        .listRowInsets(EdgeInsets(top: 2, leading: 12, bottom: 2, trailing: 12))
-        .listRowSeparator(.hidden)
-    }
-
-    private func field(_ hint: String, _ set: DraftSet, _ field: DraftSet.Field, _ label: String) -> some View {
-        TextField(hint, text: Binding { self.text(set.id, field) } set: { model.draft?.type($0, in: field, of: set.id) })
-            .keyboardType(field == .reps ? .numberPad : .decimalPad)
-            .multilineTextAlignment(.center)
-            .monospacedDigit()
-            .focused($focus, equals: Spot(set: set.id, field: field))
-            .frame(maxWidth: .infinity, minHeight: 36)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 8))
-            .accessibilityLabel(label)
-    }
-
-    private func text(_ id: UUID, _ field: DraftSet.Field) -> String {
-        model.draft?.sets.first { $0.id == id }?[field] ?? ""
-    }
-}
-
-private struct ThrowAway: ViewModifier {
-    @Environment(AppModel.self) private var model
-    @Binding var isAsking: Bool
-
-    func body(content: Content) -> some View {
-        content.confirmationDialog("Throw away this lift?", isPresented: $isAsking, titleVisibility: .visible) {
-            Button("Throw away", role: .destructive) { model.draft = nil }
-            Button("Keep editing", role: .cancel) {}
-        }
     }
 }
