@@ -2322,7 +2322,7 @@ final class KliftTests: XCTestCase {
     func testNextLiftWhileTheServerIsSlow() async throws {
         try launch()
         let server = try XCTUnwrap(app.launchEnvironment["KLIFT_LOCAL_SERVER"])
-        let slow = try SlowServer(before: XCTUnwrap(URL(string: server)), seconds: 25)
+        let slow = try SlowServer(before: XCTUnwrap(URL(string: server)), seconds: 40)
         defer { slow.stop() }
         let port = try await slow.start()
         sleep(3) // the copy is written a moment after the log came in
@@ -2340,14 +2340,19 @@ final class KliftTests: XCTestCase {
             tick("Back squat", set).tap()
         }
         // It is on its way now, and the server takes its time
+        let sent = Date()
         scrollTo(app.buttons["Add lift"])
         app.buttons["Add lift"].tap()
         find("deadlift")
         button(startingWith: "Deadlift").tap()
         XCTAssert(tick("Deadlift", 1).waitForExistence(timeout: 2))
         scrollTo(tick("Deadlift", 1))
+        XCTAssert(tick("Deadlift", 1).isEnabled)
+        let tapped = Date()
         tick("Deadlift", 1).tap()
         XCTAssert(tick("Deadlift", 1).wait(for: \.isSelected, toEqual: true, timeout: 2))
+        print("MEASURED tick while waiting: \(Date().timeIntervalSince(tapped)) s, \(Date().timeIntervalSince(sent)) s after the lift was done")
+        XCTAssertLessThan(Date().timeIntervalSince(sent), 40) // or the answer was there, and this showed nothing
         shot("1 the server is slow")
 
         // Closed before the answer came
@@ -2475,6 +2480,15 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
+    /// XCUITest calls a row hittable when it is behind the bar at the bottom, and the tap then lands on a button of that bar.
+    @MainActor
+    private func isUnderTheBottomBar(_ element: XCUIElement) -> Bool {
+        let buttons = ["Skip the rest", "Finish session", "Save changes"]
+        if buttons.contains(element.label) { return false }
+        let tops = buttons.map { app.buttons[$0].firstMatch }.filter { $0.exists && $0.frame.minY > app.frame.midY }.map { $0.frame.minY }
+        return tops.min().map { element.frame.midY > $0 - 12 } ?? false
+    }
+
     @MainActor
     private func find(_ text: String) {
         let search = app.searchFields.firstMatch
@@ -2485,7 +2499,7 @@ final class KliftTests: XCTestCase {
 
     @MainActor
     private func scrollTo(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 where !(element.exists && element.isHittable && !isUnderTheBottomBar(element)) { app.swipeUp(velocity: .slow) }
         for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeDown(velocity: .slow) } // it went past
         XCTAssert(element.isHittable)
     }
