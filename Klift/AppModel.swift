@@ -102,6 +102,8 @@ final class AppModel: LiftActions {
     var isMakingRoutine = false
     /// The plan that "Change plan" shows.
     var changingPlan: PlannedWorkout?
+    /// "Add lifting" is open for this day (klift-ios #127).
+    var liftingDay: LiftingDay?
     /// Plans on their way to another day. The screens show them there before the server has them.
     private(set) var moving: [UUID: String] = [:]
     /// What was moved last, for the note with Undo.
@@ -138,12 +140,16 @@ final class AppModel: LiftActions {
     private(set) var readsHealth = UserDefaults.standard.bool(forKey: "readsHealth") {
         didSet { UserDefaults.standard.set(readsHealth, forKey: "readsHealth") }
     }
+    /// Klift reads other workouts from Apple Health too (klift ADR 0070). Nil = never asked: who said yes to runs did not say yes to this.
+    private(set) var readsWorkouts = UserDefaults.standard.object(forKey: "readsWorkouts") as? Bool {
+        didSet { UserDefaults.standard.set(readsWorkouts, forKey: "readsWorkouts") }
+    }
     /// The check-in may use your sleep from Apple Health. It is read when the check-in opens, and never kept or sent.
     private(set) var readsSleep = UserDefaults.standard.bool(forKey: "readsSleep") {
         didSet { UserDefaults.standard.set(readsSleep, forKey: "readsSleep") }
     }
     /// A switch for Apple Health was used on this iPhone, or its card on Today was closed. Until then Today asks.
-    private(set) var hasAnsweredHealth = ["healthAnswered", "readsHealth", "readsSleep"].contains(where: UserDefaults.standard.bool) {
+    private(set) var hasAnsweredHealth = ["healthAnswered", "readsHealth", "readsWorkouts", "readsSleep"].contains(where: UserDefaults.standard.bool) {
         didSet { UserDefaults.standard.set(hasAnsweredHealth, forKey: "healthAnswered") }
     }
     private(set) var isReadingHealth = false
@@ -288,7 +294,7 @@ final class AppModel: LiftActions {
         }
         await run(needsFresh: false) {
             let health = isDeleted ? nil : self.owner.map {
-                HealthChoice(user: $0, runs: self.readsHealth, sleep: self.readsSleep, isAnswered: self.hasAnsweredHealth, deletedRuns: UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? [])
+                HealthChoice(user: $0, runs: self.readsHealth, sleep: self.readsSleep, isAnswered: self.hasAnsweredHealth, deletedRuns: UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? [], workouts: self.readsWorkouts)
             }
             try self.clearPhone()
             try self.healthFile.save(health)
@@ -303,6 +309,7 @@ final class AppModel: LiftActions {
     private func restore(_ health: HealthChoice?, for user: String?) {
         if let mine = health?.for(user) {
             (readsHealth, readsSleep, hasAnsweredHealth) = (mine.runs, mine.sleep, mine.isAnswered)
+            readsWorkouts = mine.workouts
             UserDefaults.standard.set(mine.deletedRuns, forKey: "deletedHealthRuns")
         }
         try? healthFile.save(nil)
@@ -345,7 +352,8 @@ final class AppModel: LiftActions {
         wodReading?.cancel()
         (readingWod, unreadableWod) = (nil, nil)
         (readsHealth, readsSleep, hasAnsweredHealth, healthNote) = (false, false, false, nil)
-        for key in ["readsHealth", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport", "sawFirstDay", "sawMonth"] { UserDefaults.standard.removeObject(forKey: key) }
+        readsWorkouts = nil
+        for key in ["readsHealth", "readsWorkouts", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport", "sawFirstDay", "sawMonth"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
         RestClock.shared.show(nil)
     }
@@ -369,7 +377,7 @@ final class AppModel: LiftActions {
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
         (stretchClock, measuring, measuresNext) = (nil, nil, nil)
-        (summary, changingPlan, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, false, false, nil)
+        (summary, changingPlan, liftingDay, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, nil, false, false, nil)
         (moving, moved) = ([:], nil)
     }
 
@@ -1303,10 +1311,7 @@ final class AppModel: LiftActions {
         await run {
             guard let id = self.runDraft?.runId else { return }
             try await self.api.deleteRun(id)
-            // or Apple Health would bring it back
-            if let known = self.log?.run(id)?.externalId {
-                UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []) + [known], forKey: "deletedHealthRuns")
-            }
+            if let known = self.log?.run(id)?.externalId { self.keepAway(known) }
             self.log?.removeRun(id)
             self.runDraft = nil
         }
@@ -1437,6 +1442,7 @@ final class AppModel: LiftActions {
         await run {
             guard let id = self.activityDraft?.id else { return }
             try await self.api.deleteActivity(id)
+            self.keepAway(id.uuidString) // also with the switch off: it may be turned on again
             self.log?.removeActivity(id)
             self.activityDraft = nil
         }
@@ -1566,7 +1572,7 @@ final class AppModel: LiftActions {
         if await save(plan, id: workout.id) {
             // a day of the weekly plan has a row of its own from now on
             let id = workout.isWeekly ? log?.planned.first { $0.body.weeklyOn == plan.weeklyOn && $0.body.kind == plan.kind }?.id ?? workout.id : workout.id
-            moved = isUndo ? nil : MovedPlan(id: id, name: plan.name, day: day, from: now.body.plannedOn, isDragged: isDragged)
+            moved = isUndo ? nil : MovedPlan(id: id, kind: plan.kind, name: plan.name, day: day, from: now.body.plannedOn, isDragged: isDragged)
         }
     }
 
@@ -1583,12 +1589,19 @@ final class AppModel: LiftActions {
         }
     }
 
-    /// From the card on Today: runs and sleep, with one question of iOS.
+    /// Or Apple Health would bring a deleted one back.
+    private func keepAway(_ id: String) {
+        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []) + [id], forKey: "deletedHealthRuns")
+    }
+
+    /// From the card on Today: runs, other workouts and sleep, with one question of iOS. With "Weights only" there are other workouts only.
     func turnOnHealth() async {
         healthNote = nil
         do {
-            try await Health.ask(runs: true, sleep: true)
-            (readsHealth, readsSleep, hasAnsweredHealth) = (true, true, true)
+            let runs = log?.showsRuns == true
+            try await Health.ask(runs: runs, workouts: true, sleep: runs)
+            if runs { (readsHealth, readsSleep) = (true, true) }
+            (readsWorkouts, hasAnsweredHealth) = (true, true)
             await readHealth()
         } catch {
             healthNote = "Apple Health can't be used: \(error.localizedDescription)"
@@ -1609,6 +1622,21 @@ final class AppModel: LiftActions {
         }
     }
 
+    func setReadsWorkouts(_ on: Bool) async {
+        healthNote = nil
+        guard on else {
+            readsWorkouts = false
+            return hasAnsweredHealth = true
+        }
+        do {
+            try await Health.ask(workouts: true)
+            (readsWorkouts, hasAnsweredHealth) = (true, true)
+            await readHealth()
+        } catch {
+            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+        }
+    }
+
     func setReadsSleep(_ on: Bool) async {
         healthNote = nil
         guard on else { return (readsSleep, hasAnsweredHealth) = (false, true) }
@@ -1620,25 +1648,44 @@ final class AppModel: LiftActions {
         }
     }
 
-    /// Adds the runs of the last eight weeks that are not in the log. The server stores a run once, so a lost answer does no harm:
-    /// the rest comes in the next time.
+    /// Adds the runs and other workouts of the last eight weeks that are not in the log. The server stores each once, so a lost answer
+    /// does no harm: the rest comes in the next time. A problem with one doesn't stop the other.
     func readHealth() async {
-        guard readsHealth, !isReadingHealth, !isCopy, let log, log.showsRuns else { return }
+        guard let log, readsHealth && log.showsRuns || readsWorkouts == true, !isReadingHealth, !isCopy else { return }
         isReadingHealth = true
         defer { isReadingHealth = false }
-        do {
-            let found = try await Health.runs(since: Calendar.current.date(byAdding: .day, value: -56, to: .now) ?? .now)
-            let new = log.missing(found, ignored: Set(UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []))
-            for body in new {
-                let run = try await api.add(body)
-                guard readsHealth else { return } // signed out meanwhile
-                self.log?.put(run)
+        let since = Calendar.current.date(byAdding: .day, value: -56, to: .now) ?? .now
+        var runs: (found: Int, added: Int)?, workouts: (found: Int, added: Int)?, problem: String?
+        if readsHealth && log.showsRuns {
+            do {
+                let found = try await Health.runs(since: since)
+                let new = log.missing(found, ignored: Set(UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []))
+                for body in new {
+                    let run = try await api.add(body)
+                    guard readsHealth else { return } // signed out meanwhile
+                    self.log?.put(run)
+                }
+                runs = (found.count, new.count)
+            } catch {
+                problem = "Some runs could not be read: \(error.localizedDescription)"
             }
-            healthNote = found.isEmpty ? "No runs found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there."
-                : new.isEmpty ? "All your runs are in Klift." : "\(counted(new.count, "run")) added."
-        } catch {
-            healthNote = "Some runs could not be read: \(error.localizedDescription)"
         }
+        if readsWorkouts == true {
+            do {
+                let found = try await Health.workouts(since: since)
+                // the log as it is now: the runs above took a while
+                let new = (self.log ?? log).missing(found, ignored: Set(UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []), now: .now)
+                for workout in new {
+                    let activity = try await api.add(workout)
+                    guard readsWorkouts == true else { return }
+                    self.log?.put(activity)
+                }
+                workouts = (found.count, new.count)
+            } catch {
+                problem = "Some workouts could not be read: \(error.localizedDescription)"
+            }
+        }
+        healthNote = problem ?? KliftKit.healthNote(runs: runs, workouts: workouts)
     }
 
     // MARK: Your data (klift ADR 0015, 0041)
@@ -1790,6 +1837,7 @@ private enum Landed {
 
 struct MovedPlan: Equatable {
     let id: UUID
+    let kind: PlannedKind
     let name, day, from: String
     /// In the week of the Run tab: the note is there then, and not over it.
     let isDragged: Bool

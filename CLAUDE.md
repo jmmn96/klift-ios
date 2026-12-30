@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0069 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070 first.
 
 ## Rules
 
@@ -75,6 +75,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Gym days repeat every week (klift ADR 0056). `Log.weekly(on:)` makes the days that have no row, with an id made from the date (`isWeekly`); `toDo(on:)` and `upcoming` have them in it.
   Saving one of them is always a POST with `weeklyOn`: only `AppModel.save` decides that. Ask `hasSchedule`, not `showsRuns`, for what is about planned days: "Weights only" has gym days too.
   `GymWeekPlan` makes a routine for each day with `RoutineMaker.choices` and one count of sets for the week.
+- "Add lifting" (#127): `LiftingDayView`, opened with `model.liftingDay`, saves a gym day with one tap. It is offered only where `Log.canAddLifting`: after a run moved (`MovedLine`), on a day in the Run tab and the
+  Calendar, first in "Coming up" (`nextDayForLifting`), and on Today under a run or stretching (`offersLiftingToday`).
 - A run counts for the quads and calves, and half for the glutes and hamstrings (klift ADR 0051): 1 set for every 30 minutes, up to 3; a hard one 2, up to 4.
   `Log.sets(of:)` for a run, the same as `runSets` in `web/app.js`. The check-in doesn't count runs as leg work.
 - A WOD counts as 3 to 6 sets for its muscles (klift ADR 0048), by `Log.sets(of:)`, the same as `wodSets` in `web/app.js`. `Log.work` turns lifts and WODs into `Work`, and everything that counts muscles uses it.
@@ -125,8 +127,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   on-device model: it only turns words into the answers one can tap, and the app lists them first. Sleep, answers and words are never stored or
   sent. Its first page is short on purpose: the rest is in "Sleep, gym and time". After a change it stays open and says what it did, with Undo.
   Today asks once: `CheckedIn` keeps the day and the ids of the runs, and nothing else; after that it is "Check in again" in "…". After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
-- Apple Health: `Health.swift` reads running workouts, only after the user turns it on, and writes nothing. `HealthCard` on Today asks once on each iPhone. `Log.missing` decides what
-  comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
+- Apple Health: `Health.swift` reads runs, and other workouts as activities (klift ADR 0070), each only after the user turns it on, and writes nothing. `HealthCard` on Today asks once on each iPhone;
+  `readsWorkouts` nil = never asked about the others. `Log.missing` decides what comes in: once, not again after a delete (`deletedHealthRuns` has both), not from a second watch, and not next to the same
+  thing typed in or logged as a session (`HealthWorkouts.swift`).
 - The sets of a saved lift are cells (`SetCell`), in a past session and in the records. In the open session a set is a row: a planned one is faded until it is ticked or typed in (klift ADR 0021).
 - `Drawings` keeps still pictures of the lifts, made once a day, and after an update, by the web app's drawing code. Every built-in exercise has one (klift ADR 0049). `LiftPicture` shows one, or nothing.
 - The section "Muscles used" on Today shows the most worked muscles of the last 7 days (`MuscleWork.ranked`, at most four). `DueMuscles` (under 7.5 sets in 7 days, trained in the last 6 weeks) chooses the suggestion on the first card, and gives one line with at most two of them (klift ADR 0067). It is never shown as a list. The suggestion holds only what exists.

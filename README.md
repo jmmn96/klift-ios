@@ -11,7 +11,7 @@ Why it is native, and what the first version covers: ADR 0026 in the `klift` rep
    Git ignores this file.
 3. Open `Klift.xcodeproj`, choose a simulator or your iPhone, and press Run.
 
-The app reads runs from Apple Health, so the first build for an iPhone needs your Apple Account in Xcode → Settings → Accounts.
+The app reads runs and other workouts from Apple Health, so the first build for an iPhone needs your Apple Account in Xcode → Settings → Accounts.
 Apple lists Health for free accounts too.
 
 With a free Apple ID an app installed from Xcode stops opening after 7 days. Run it again from Xcode to renew it.

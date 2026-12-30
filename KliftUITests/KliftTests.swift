@@ -741,6 +741,41 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Log this run"].exists)
     }
 
+    /// Today's run goes to tomorrow, and lifting takes its place from the note, with stretching on (klift-ios #127).
+    @MainActor
+    func testAddLiftingDay() async throws {
+        app.launchEnvironment["KLIFT_LOCAL_USER"] = "lifting-\(UUID().uuidString)" // nothing lifted: no suggestion takes the card
+        try await send("PUT", "profile", ["level": "journal"])
+        try await send("POST", "planned", ["planned_on": day(0), "kind": "run", "run_kind": "easy", "distance_m": 5_000])
+        let weekday = (Calendar(identifier: .gregorian).component(.weekday, from: .now) + 5) % 7 + 1
+        try await send("PUT", "stretching/plan", ["goal": "toe_touch", "days": [weekday], "started_on": day(0)])
+        try launch()
+        let today = app.buttons["Add lifting today"]
+        scrollTo(today)
+        shot("a today with a run")
+        openTab("Calendar")
+        let options = app.buttons["Options for Easy run 5 km"]
+        scrollTo(options)
+        options.tap()
+        app.buttons["Move to another day"].firstMatch.tap()
+        XCTAssert(button(startingWith: "Tomorrow").waitForExistence(timeout: 5))
+        button(startingWith: "Tomorrow").tap()
+        let add = app.buttons["Add lifting"].firstMatch
+        XCTAssert(add.waitForExistence(timeout: 10))
+        shot("b moved")
+        add.tap()
+        XCTAssert(app.navigationBars["Add lifting"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Also that day: Stretching"].exists)
+        shot("c add lifting")
+        button(startingWith: "Decide on the day").tap()
+        XCTAssert(app.navigationBars["Add lifting"].waitForNonExistence(timeout: 10))
+        XCTAssert(app.buttons["Options for Gym"].firstMatch.waitForExistence(timeout: 10))
+        shot("d in the calendar")
+        openTab("Today")
+        XCTAssertFalse(app.buttons["Add lifting today"].exists) // it is there now
+        shot("e today")
+    }
+
     /// A city, a day with a race, the race in the plan, and the scoreboard
     @MainActor
     func testRaces() async throws {
@@ -1220,16 +1255,16 @@ final class KliftTests: XCTestCase {
         XCTAssert(ask.waitForNonExistence(timeout: 15))
 
         openSettings()
-        let runs = app.switches["Read runs from Apple Health"], night = app.switches["Use sleep in the check-in"]
+        let runs = app.switches["Read runs from Apple Health"], others = app.switches["Read other workouts from Apple Health"], night = app.switches["Use sleep in the check-in"]
         scrollTo(night)
-        XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
+        XCTAssertEqual([runs.value as? String, others.value as? String, night.value as? String], ["1", "1", "1"])
         try signOut()
 
         open(as: me)
         XCTAssertFalse(ask.exists)
         openSettings()
         scrollTo(night)
-        XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
+        XCTAssertEqual([runs.value as? String, others.value as? String, night.value as? String], ["1", "1", "1"])
         shot("3 the same person")
         try signOut()
 
@@ -1237,7 +1272,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(ask.waitForExistence(timeout: 10))
         openSettings()
         scrollTo(night)
-        XCTAssertEqual([runs.value as? String, night.value as? String], ["0", "0"])
+        XCTAssertEqual([runs.value as? String, others.value as? String, night.value as? String], ["0", "0", "0"])
         shot("4 someone else")
         app.navigationBars["Settings"].buttons["Done"].tap()
         // What was kept went with that: the first person is asked again

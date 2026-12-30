@@ -98,6 +98,7 @@ struct RootView: View {
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         // Here and not on its row: iOS 26 makes a screen on a row again when a menu on it opens, which closes the menu and loses what you typed
         .sheet(item: $model.changingPlan) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }
+        .sheet(item: $model.liftingDay, onDismiss: { model.problem = nil }) { LiftingDayView(day: $0.day) }
         .sheet(isPresented: $model.isMakingRoutine, onDismiss: openMade) {
             if let log = model.log { RoutineMakerView(log) { made = $0 } }
         }

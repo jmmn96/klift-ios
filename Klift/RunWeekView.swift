@@ -44,6 +44,7 @@ struct RunWeekView: View {
             ForEach(day.runs) { RunRow(run: $0, title: $0.name, day: dayText(day.day)) }
             ForEach(day.plans) { PlannedRow(workout: $0, log: log, day: day.day < calendarDay(model.now) ? "Missed, \(dayText(day.day))" : dayText(day.day)) }
             if day.runs.isEmpty, day.plans.isEmpty { Text("\(dayText(day.day)): no run").foregroundStyle(Color.quiet) }
+            if log.canAddLifting(on: day.day, now: model.now) { Button("Add lifting \(onDay(day.day))", systemImage: "dumbbell") { model.liftingDay = LiftingDay(day.day) }.disabled(model.isBusy) }
         }
     }
 
@@ -194,6 +195,12 @@ func nearDay(_ day: String) -> String {
     return calendarDate(day)?.formatted(.dateTime.weekday(.wide).day().month(.wide)) ?? day
 }
 
+/// "today", "tomorrow" or "on Wednesday", for a day in view.
+private func onDay(_ day: String) -> String {
+    if day == calendarDay(.now) || day == calendarDay(.now, addingDays: 1) { return nearDay(day) }
+    return "on " + (calendarDate(day)?.formatted(.dateTime.weekday(.wide)) ?? day)
+}
+
 /// Says where a plan went, with a way back, above the tab bar. It goes away by itself. After dragging, it is in the heading of the week.
 struct MovedNote: View {
     @Environment(AppModel.self) private var model
@@ -218,13 +225,23 @@ private struct MovedLine: View {
 
     var body: some View {
         let text = "Moved to \(nearDay(moved.day))" + (isShort ? "" : ": \(moved.name)")
-        HStack(spacing: 12) {
-            Text(text).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+        // the day a run left is free now, perhaps for lifting (klift-ios #127)
+        let canAdd = moved.kind == .run && model.log?.canAddLifting(on: moved.from, now: model.now) == true
+        HStack(spacing: isShort ? 4 : 12) {
+            Text(text).font(.subheadline.weight(.medium)).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+            if canAdd {
+                // in the heading of the week there is room for a dumbbell only
+                Button { model.liftingDay = LiftingDay(moved.from) } label: {
+                    if isShort { Image(systemName: "dumbbell") } else { Text("Add lifting") }
+                }
+                .font(.subheadline.weight(.bold)).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                .accessibilityLabel("Add lifting")
+            }
             Button("Undo") { Task { await model.undoMove() } }.font(.subheadline.weight(.bold)).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
         }
         .task(id: moved) {
             AccessibilityNotification.Announcement(text).post()
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(canAdd ? 10 : 6))
             if !Task.isCancelled { withAnimation { model.moved = nil } }
         }
     }

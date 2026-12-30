@@ -14,6 +14,7 @@ struct ComingUpHeader: View {
             Spacer()
             if log.hasSchedule || log.showsRuns || !log.gymDays.isEmpty { // else it would only repeat the row under it
                 Menu {
+                    if let day = log.nextDayForLifting(now: model.now) { Button("Add lifting", systemImage: "dumbbell") { model.liftingDay = LiftingDay(day) } }
                     if log.hasSchedule { Button("Add to schedule", systemImage: "calendar.badge.plus", action: onAdd) }
                     if log.showsRuns { Button("Log a run", systemImage: "figure.run") { model.runDraft = RunDraft(today: calendarDay(.now)) } }
                     if log.gymWeek != nil { Button(log.gymDays.isEmpty ? "Plan gym week" : "Gym week", systemImage: "dumbbell") { onOpen(.gymWeek) } }
