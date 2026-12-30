@@ -103,8 +103,8 @@ struct RootView: View {
         .sheet(isPresented: Binding { model.routineDraft != nil && !model.isRoutineForPlan } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .sheet(isPresented: Binding { model.runDraft != nil } set: { if !$0 { model.runDraft = nil } }) { RunEditor() }
         .sheet(isPresented: Binding { model.activityDraft != nil } set: { if !$0 { model.activityDraft = nil } }) { ActivityEditor() }
-        // Only the model closes the player: saved or thrown away. Measuring comes once it is gone
-        .fullScreenCover(isPresented: Binding { model.stretchClock != nil } set: { _ in }, onDismiss: model.measureNext) { StretchPlayer() }
+        // The list of a session, then its player. Only the model closes it: Close, saved or thrown away. Measuring comes once it is gone
+        .fullScreenCover(isPresented: Binding { model.stretchClock != nil || model.stretchToSee != nil } set: { _ in }, onDismiss: model.measureNext) { StretchCover() }
         .sheet(item: $model.measuring, onDismiss: { model.problem = nil }) { StretchMeasureView($0) }
         .fullScreenCover(item: Bindable(model).summary, onDismiss: openMade) { summary in
             SummaryView(summary: summary) { made = model.log.map { RoutineDraft(from: summary.session, in: $0) } }

@@ -2452,13 +2452,24 @@ final class KliftTests: XCTestCase {
         let start = button(startingWith: "Start, ")
         scrollTo(start)
         start.tap()
-        let skip = app.buttons["Skip"]
+        // The whole session as a list first. A tap on a stretch says how
+        let begin = app.buttons["Start"], skip = app.buttons["Skip"]
+        XCTAssert(begin.waitForExistence(timeout: 5))
+        XCTAssert(begin.isHittable)
+        XCTAssert(any(containing: "3 stretches · 30 s each · 2 rounds").exists)
+        XCTAssertFalse(skip.exists)
+        shot("3b list")
+        button(startingWith: "Calf stretch").tap()
+        XCTAssert(any(containing: "Hands on a wall").waitForExistence(timeout: 5))
+        shot("3c how")
+        begin.tap()
         XCTAssert(skip.waitForExistence(timeout: 5))
         shot("4 player")
         XCTAssert(app.staticTexts["Right leg back"].waitForExistence(timeout: 60)) // one hold to its end: without any there is nothing to save
         app.terminate() // as when iOS closes it: it waits at the second hold
         try launch(showing: app.buttons["Go on"])
         XCTAssert(app.staticTexts["Right leg back"].exists)
+        XCTAssertFalse(app.buttons["Start"].exists) // one under way opens without the list
         shot("4b opened again")
         for _ in 0..<20 where skip.exists { skip.tap() }
         XCTAssert(app.buttons["Good"].waitForExistence(timeout: 5))
@@ -2473,7 +2484,11 @@ final class KliftTests: XCTestCase {
         shot("6 saved")
         scrollTo(button(startingWith: "Shoulders and back"))
         button(startingWith: "Shoulders and back").tap()
-        button(startingWith: "Start, 5 min").tap()
+        XCTAssert(begin.waitForExistence(timeout: 5))
+        app.buttons["Close"].tap() // nothing has started
+        XCTAssert(begin.waitForNonExistence(timeout: 5))
+        button(startingWith: "Shoulders and back").tap()
+        begin.tap()
         XCTAssert(skip.waitForExistence(timeout: 5))
         for _ in 0..<20 where skip.exists { skip.tap() }
         XCTAssert(app.staticTexts["Nothing held"].waitForExistence(timeout: 5))

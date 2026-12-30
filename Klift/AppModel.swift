@@ -123,6 +123,8 @@ final class AppModel: LiftActions {
     var stretchClock: StretchClock? {
         didSet { if stretchClock != oldValue { try? stretchClocks.save(stretchClock) } }
     }
+    /// The session that is shown as a list before it starts. Not kept on the phone: nothing is done yet.
+    var stretchToSee: StretchSession?
     /// The goal that is being measured.
     var measuring: StretchGoal?
     /// Measured once the screen of the session is gone: two at once don't show.
@@ -306,7 +308,7 @@ final class AppModel: LiftActions {
         try runDrafts.save(nil)
         try activityDrafts.save(nil)
         try stretchClocks.save(nil)
-        (stretchClock, measuring, measuresNext) = (nil, nil, nil)
+        (stretchClock, stretchToSee, measuring, measuresNext) = (nil, nil, nil, nil)
         try unsentFile.save(nil)
         try raceFile.save(nil)
         try reminderFile.save(nil)
@@ -343,7 +345,7 @@ final class AppModel: LiftActions {
         try? clearWidgets()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
-        (stretchClock, measuring, measuresNext) = (nil, nil, nil)
+        (stretchClock, stretchToSee, measuring, measuresNext) = (nil, nil, nil, nil)
         (summary, changingPlan, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, false, false, nil)
         (moving, moved) = ([:], nil)
     }
@@ -415,7 +417,7 @@ final class AppModel: LiftActions {
             // one sheet at a time: the others stay kept, and open the next time
             (wodDraft, routineDraft) = (wod, wod == nil ? routine : nil)
             if wod == nil, routine == nil { (runDraft, activityDraft) = (run, run == nil ? activity : nil) }
-            if wod == nil, routine == nil, run == nil, activity == nil, openSession == nil, var stretch {
+            if wod == nil, routine == nil, run == nil, activity == nil, openSession == nil, stretchToSee == nil, var stretch {
                 stretch.stop() // the app was closed: it waits, paused
                 stretchClock = stretch
             }
@@ -1140,15 +1142,23 @@ final class AppModel: LiftActions {
 
     // MARK: Stretching (klift ADR 0068)
 
-    /// One that was left with something done in it opens again instead: it is never thrown away by starting another.
+    /// Shows the session as a list first. One that was left with something done in it opens again instead, paused: it is never thrown away by starting
+    /// another.
     func startStretching(_ session: StretchSession) {
         problem = nil
         if var kept = stretchClock ?? (try? stretchClocks.load()), kept.held(at: .now) > 0 {
             kept.stop()
             stretchClock = kept
         } else {
-            stretchClock = StretchClock(session, now: .now)
+            stretchToSee = session
         }
+    }
+
+    /// Start on that list.
+    func beginStretching() {
+        guard let session = stretchToSee else { return }
+        stretchClock = StretchClock(session, now: .now) // before the list goes, so the cover stays
+        stretchToSee = nil
     }
 
     /// When saving fails the clock stays and the problem shows, so nothing is lost.
