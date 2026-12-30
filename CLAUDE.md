@@ -26,7 +26,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Red means: do this now, or work done on the body (klift ADR 0037). `mainAction()` is the one red button of a screen; a filled button
   that isn't it uses `filledAction()`, because the accent colour is white in dark mode. A list row that is a button needs a symbol.
 - Say it once (klift ADR 0061): a `Note` stays only if it changes what you would do on that screen. How things are counted is on `CountingView` ("How Klift counts"): change it when a rule changes. Notes that always stay:
-  privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes, credits. No "my" on buttons and titles, no wand or sparkles: `LookTests` checks both.
+  privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes. No "my" on buttons and titles, no wand or sparkles: `LookTests` checks both.
 - The new look (klift ADR 0067): dark is the platform on Today, the bar and the rest on the lock screen (`Color.rubber`, `.mat`); the session and what you read are light (klift ADR 0069). `Shared/Look.swift` has the grounds, `BigNumber`, `WeekBar` and `ThreeLights`, for the
   app and the widgets. Your colour (`YourColour`, never red) is on the lifter's suit and on days that are done, never on a button. `model.me` has it with your name: only on this phone, never sent.
 - `Lifter` is drawn from `LifterData` and says something: bar on the floor = to do, a pull = going on, standing with it = done, hanging = pull-ups or a WOD. Never show it standing with the bar for a free day.

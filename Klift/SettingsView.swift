@@ -46,11 +46,6 @@ struct SettingsView: View {
                         Text("Your log stays on the server. The copy on this iPhone and anything you haven't saved yet are deleted. Whether you use Apple Health is remembered here for when you sign in again.")
                     }
                 }
-                Section("Credits") {
-                    Text("Klift draws the Olympic lifts and the deadlift itself. The other moving drawings are adapted from [Everkinetic](https://github.com/everkinetic/data) by Greg Priday (one through [Zekt](https://github.com/SalvadorRomeroB/zekt-exercise-illustrations)): background removed, figure filled, two poses combined. They are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).")
-                        .tint(.blue) // the accent colour is that of the text: a link must look like one
-                        .font(.footnote)
-                }
             }
             .sheet(isPresented: $isChangingHelp) { HelpForm(model.log?.profile) }
             .navigationTitle("Settings")
