@@ -319,6 +319,9 @@ public struct StretchClock: Codable, Equatable, Sendable {
 
     public mutating func resume(at now: Date) { if startedAt == nil { startedAt = now } }
 
+    /// At the start of each hold: what is kept on the phone then has all that came before, and a closed app loses one hold at most.
+    public mutating func keep(at now: Date) { settle(at: now) }
+
     /// For a clock that was kept while it ran, when the app was closed: how long it went on is not known.
     public mutating func stop() { startedAt = nil }
 

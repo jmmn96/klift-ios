@@ -172,6 +172,18 @@ private func also(_ log: Log) -> [String] { log.alsoToday(DueMuscles(log, now: n
         #expect(clock.phase(at: at(86_420)) == .ready(1, left: 5) && clock.held(at: at(86_420)) == 1 && clock.seconds(at: at(86_420)) == 40)
     }
 
+    @Test func aClosedAppLosesOneHoldAtMost() throws {
+        var clock = StretchClock(session, now: noon)
+        clock.keep(at: at(40.1)) // the first hold is over
+        #expect(!clock.isPaused && clock.phase(at: at(60)) == .hold(1, left: 15) && clock.held(at: at(60)) == 1 && clock.seconds(at: at(60)) == 60)
+        // iOS closed it at 60 s, and it opens an hour later
+        clock = try JSONDecoder().decode(StretchClock.self, from: JSONEncoder().encode(clock))
+        clock.stop()
+        #expect(clock.isPaused && clock.phase(at: at(3600)) == .ready(1, left: 5) && clock.held(at: at(3600)) == 1 && clock.seconds(at: at(3600)) == 40)
+        clock.keep(at: at(3700)) // paused: nothing happens
+        #expect(clock.isPaused && clock.seconds(at: at(3700)) == 40)
+    }
+
     @Test func skipAndBack() {
         var clock = StretchClock(session, now: noon)
         clock.skip(at: at(5)) // from "get ready"

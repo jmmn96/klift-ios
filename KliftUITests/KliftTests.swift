@@ -2383,6 +2383,10 @@ final class KliftTests: XCTestCase {
         XCTAssert(skip.waitForExistence(timeout: 5))
         shot("4 player")
         XCTAssert(app.staticTexts["Right leg back"].waitForExistence(timeout: 60)) // one hold to its end: without any there is nothing to save
+        app.terminate() // as when iOS closes it: it waits at the second hold
+        try launch(showing: app.buttons["Go on"])
+        XCTAssert(app.staticTexts["Right leg back"].exists)
+        shot("4b opened again")
         for _ in 0..<20 where skip.exists { skip.tap() }
         XCTAssert(app.buttons["Good"].waitForExistence(timeout: 5))
         app.buttons["Good"].tap()

@@ -83,6 +83,7 @@ struct StretchPlayer: View {
         case (.hold, .done): beat()
         default: break
         }
+        if old != new { model.stretchClock?.keep(at: .now) } // also when iOS closes the app
         switch new {
         case .ready(let i):
             let hold = session.holds[i], stretch = Stretch.of(hold.stretch)
