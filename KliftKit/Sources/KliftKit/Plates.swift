@@ -1,5 +1,12 @@
 import Foundation
 
+/// What to change for the next set: "Same weight", "1.25 kg more on each side", "2 kg less".
+public func weightChange(from old: Double, to new: Double, isBarbell: Bool) -> String {
+    let difference = abs(new - old) / (isBarbell ? 2 : 1)
+    if difference < 0.001 { return "Same weight" }
+    return "\(plain(difference)) kg \(new > old ? "more" : "less")\(isBarbell ? " on each side" : "")"
+}
+
 public struct PlateLoad: Equatable, Sendable {
     public static let all: [Double] = [25, 20, 15, 10, 5, 2.5, 2, 1.5, 1.25, 1, 0.5]
 

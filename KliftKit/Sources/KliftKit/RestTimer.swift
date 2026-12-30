@@ -36,6 +36,12 @@ public struct RestTimer: Codable, Hashable, Sendable {
     /// From when the full time would have started until the end, for the system's countdown views.
     public var span: ClosedRange<Date>? { end.map { $0.addingTimeInterval(-total)...$0 } }
 
+    /// The last ten seconds, when a full rest screen turns red and starts over from the top.
+    public func isEnding(at now: Date) -> Bool { !isOver && left(at: now) <= 10 }
+
+    /// How much of the screen is still filled, 1 to 0.
+    public func level(at now: Date) -> Double { min(1, left(at: now) / (isEnding(at: now) ? 10 : max(1, total))) }
+
     /// Turns a running timer that has ended into one that is over.
     public mutating func check(at now: Date) {
         if let end, end <= now { phase = .over(at: end) }

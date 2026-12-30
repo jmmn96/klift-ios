@@ -77,6 +77,18 @@ import Testing
         #expect(kept == Me(name: "Alex"))
     }
 
+    /// Kept before there were two views of a session: it opens, and you are asked.
+    @Test func meOfAnOlderVersionOpens() throws {
+        func read(_ json: String) throws -> Me { try JSONDecoder().decode(Me.self, from: Data(json.utf8)) }
+        #expect(try read(#"{"name": "Alex", "colour": "green"}"#) == Me(name: "Alex", colour: .green))
+        #expect(try read(#"{"name": "Alex", "colour": "green"}"#).sessionLook == nil)
+        var me = Me(name: "Alex")
+        me.sessionLook = .oneAtATime
+        #expect(try JSONDecoder().decode(Me.self, from: JSONEncoder().encode(me)) == me)
+        let newer = try read(#"{"name": "Alex", "colour": "blue", "sessionLook": "a new one"}"#)
+        #expect(newer.sessionLook == .list && newer.name == "Alex")
+    }
+
     // MARK: The shared helpers. A screen that goes around them brings back the old red
 
     @Test func screensUseTheHelpers() throws {

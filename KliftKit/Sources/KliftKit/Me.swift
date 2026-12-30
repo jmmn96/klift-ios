@@ -25,11 +25,21 @@ public enum YourColour: String, Codable, CaseIterable, Identifiable, Sendable {
     public init(from decoder: any Decoder) throws { self = YourColour(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .blue }
 }
 
+/// The two views of an open session (klift ADR 0072).
+public enum SessionLook: String, Codable, Sendable {
+    case list, oneAtATime
+
+    /// A view that this version doesn't know must not lose the name that is kept with it.
+    public init(from decoder: any Decoder) throws { self = SessionLook(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .list }
+}
+
 /// How the app looks for you. It stays on this phone, is never sent, and is deleted at sign-out.
 public struct Me: Codable, Equatable, Sendable {
     /// What Klift calls you. Empty when you didn't say.
     public var name = ""
     public var colour = YourColour.blue
+    /// Nil until you were asked how you want to log.
+    public var sessionLook: SessionLook?
 
     public init(name: String = "", colour: YourColour = .blue) { (self.name, self.colour) = (name, colour) }
 
