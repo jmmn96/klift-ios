@@ -4,6 +4,7 @@ import XCTest
 /// Taps through the app against a Klift server on this Mac (README.md: UI test). Skipped without one.
 final class KliftTests: XCTestCase {
     @MainActor private lazy var app = XCUIApplication()
+    private var isStarted = false
 
     @MainActor
     private func launch(showing first: XCUIElement? = nil) throws {
@@ -13,6 +14,11 @@ final class KliftTests: XCTestCase {
         // A new name for every test finds nothing of the test before it
         if app.launchEnvironment["KLIFT_LOCAL_USER"] == nil { app.launchEnvironment["KLIFT_LOCAL_USER"] = ProcessInfo.processInfo.environment["KLIFT_LOCAL_USER"] }
         app.launch()
+        if !isStarted { // iOS may have started it already, for a lift on the lock screen of the test before: then it doesn't get these settings
+            app.terminate()
+            app.launch()
+            isStarted = true
+        }
         XCTAssert((first ?? app.tabBars.buttons["Today"]).waitForExistence(timeout: 20))
     }
 
@@ -378,7 +384,7 @@ final class KliftTests: XCTestCase {
         var failed: [String] = [], faint: [String] = [], hidden: [String] = [], unknown: [String] = []
         func check(_ screen: String) throws {
             // iOS fades rows out as they slide under the see-through tab bar, from about 60 points above it
-            let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : .infinity
+            let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : app.frame.maxY // half a line below the edge can't be read either way
             // The same at the top, on a screen that was scrolled. Not for what belongs to the bar itself
             let top = app.navigationBars.firstMatch
             func slidesUnderTheTop(_ element: XCUIElement?) -> Bool {
@@ -1574,8 +1580,7 @@ final class KliftTests: XCTestCase {
         // Another month, and a screen deeper: the next tap still ends on the day
         app.swipeDown() // with large text the month has moved up for the day, under the bar at the top
         app.buttons["Earlier month"].tap()
-        scrollTo(button(startingWith: "Details of the week"))
-        button(startingWith: "Details of the week").tap()
+        openTheWeek()
         XCTAssert(app.navigationBars["Your week"].waitForExistence(timeout: 5))
         openTab("Today")
         button(startingWith: name(other)).tap()
@@ -1677,8 +1682,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(button(containing: "done: Test day").exists)
         shot("3 earlier month")
         scrollTo(button(startingWith: "Test day"))
-        scrollTo(button(startingWith: "Details of the week"))
-        button(startingWith: "Details of the week").tap()
+        openTheWeek()
         XCTAssert(app.navigationBars["Your week"].waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'weeks ago'")).firstMatch.exists)
         shot("4 week")
@@ -2041,8 +2045,8 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.navigationBars["How are you today?"].waitForNonExistence(timeout: 10))
         // The first card has the changed run
         scrollUpTo(app.buttons["Log this run"])
-        XCTAssert(app.staticTexts["Easy run"].waitForExistence(timeout: 5))
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '7' AND label CONTAINS 'km'")).firstMatch.exists)
+        XCTAssert(any(containing: "Easy run").waitForExistence(timeout: 5))
+        XCTAssert(any(containing: "7 km").exists)
         XCTAssertFalse(app.buttons["How are you today?"].exists) // answered (#111)
         shot("4 changed")
         // Also after the app was closed. "…" can still open it
@@ -2095,7 +2099,7 @@ final class KliftTests: XCTestCase {
         app.navigationBars["Training"].buttons["Save"].tap()
         XCTAssert(app.navigationBars["Training"].waitForNonExistence(timeout: 10))
         if app.navigationBars["Settings"].exists {
-            XCTAssert(app.switches["Read runs from Apple Health"].waitForExistence(timeout: 10))
+            scrollTo(app.switches["Read runs from Apple Health"])
             shot("L settings")
             app.navigationBars["Settings"].buttons["Done"].tap()
         }
@@ -2301,7 +2305,7 @@ final class KliftTests: XCTestCase {
         if app.buttons["Back to the session"].exists { backToSession() } // a set covers the tabs
         let tab = app.tabBars.buttons[name], collapsed = app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch
         if !tab.exists, !collapsed.exists {
-            let isInSession = app.buttons.matching(NSPredicate(format: "label IN {'Finish', 'Finish session', 'Add lift'}")).firstMatch.waitForExistence(timeout: 2)
+            let isInSession = app.buttons.matching(NSPredicate(format: "label IN {'Finish session', 'Add lift'} OR label BEGINSWITH 'Back to '")).firstMatch.waitForExistence(timeout: 2)
             if isInSession { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
             // iOS 27 doesn't tell XCTest about the one icon, so tap where it is
             if !tab.waitForExistence(timeout: 2), !collapsed.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.94)).tap() }
@@ -2309,6 +2313,15 @@ final class KliftTests: XCTestCase {
         if !tab.exists, collapsed.exists { collapsed.tap() }
         XCTAssert(tab.waitForExistence(timeout: 5))
         tab.tap()
+    }
+
+    /// From the Calendar.
+    @MainActor
+    private func openTheWeek() {
+        let details = button(startingWith: "Details of the week")
+        scrollTo(details)
+        if details.frame.maxY > app.frame.maxY - 100 { app.swipeUp(velocity: .slow) } // the tab bar lies over it
+        details.tap()
     }
 
     /// Its button is at the top of Today, which stays where you scrolled it to.
