@@ -46,7 +46,7 @@ extension Log {
     public func months(now: Date) -> ClosedRange<Int> {
         func offset(_ day: String?) -> Int { day.map { TrainingMonth.offset(of: $0, now: now) } ?? 0 }
         let ahead = hasSchedule ? planned.filter { $0.body.status == "planned" }.map(\.body.plannedOn).max() : nil
-        return min(0, offset(trainedOn.min()))...max(0, offset(ahead), hasGymWeek ? offset(calendarDay(now, addingDays: Self.weeksAhead * 7)) : 0)
+        return min(0, offset(loggedOn.min()))...max(0, offset(ahead), repeatsWeekly ? offset(calendarDay(now, addingDays: Self.weeksAhead * 7)) : 0)
     }
 
     /// How far ahead a list goes with what repeats every week.
@@ -59,7 +59,7 @@ extension Log {
         let today = calendarDay(now), all = planned + (0..<Self.weeksAhead * 7).flatMap { weekly(on: calendarDay(now, addingDays: $0)) }
         let ahead = all.filter { $0.body.plannedOn >= today && $0.body.status == "planned" && !isDone($0) && (showsRuns || $0.body.kind != .run) }
         let days = Dictionary(grouping: ahead, by: \.body.plannedOn)
-        return Array(days.keys.sorted().flatMap { legsFirst(days[$0]!) }.prefix(limit))
+        return Array(days.keys.sorted().flatMap { inOrder(days[$0]!) }.prefix(limit))
     }
 
     /// What a session was, in one line: its heaviest lifts first in the order they were done, then its WODs. "Snatch 72.5 kg, Back squat 115 kg, Fran 4:32"

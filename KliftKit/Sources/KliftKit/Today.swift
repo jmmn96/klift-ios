@@ -27,13 +27,23 @@ extension Log {
         if let next = toDoToday(now: now).first {
             // A gym day without a routine: something that works what is due says more than "Gym"
             if next.isWeekly, next.body.kind == .gym, next.body.routineId == nil, let suggestion = due.suggestion { return .suggestion(suggestion) }
+            // Only stretching is left and you didn't train yet. Without a gym week that says nothing about lifting: the suggestion comes first
+            if next.body.isStretching, !hasGymWeek, !hasTrained(on: today), let suggestion = due.suggestion { return .suggestion(suggestion) }
             return .planned(next)
         }
-        // A session without anything in it is not training
-        let sessions = latestSessions.filter { $0.performedOn == today && (!entries(in: $0.id).isEmpty || !results(in: $0.id).isEmpty) }
-        let ran = latestRuns.filter { $0.performedOn == today }, others = latestActivities.filter { $0.performedOn == today }
+        let sessions = training(on: today), ran = latestRuns.filter { $0.performedOn == today }
+        let others = latestActivities.filter { $0.performedOn == today && $0.isTraining }
         if !sessions.isEmpty || !ran.isEmpty || !others.isEmpty { return .done(sessions, ran, others) }
         return due.suggestion.map(FirstCard.suggestion) ?? .empty
+    }
+
+    /// The sessions of a day with something in them: one without anything is not training.
+    private func training(on day: String) -> [TrainingSession] {
+        latestSessions.filter { $0.performedOn == day && (!entries(in: $0.id).isEmpty || !results(in: $0.id).isEmpty) }
+    }
+
+    private func hasTrained(on day: String) -> Bool {
+        !training(on: day).isEmpty || runs.contains { $0.performedOn == day } || activities.contains { $0.performedOn == day && $0.isTraining }
     }
 
     /// Today's schedule that is still to do. With "Weights only" there are only gym days.

@@ -57,7 +57,7 @@ struct CalendarSpot: Equatable {
 }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case counting, month(Int), session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
+enum Route: Hashable { case stretching, counting, month(Int), session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
 
 /// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037), and one for running for who runs with Klift (klift ADR 0053). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -103,6 +103,9 @@ struct RootView: View {
         .sheet(isPresented: Binding { model.routineDraft != nil && !model.isRoutineForPlan } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .sheet(isPresented: Binding { model.runDraft != nil } set: { if !$0 { model.runDraft = nil } }) { RunEditor() }
         .sheet(isPresented: Binding { model.activityDraft != nil } set: { if !$0 { model.activityDraft = nil } }) { ActivityEditor() }
+        // Only the model closes the player: saved or thrown away. Measuring comes once it is gone
+        .fullScreenCover(isPresented: Binding { model.stretchClock != nil } set: { _ in }, onDismiss: model.measureNext) { StretchPlayer() }
+        .sheet(item: $model.measuring, onDismiss: { model.problem = nil }) { StretchMeasureView($0) }
         .fullScreenCover(item: Bindable(model).summary, onDismiss: openMade) { summary in
             SummaryView(summary: summary) { made = model.log.map { RoutineDraft(from: summary.session, in: $0) } }
         }
@@ -159,6 +162,7 @@ private struct Routes: ViewModifier {
             .refreshable { await model.load() }
             .navigationDestination(for: Route.self) { route in
                 switch route {
+                case .stretching: StretchPage()
                 case .counting: CountingView()
                 case .month(let number): MonthView(number: number)
                 case .session(let id): SessionView(id: id)

@@ -51,6 +51,12 @@ for old in call("GET", "runs"):
     call("DELETE", "runs/" + old["id"])
 for old in call("GET", "activities"):
     call("DELETE", "activities/" + old["id"])
+stretching = call("GET", "bootstrap").get("stretching")  # a server without it has none
+if stretching:
+    if stretching["plan"]:
+        call("DELETE", "stretching/plan")
+    for old in stretching["checks"]:
+        call("DELETE", f"stretching/checks/{old['goal']}/{old['measured_on']}")
 if call("GET", "profile"):
     call("PUT", "gym-week", {"days": []})
 if call("GET", "profile"):  # it can't be deleted: only a new server shows the first questions as a card

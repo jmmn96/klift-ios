@@ -189,6 +189,8 @@ public struct Log: Codable, Equatable, Sendable {
     public internal(set) var planned: [PlannedWorkout]
     /// The routine of each gym day (klift ADR 0056). Nil from a server or a copy that doesn't know them: ask `gymDays`.
     public internal(set) var gymWeek: [GymDay]?
+    /// The goal and what was measured (klift ADR 0068). Nil from a server or a copy that doesn't know them.
+    public internal(set) var stretching: Stretching?
 
     public func exercise(_ id: Int) -> Exercise? { exercises.first { $0.id == id } }
     public func wod(_ id: Int) -> Wod? { wods.first { $0.id == id } }

@@ -60,7 +60,7 @@ struct CalendarView: View {
                 }
                 let skipped = day.day >= calendarDay(.now) ? log.skipped(on: day.day) : []
                 ForEach(skipped) { SkippedRow(workout: $0) }
-                if !day.isTrained, day.planned.isEmpty, skipped.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet).id(Self.nothing) }
+                if !day.hasLog, day.planned.isEmpty, skipped.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet).id(Self.nothing) }
                 if log.hasSchedule, day.day >= calendarDay(.now) { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
             }
         } else {
@@ -93,10 +93,10 @@ struct CalendarView: View {
 
     /// The weeks with training, the newest first.
     @ViewBuilder private func weeks(_ month: TrainingMonth, _ log: Log) -> some View {
-        let trained = zip(month.numbers, month.weeks).filter { $0.1.trainedDays > 0 }.reversed()
+        let trained = zip(month.numbers, month.weeks).filter { $0.1.days.contains(where: \.hasLog) }.reversed()
         ForEach(Array(trained), id: \.0) { number, week in
             Section {
-                ForEach(week.days.filter(\.isTrained).reversed()) { TrainingRows(day: $0, log: log, showsPlans: false, showsDay: true) }
+                ForEach(week.days.filter(\.hasLog).reversed()) { TrainingRows(day: $0, log: log, showsPlans: false, showsDay: true) }
             } header: {
                 Button { model.calendarPath.append(.week(number)) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -115,7 +115,7 @@ struct CalendarView: View {
     }
 
     private func totals(_ week: TrainingWeek) -> String {
-        [counted(week.trainedDays, "day"), week.sets > 0 ? counted(week.sets, "set") : nil, week.runM > 0 ? kilometres(week.runM) : nil].compactMap(\.self).joined(separator: ", ")
+        [week.trainedDays == 0 && week.stretches > 0 ? "Stretching" : counted(week.trainedDays, "day"), week.sets > 0 ? counted(week.sets, "set") : nil, week.runM > 0 ? kilometres(week.runM) : nil].compactMap(\.self).joined(separator: ", ")
     }
 }
 

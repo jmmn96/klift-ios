@@ -208,7 +208,7 @@ private struct DayRow: View {
         Menu {
             Toggle("Lifting", isOn: isOn(\.gymDays))
             Toggle("CrossFit", isOn: isOn(\.crossfitDays))
-            ForEach(ActivityKind.allCases) { kind in Toggle(kind.name, isOn: Binding { profile.does(kind, on: day) } set: { _ in profile.toggle(kind, on: day) }) }
+            ForEach(ActivityKind.allCases.filter { $0 != .stretching }) { kind in Toggle(kind.name, isOn: Binding { profile.does(kind, on: day) } set: { _ in profile.toggle(kind, on: day) }) }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(name)

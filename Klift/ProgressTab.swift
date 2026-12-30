@@ -10,7 +10,7 @@ struct ProgressTab: View {
     var body: some View {
         List {
             if let log = model.log {
-                if log.bests.isEmpty, log.results.isEmpty, log.runs.isEmpty, log.bodyweight.isEmpty {
+                if log.bests.isEmpty, log.results.isEmpty, log.runs.isEmpty, log.bodyweight.isEmpty, stretchGoal(log) == nil {
                     ContentUnavailableView("Nothing to compare yet", systemImage: "chart.line.uptrend.xyaxis", description: Text("Log a lift on Today. Your records show up here."))
                         .listRowBackground(Color.clear)
                 }
@@ -19,6 +19,7 @@ struct ProgressTab: View {
                 }
                 lifts(log)
                 muscles(log)
+                stretching(log)
                 weight(log)
                 if log.showsRuns { running(log) }
             }
@@ -58,6 +59,31 @@ struct ProgressTab: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    /// The goal of the plan, or the one that was measured last.
+    private func stretchGoal(_ log: Log) -> StretchGoal? { log.stretchPlan?.goal ?? log.stretching?.checks.last?.goal }
+
+    @ViewBuilder private func stretching(_ log: Log) -> some View {
+        if let goal = stretchGoal(log) {
+            let progress = StretchProgress(log, goal: goal, now: model.now)
+            Section("Stretching") {
+                NavigationLink(value: Route.stretching) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if progress.toGo.isEmpty { Text(goal.name); Text("Not measured yet").font(.subheadline).foregroundStyle(Color.quiet) }
+                            else {
+                                board(ToGo.spoken(progress.toGo), .title)
+                                Text([goal.name, progress.closerText ?? ""].filter { !$0.isEmpty }.joined(separator: ". ")).font(.subheadline).foregroundStyle(Color.quiet)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Trend(values: progress.points.suffix(30).map(\.cm)).frame(width: 96, height: 40)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             }
         }
     }

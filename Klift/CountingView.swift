@@ -2,8 +2,10 @@ import KliftKit
 import SwiftUI
 
 /// How sets, records and runs are counted, in one place (klift ADR 0061). A screen links here instead of explaining itself. The rules are those of `Muscles.swift`,
-/// `Progress.swift` and `Runs.swift`: when one changes, change it here too.
+/// `Progress.swift`, `Runs.swift` and `Stretching.swift`: when one changes, change it here too.
 struct CountingView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         List {
             part("Muscles", [
@@ -23,6 +25,13 @@ struct CountingView: View {
                 "A planned week grows by 10% at most, and a long run from 10 km on by 7%. Every fourth week is lighter. Hard runs stay away from CrossFit when they can.",
                 "One race counts in every race list that has it.",
             ])
+            if model.log?.knowsStretching == true {
+                part("Stretching", [
+                    "Stretching is not a trained day. It counts for no muscles and no records.",
+                    "The better of your last two measurements chooses the stretches, so one stiff day doesn't put you back.",
+                    "After an easy session, or two good ones, a hold gets 10 seconds longer, up to 60. After too much it gets 10 shorter. After three weeks without stretching you start at 30 again.",
+                ])
+            }
             part("Suggestions", ["Routines, run plans and the check-in follow fixed rules. The same answers give the same result."])
         }
         .navigationTitle("How Klift counts")

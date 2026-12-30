@@ -41,7 +41,9 @@ struct DayDot: View {
             let main = [day.sets > 0 || day.wods == 0 && !day.sessions.isEmpty ? "dumbbell.fill" : nil, day.wods > 0 ? "stopwatch.fill" : nil, day.runs.isEmpty ? nil : "figure.run"].compactMap(\.self)
             return Array((main + day.activities.map(\.kind.symbol)).uniqued().prefix(3)) // more don't fit under a day
         }
-        return day.day < calendarDay(.now) ? [] : day.planned.map(\.body.symbol).uniqued()
+        // Only stretched: its symbol, without the filled circle
+        let planned = day.day < calendarDay(.now) ? [] : day.planned.map(\.body.symbol)
+        return Array((day.activities.map(\.kind.symbol) + planned).uniqued().prefix(3))
     }
 }
 

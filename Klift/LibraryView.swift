@@ -4,9 +4,9 @@ import SwiftUI
 /// What there is to do: exercises, routines and WODs (klift ADR 0037). Lifts are logged in a session (klift ADR 0028).
 struct LibraryView: View {
     private enum Shelf: String, CaseIterable, Identifiable {
-        case exercises = "Exercises", routines = "Routines", wods = "WODs"
+        case exercises = "Exercises", routines = "Routines", wods = "WODs", stretching = "Stretching"
         var id: String { rawValue }
-        var prompt: String { switch self { case .exercises: "Snatch, row, hamstrings…"; case .routines: "Find a routine"; case .wods: "Find a WOD" } }
+        var prompt: String { switch self { case .exercises: "Snatch, row, hamstrings…"; case .routines: "Find a routine"; case .wods: "Find a WOD"; case .stretching: "Find a stretch" } }
     }
 
     @Environment(AppModel.self) private var model
@@ -18,11 +18,13 @@ struct LibraryView: View {
     @State private var isSearching = false
     @State private var isChoosingSession = false
     @State private var chosenSession: TrainingSession?
+    @State private var stretch: StretchSheet?
 
     var body: some View {
         List {
             Section {
-                Picker("Show", selection: $shelf) { ForEach(Shelf.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                // Stretching only with a server that knows it
+                Picker("Show", selection: $shelf) { ForEach(Shelf.allCases.filter { $0 != .stretching || model.log?.knowsStretching == true }) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -31,6 +33,7 @@ struct LibraryView: View {
                 case .exercises: ExerciseRows(log: log, query: query, group: group, muscle: muscle)
                 case .routines: RoutineRows(log: log, query: query) { isChoosingSession = true }
                 case .wods: WodRows(log: log, query: query)
+                case .stretching: StretchRows(log: log, query: query) { stretch = $0 }
                 }
             }
         }
@@ -62,6 +65,7 @@ struct LibraryView: View {
             if let session = chosenSession, let log = model.log { model.routineDraft = RoutineDraft(from: session, in: log) }
             chosenSession = nil
         }) { PastSessions { chosenSession = $0 } }
+        .modifier(StretchSheets(sheet: $stretch))
         .sheet(isPresented: $isCreating) {
             NavigationStack {
                 NewExerciseView(name: "") { _ in isCreating = false }

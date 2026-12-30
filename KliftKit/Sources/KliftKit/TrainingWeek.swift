@@ -32,7 +32,9 @@ public struct TrainingWeek: Sendable {
         /// On the schedule and still to do. It never counts as training.
         public let planned: [PlannedWorkout]
         public var id: String { day }
-        public var isTrained: Bool { !sessions.isEmpty || !runs.isEmpty || !activities.isEmpty }
+        public var isTrained: Bool { !sessions.isEmpty || !runs.isEmpty || activities.contains(where: \.isTraining) }
+        /// Something to list: training, or only stretching.
+        public var hasLog: Bool { isTrained || !activities.isEmpty }
         public var runM: Int { runs.reduce(0) { $0 + $1.distanceM } }
     }
 
@@ -56,6 +58,8 @@ public struct TrainingWeek: Sendable {
     public let runs: Int
     public let runM: Int
     public let activities: Int
+    /// Times stretched.
+    public let stretches: Int
     /// Of the sessions that were started and finished, of the runs, and of the activities with a time.
     public let minutes: Int
 
@@ -91,8 +95,8 @@ public struct TrainingWeek: Sendable {
         self.sessions = sessions.count
         let ran = log.runs.filter { dates.contains($0.performedOn) }
         (runs, runM) = (ran.count, ran.reduce(0) { $0 + $1.distanceM })
-        let others = log.activities.filter { dates.contains($0.performedOn) }
-        activities = others.count
+        let all = log.activities.filter { dates.contains($0.performedOn) }, others = all.filter(\.isTraining)
+        (activities, stretches) = (others.count, all.count - others.count)
         minutes = sessions.compactMap(\.minutes).reduce(0, +) + ran.reduce(0) { $0 + $1.durationS } / 60 + others.reduce(0) { $0 + ($1.durationS ?? 0) } / 60
     }
 }
@@ -100,7 +104,7 @@ public struct TrainingWeek: Sendable {
 extension Log {
     /// The oldest week there is anything in, as a number: 0 is this week.
     public func firstWeek(now: Date) -> Int {
-        guard let first = trainedOn.min(), let date = calendarDate(first), let monday = calendarDate(thisWeek(now)[0]) else { return 0 }
+        guard let first = loggedOn.min(), let date = calendarDate(first), let monday = calendarDate(thisWeek(now)[0]) else { return 0 }
         let days = gregorian.dateComponents([.day], from: monday, to: date).day ?? 0
         return min(0, Int((Double(days) / 7).rounded(.down)))
     }

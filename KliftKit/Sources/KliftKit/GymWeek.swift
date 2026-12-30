@@ -24,7 +24,7 @@ extension PlannedWorkout {
 
     /// The same for the same day, so a list keeps its place.
     static func weeklyId(_ day: String, _ kind: PlannedKind) -> UUID {
-        UUID(uuidString: "00000000-0000-4000-8\(kind == .gym ? "001" : "002")-0000\(day.filter(\.isNumber))") ?? UUID()
+        UUID(uuidString: "00000000-0000-4000-8\(kind == .gym ? "001" : kind == .crossfit ? "002" : "003")-0000\(day.filter(\.isNumber))") ?? UUID()
     }
 }
 
@@ -35,8 +35,11 @@ extension Log {
     /// Days that repeat every week. A server that doesn't know them could not keep a change of one date.
     public var hasGymWeek: Bool { gymWeek != nil && profile.map { !$0.gymDays.isEmpty || !$0.crossfitDays.isEmpty } ?? false }
 
+    /// Something repeats every week: gym days, or a stretching goal.
+    var repeatsWeekly: Bool { hasGymWeek || stretchPlan != nil }
+
     /// There is something to show on days ahead, also for who only lifts.
-    public var hasSchedule: Bool { showsRuns || hasGymWeek }
+    public var hasSchedule: Bool { showsRuns || repeatsWeekly }
 
     /// The gym days with what is done on them, Monday first.
     public var gymDays: [GymDay] {
@@ -47,8 +50,10 @@ extension Log {
     public func routine(of day: GymDay) -> Routine? { day.routineId.flatMap { id in routines.first { $0.id == id } } }
 
     /// What the weekly plan says for one day. A row for that day takes its place: a date that was changed, moved, skipped or done, or a
-    /// gym session you planned there yourself.
-    func weekly(on day: String) -> [PlannedWorkout] {
+    /// gym session you planned there yourself. Stretching comes last.
+    func weekly(on day: String) -> [PlannedWorkout] { gymWeekly(on: day) + stretchWeekly(on: day) }
+
+    private func gymWeekly(on day: String) -> [PlannedWorkout] {
         guard hasGymWeek, let profile, let weekday = weekday(of: day) else { return [] }
         return [(PlannedKind.gym, profile.gymDays), (.crossfit, profile.crossfitDays)].compactMap { kind, days in
             guard days.contains(weekday), !planned.contains(where: { $0.body.kind == kind && ($0.body.weeklyOn ?? $0.body.plannedOn) == day }) else { return nil }

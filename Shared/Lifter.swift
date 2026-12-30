@@ -57,35 +57,12 @@ struct Lifter: View {
         Canvas { context, size in
             // Mirrored: the lifter looks at the numbers, which are on the left
             context.concatenate(CGAffineTransform(a: -size.width / box.width, b: 0, c: 0, d: size.height / box.height, tx: size.width * (1 + box.minX / box.width), ty: -box.minY * size.height / box.height))
-            for layer in drawing { draw(layer, in: context) }
+            let ink = LifterInk(suit: suit, isFlat: isFlat)
+            for layer in drawing { ink.draw(layer, in: context) }
             if let bar = pose.bar { disc(at: bar, in: context) }
         }
         .aspectRatio(pose.ratio, contentMode: .fit)
         .accessibilityHidden(true)
-    }
-
-    private func draw(_ layer: LifterDrawing.Layer, in context: GraphicsContext) {
-        var ink = context
-        if isFlat { ink.blendMode = .clear }
-        for path in layer.paths { ink.stroke(path, with: .color(.lifterLine), style: StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round)) }
-        guard let color = color(layer.kind) else { return }
-        for path in layer.paths {
-            if layer.kind == .rack { context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: layer.width - 2.4, lineCap: .round, lineJoin: .round)) } else { context.fill(path, with: .color(color)) }
-        }
-    }
-
-    private func color(_ kind: LifterDrawing.Kind) -> Color? {
-        if isFlat { return kind == .line ? nil : .white.opacity(kind == .suit || kind == .farSuit ? 0.55 : kind == .rack ? 0.4 : 1) }
-        return switch kind {
-        case .skin, .grip: .lifterSkin
-        case .farSkin: .lifterSkin.mix(with: .lifterLine, by: 0.18, in: .device)
-        case .suit: suit
-        case .farSuit: suit.mix(with: .lifterLine, by: 0.3, in: .device)
-        case .shoe: Color(red: 0.353, green: 0.388, blue: 0.447)
-        case .farShoe: Color(red: 0.278, green: 0.31, blue: 0.361)
-        case .rack: Color(red: 0.42, green: 0.46, blue: 0.52)
-        case .line: nil
-        }
     }
 
     private func disc(at bar: CGPoint, in context: GraphicsContext) {
@@ -107,21 +84,59 @@ struct Lifter: View {
     }
 }
 
+/// How a drawing is coloured: the lifter's on Today, and those of the stretches.
+struct LifterInk {
+    let suit: Color
+    /// For a tinted Home Screen, where iOS keeps only how see-through things are.
+    var isFlat = false
+
+    func draw(_ layer: LifterDrawing.Layer, in context: GraphicsContext) {
+        var ink = context
+        if isFlat { ink.blendMode = .clear }
+        for path in layer.paths { ink.stroke(path, with: .color(.lifterLine), style: StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round)) }
+        guard let color = color(layer.kind) else { return }
+        let isLine = layer.kind == .rack || layer.kind == .strap
+        for path in layer.paths {
+            if isLine { context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: layer.width - 2.4, lineCap: .round, lineJoin: .round)) } else { context.fill(path, with: .color(color)) }
+        }
+    }
+
+    private func color(_ kind: LifterDrawing.Kind) -> Color? {
+        if isFlat { return kind == .line ? nil : .white.opacity(kind == .suit || kind == .farSuit ? 0.55 : [.rack, .strap, .prop].contains(kind) ? 0.4 : 1) }
+        return switch kind {
+        case .skin, .grip: .lifterSkin
+        case .farSkin: .lifterSkin.mix(with: .lifterLine, by: 0.18, in: .device)
+        case .suit: suit
+        case .farSuit: suit.mix(with: .lifterLine, by: 0.3, in: .device)
+        case .shoe: Color(red: 0.353, green: 0.388, blue: 0.447)
+        case .farShoe: Color(red: 0.278, green: 0.31, blue: 0.361)
+        case .rack, .strap, .prop: Color(red: 0.42, green: 0.46, blue: 0.52)
+        case .line: nil
+        }
+    }
+}
+
 extension Color {
     fileprivate static let lifterSkin = Color(red: 0.906, green: 0.914, blue: 0.933) // #e7e9ee
     fileprivate static let lifterLine = Color(red: 0.11, green: 0.125, blue: 0.153) // #1c2027
 }
 
 /// A pose as shapes. Reading the text takes a moment, so it is done once.
-private struct LifterDrawing {
-    enum Kind: String { case skin, suit, shoe, line, rack, grip, farSkin = "farskin", farSuit = "farsuit", farShoe = "farshoe" }
+struct LifterDrawing {
+    enum Kind: String { case skin, suit, shoe, line, rack, grip, prop, strap, farSkin = "farskin", farSuit = "farsuit", farShoe = "farshoe" }
     struct Layer { let kind: Kind; let width: CGFloat; let paths: [Path] }
 
     private static var known: [LifterPose: [Layer]] = [:]
 
     static func of(_ pose: LifterPose) -> [Layer] {
         if let drawing = known[pose] { return drawing }
-        let drawing = pose.data.split(separator: "\n").compactMap { line -> Layer? in
+        let drawing = read(pose.data)
+        known[pose] = drawing
+        return drawing
+    }
+
+    static func read(_ data: String) -> [Layer] {
+        data.split(separator: "\n").compactMap { line -> Layer? in
             let parts = line.split(separator: "|"), head = parts[0].split(separator: " ")
             guard let kind = Kind(rawValue: String(head[0])) else { return nil }
             let width = head.count > 1 ? Double(head[1]) ?? 1 : 3.4
@@ -129,10 +144,8 @@ private struct LifterDrawing {
                 let at = Path(svg: String(parts[1])).currentPoint ?? .zero
                 return Layer(kind: kind, width: 1.6, paths: [Path(ellipseIn: CGRect(x: at.x - width, y: at.y - width, width: width * 2, height: width * 2))])
             }
-            return Layer(kind: kind, width: kind == .rack ? width + 2.4 : width, paths: parts.dropFirst().map { Path(svg: String($0)) })
+            return Layer(kind: kind, width: kind == .rack || kind == .strap ? width + 2.4 : width, paths: parts.dropFirst().map { Path(svg: String($0)) })
         }
-        known[pose] = drawing
-        return drawing
     }
 }
 

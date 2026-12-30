@@ -119,6 +119,15 @@ final class AppModel: LiftActions {
         didSet { if activityDraft != oldValue { try? activityDrafts.save(activityDraft) } }
     }
 
+    /// The stretching session that is under way (klift ADR 0068). Kept until it is saved or thrown away.
+    var stretchClock: StretchClock? {
+        didSet { if stretchClock != oldValue { try? stretchClocks.save(stretchClock) } }
+    }
+    /// The goal that is being measured.
+    var measuring: StretchGoal?
+    /// Measured once the screen of the session is gone: two at once don't show.
+    private var measuresNext: StretchGoal?
+
     /// Klift reads runs from Apple Health on this iPhone. Off until you turn it on.
     private(set) var readsHealth = UserDefaults.standard.bool(forKey: "readsHealth") {
         didSet { UserDefaults.standard.set(readsHealth, forKey: "readsHealth") }
@@ -156,6 +165,7 @@ final class AppModel: LiftActions {
     private let routineDrafts = KeptFile<RoutineDraft>("routine-draft")
     private let runDrafts = KeptFile<RunDraft>("run-draft")
     private let activityDrafts = KeptFile<ActivityDraft>("activity-draft")
+    private let stretchClocks = KeptFile<StretchClock>("stretching")
     private let raceFile = KeptFile<RaceList>("races")
     private let healthFile = KeptFile<HealthChoice>("health-choice")
     private let checkedInFile = KeptFile<CheckedIn>("checked-in")
@@ -295,6 +305,8 @@ final class AppModel: LiftActions {
         try routineDrafts.save(nil)
         try runDrafts.save(nil)
         try activityDrafts.save(nil)
+        try stretchClocks.save(nil)
+        (stretchClock, measuring, measuresNext) = (nil, nil, nil)
         try unsentFile.save(nil)
         try raceFile.save(nil)
         try reminderFile.save(nil)
@@ -331,6 +343,7 @@ final class AppModel: LiftActions {
         try? clearWidgets()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
+        (stretchClock, measuring, measuresNext) = (nil, nil, nil)
         (summary, changingPlan, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, false, false, nil)
         (moving, moved) = ([:], nil)
     }
@@ -381,6 +394,7 @@ final class AppModel: LiftActions {
     private func open(_ log: Log, isCopy: Bool) throws -> Bool {
         let (wod, routine, run, activity) = (try wodDrafts.load(), try routineDrafts.load(), try runDrafts.load(), try activityDrafts.load())
         let (kept, plan, waiting) = (try drafts.load(), try plans.load(), try unsentFile.load() ?? []) // before anything is shown: a try again reads them too
+        let stretch = try stretchClocks.load()
         if isCopy, [kept?.sessionId, plan?.sessionId, wod?.sessionId].compactMap(\.self).contains(where: { log.session($0) == nil }) { return false }
         let log = log.with(waiting)
         (unsent, isWaiting) = (waiting, !waiting.isEmpty)
@@ -401,6 +415,10 @@ final class AppModel: LiftActions {
             // one sheet at a time: the others stay kept, and open the next time
             (wodDraft, routineDraft) = (wod, wod == nil ? routine : nil)
             if wod == nil, routine == nil { (runDraft, activityDraft) = (run, run == nil ? activity : nil) }
+            if wod == nil, routine == nil, run == nil, activity == nil, openSession == nil, var stretch {
+                stretch.stop() // the app was closed: it waits, paused
+                stretchClock = stretch
+            }
         }
         return true
     }
@@ -1120,6 +1138,60 @@ final class AppModel: LiftActions {
         }
     }
 
+    // MARK: Stretching (klift ADR 0068)
+
+    /// One that was left with something done in it opens again instead: it is never thrown away by starting another.
+    func startStretching(_ session: StretchSession) {
+        problem = nil
+        if var kept = stretchClock ?? (try? stretchClocks.load()), kept.held(at: .now) > 0 {
+            kept.stop()
+            stretchClock = kept
+        } else {
+            stretchClock = StretchClock(session, now: .now)
+        }
+    }
+
+    /// When saving fails the clock stays and the problem shows, so nothing is lost.
+    func finishStretching(feel: StretchFeel?) async {
+        await run {
+            guard let clock = self.stretchClock else { return }
+            let saved = try await self.api.save(clock, feel: feel, now: .now)
+            self.log?.put(saved)
+            if let goal = clock.session.goal, let progress = self.log.flatMap({ StretchProgress($0, now: .now) }), progress.goal == goal, progress.wantsCheck { self.measuresNext = goal }
+            self.stretchClock = nil
+        }
+    }
+
+    func measureNext() { (measuring, measuresNext) = (measuresNext, nil) }
+
+    func saveStretchPlan(_ plan: StretchPlan) async -> Bool {
+        await run {
+            let saved = try await self.api.save(plan)
+            self.log?.put(saved)
+        }
+    }
+
+    func deleteStretchPlan() async -> Bool {
+        await run {
+            try await self.api.deleteStretchPlan()
+            self.log?.removeStretchPlan()
+        }
+    }
+
+    func saveCheck(_ check: StretchCheck) async -> Bool {
+        await run {
+            let saved = try await self.api.save(check)
+            self.log?.put(saved)
+        }
+    }
+
+    func deleteCheck(_ check: StretchCheck) async -> Bool {
+        await run {
+            try await self.api.deleteCheck(check)
+            self.log?.removeCheck(check)
+        }
+    }
+
     func save(_ profile: TrainingProfile) async -> Bool {
         await run {
             let saved = try await self.api.save(profile)
@@ -1386,8 +1458,9 @@ final class AppModel: LiftActions {
         case let error as ASWebAuthenticationSessionError where error.code == .canceledLogin: break
         case KliftError.notSignedIn:
             // What is being written stays on the phone: it opens again after signing in.
-            let (kept, wod, routine, run, activity) = (draft, wodDraft, routineDraft, runDraft, activityDraft)
+            let (kept, wod, routine, run, activity, stretch) = (draft, wodDraft, routineDraft, runDraft, activityDraft, stretchClock)
             showSignIn()
+            if let stretch { try? stretchClocks.save(stretch) }
             if let kept { try? drafts.save(kept) }
             if let wod { try? wodDrafts.save(wod) }
             if let routine { try? routineDrafts.save(routine) }

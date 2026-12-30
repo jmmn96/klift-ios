@@ -2,7 +2,7 @@ import Foundation
 
 /// Training that is not lifting, a WOD or a run (klift ADR 0046).
 public enum ActivityKind: String, Codable, CaseIterable, Identifiable, Sendable {
-    case hyrox, pilates, yoga, cycling, swimming, other
+    case hyrox, pilates, yoga, stretching, cycling, swimming, other
 
     public var id: String { rawValue }
     public var name: String {
@@ -10,6 +10,7 @@ public enum ActivityKind: String, Codable, CaseIterable, Identifiable, Sendable 
         case .hyrox: "HYROX"
         case .pilates: "Pilates"
         case .yoga: "Yoga"
+        case .stretching: "Stretching"
         case .cycling: "Cycling"
         case .swimming: "Swimming"
         case .other: "Something else"
@@ -25,7 +26,7 @@ public enum ActivityKind: String, Codable, CaseIterable, Identifiable, Sendable 
     }
 }
 
-/// It makes a trained day, and counts for nothing else: no records, no muscles and no kilometres.
+/// It makes a trained day, and counts for nothing else: no records, no muscles and no kilometres. Stretching doesn't even make one (klift ADR 0068).
 public struct Activity: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let performedOn: String
@@ -35,7 +36,10 @@ public struct Activity: Codable, Identifiable, Equatable, Sendable {
     public let rpe: Double?
     public let notes: String
     public let createdAt: Date
+    /// What a stretching session was. Nil for all others, and from a server that doesn't know it.
+    public let stretch: StretchDone?
 
+    public var isTraining: Bool { kind != .stretching }
     public var name: String { !title.isEmpty ? title : kind == .other ? "Activity" : kind.name }
 }
 
@@ -55,6 +59,8 @@ public struct ActivityDraft: Codable, Equatable, Sendable {
     public var day: String
     public var kind: ActivityKind
     public var title = "", hours = "", minutes = "", rpe = "", notes = ""
+    /// Sent back as it was.
+    public var stretch: StretchDone?
 
     public init(today: String) { (id, isNew, day, kind) = (UUID(), true, today, .pilates) }
 
@@ -66,7 +72,7 @@ public struct ActivityDraft: Codable, Equatable, Sendable {
     }
 
     public init(editing activity: Activity) {
-        (id, isNew, day, kind, title, notes) = (activity.id, false, activity.performedOn, activity.kind, activity.title, activity.notes)
+        (id, isNew, day, kind, title, notes, stretch) = (activity.id, false, activity.performedOn, activity.kind, activity.title, activity.notes, activity.stretch)
         if let time = activity.durationS { (hours, minutes) = (time >= 3600 ? String(time / 3600) : "", String(time / 60 % 60)) }
         rpe = activity.rpe.map(plain) ?? ""
     }
@@ -75,6 +81,7 @@ public struct ActivityDraft: Codable, Equatable, Sendable {
 
     struct Body: Encodable, Equatable {
         let performedOn: String, kind: ActivityKind, title: String, durationS: Int?, rpe: Double?, notes: String
+        var stretch: StretchDone? = nil
     }
 
     func body() throws -> Body {
@@ -88,7 +95,7 @@ public struct ActivityDraft: Codable, Equatable, Sendable {
         guard time <= 259_200 else { throw DraftProblem(message: "Check the time") }
         let effort = rpe.trimmed.isEmpty ? nil : parseNumber(rpe)
         if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: "How hard it was runs from 1 to 10") }
-        return Body(performedOn: day, kind: kind, title: kind == .other ? title.trimmed : "", durationS: time == 0 ? nil : time, rpe: effort, notes: notes.trimmed)
+        return Body(performedOn: day, kind: kind, title: kind == .other ? title.trimmed : "", durationS: time == 0 ? nil : time, rpe: effort, notes: notes.trimmed, stretch: kind == .stretching ? stretch : nil)
     }
 }
 
@@ -113,8 +120,10 @@ extension Log {
         return query.isEmpty ? latestActivities : latestActivities.filter { Self.normal("\($0.name) \($0.kind.name) \($0.notes)").contains(query) }
     }
 
-    /// Every day something was logged on.
-    var trainedOn: [String] { sessions.map(\.performedOn) + runs.map(\.performedOn) + activities.map(\.performedOn) }
+    /// Every day you trained on. Stretching alone is no training.
+    var trainedOn: [String] { sessions.map(\.performedOn) + runs.map(\.performedOn) + activities.filter(\.isTraining).map(\.performedOn) }
+    /// Every day something was logged on, to go back to.
+    var loggedOn: [String] { sessions.map(\.performedOn) + runs.map(\.performedOn) + activities.map(\.performedOn) }
 }
 
 extension API {

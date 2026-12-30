@@ -2421,6 +2421,71 @@ final class KliftTests: XCTestCase {
         XCTAssert(element.isHittable)
     }
 
+    /// A goal, a session with one hold, and how it felt. Then one with everything skipped, which is not saved (klift ADR 0068). Run seed.py first: it takes the goal away.
+    @MainActor
+    func testStretching() throws {
+        try launch()
+        openTab("Library")
+        app.segmentedControls.buttons["Stretching"].tap()
+        XCTAssert(app.staticTexts["Choose a goal"].waitForExistence(timeout: 5) || any(containing: "Choose a goal").exists)
+        shot("1 stretching")
+        button(startingWith: "Touch your toes").tap()
+        let cm = app.textFields["To go, cm"]
+        XCTAssert(cm.waitForExistence(timeout: 5))
+        fill("To go", "18")
+        app.buttons["Done"].tap() // the keyboard
+        // Three days with today in it: Monday, Wednesday and Friday are proposed
+        let today = Date.now.formatted(.dateTime.weekday(.wide)), proposed = ["Monday", "Wednesday", "Friday"]
+        if !proposed.contains(today) {
+            for name in [today, "Monday"] {
+                let toggle = app.switches[name]
+                scrollTo(toggle)
+                toggle.switches.firstMatch.tap()
+            }
+        }
+        scrollTo(app.switches[today])
+        XCTAssertEqual(app.switches[today].value as? String, "1")
+        shot("2 goal")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(any(containing: "18 cm to go").waitForExistence(timeout: 10))
+        shot("3 goal page")
+        let start = button(startingWith: "Start, ")
+        scrollTo(start)
+        start.tap()
+        let skip = app.buttons["Skip"]
+        XCTAssert(skip.waitForExistence(timeout: 5))
+        shot("4 player")
+        XCTAssert(app.staticTexts["Right leg back"].waitForExistence(timeout: 60)) // one hold to its end: without any there is nothing to save
+        app.terminate() // as when iOS closes it: it waits at the second hold
+        try launch(showing: app.buttons["Go on"])
+        XCTAssert(app.staticTexts["Right leg back"].exists)
+        shot("4b opened again")
+        for _ in 0..<20 where skip.exists { skip.tap() }
+        XCTAssert(app.buttons["Good"].waitForExistence(timeout: 5))
+        app.buttons["Good"].tap()
+        shot("5 done")
+        app.buttons["Save"].tap()
+        XCTAssert(app.buttons["Good"].waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars["Measure"].waitForExistence(timeout: 3)) // measured today
+        openTab("Library") // opened again, the app starts on Today
+        app.segmentedControls.buttons["Stretching"].tap()
+        XCTAssert(any(containing: "18 cm to go").waitForExistence(timeout: 5))
+        shot("6 saved")
+        scrollTo(button(startingWith: "Shoulders and back"))
+        button(startingWith: "Shoulders and back").tap()
+        button(startingWith: "Start, 5 min").tap()
+        XCTAssert(skip.waitForExistence(timeout: 5))
+        for _ in 0..<20 where skip.exists { skip.tap() }
+        XCTAssert(app.staticTexts["Nothing held"].waitForExistence(timeout: 5))
+        shot("6b nothing held")
+        app.buttons["Close"].tap()
+        XCTAssert(app.buttons["Close"].waitForNonExistence(timeout: 5))
+        openTab("Calendar")
+        XCTAssert(any(containing: "30 s holds").waitForExistence(timeout: 5) || app.swipeUpUntil(any(containing: "30 s holds")))
+        XCTAssert(any(containing: "Stretching").exists)
+        shot("7 calendar")
+    }
+
     @MainActor
     func testRoutineAndWods() throws {
         try launch()

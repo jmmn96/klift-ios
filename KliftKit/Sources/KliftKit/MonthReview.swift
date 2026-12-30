@@ -45,7 +45,7 @@ public struct MonthReview: Equatable, Sendable {
         before = isOver && !earlier.isEmpty ? earlier.count { $0.hasPrefix(calendarDay(TrainingMonth.first(of: offset - 1, now: now)).prefix(7)) } : nil
         minutes = plates.reduce(0) { sum, item in
             let day = item.0
-            return sum + day.sessions.compactMap(\.minutes).reduce(0, +) + (day.runs.reduce(0) { $0 + $1.durationS } + day.activities.reduce(0) { $0 + ($1.durationS ?? 0) }) / 60
+            return sum + day.sessions.compactMap(\.minutes).reduce(0, +) + (day.runs.reduce(0) { $0 + $1.durationS } + day.activities.filter(\.isTraining).reduce(0) { $0 + ($1.durationS ?? 0) }) / 60
         }
         kilos = log.entries.filter { $0.performedOn.hasPrefix(month) && !$0.exercise.timed }.flatMap(\.sets).filter { !$0.isWarmup }.reduce(0) { $0 + $1.weightKg * Double($1.reps) }
         runM = plates.reduce(0) { $0 + $1.0.runM }
