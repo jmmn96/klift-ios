@@ -432,7 +432,7 @@ struct OneAtATime: View {
                         }
                     }
                     if isRecord { GoodLift(size: isShort ? 22 : 30).frame(maxWidth: .infinity).padding(.top, isShort ? 2 : 10) }
-                    UnsentNote(session: session.id).font(.footnote) // not on the screen of a set: there it has no room
+                    unsent // not on the screen of a set: there it has no room
                     Spacer(minLength: 0)
                     next(after, height: space.size.height * (isShort ? 0.25 : isRecord ? 0.3 : 0.4))
                 }
@@ -443,6 +443,18 @@ struct OneAtATime: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .safeAreaInset(edge: .bottom) { goOn(after, from: lift.id) }
+    }
+
+    /// The note comes a moment after the last set: its line is there before it, so nothing moves.
+    private var unsent: some View {
+        HStack(spacing: 12) { // as the note is laid out
+            ProgressView()
+            Text("2 lifts not sent yet. Klift keeps trying.")
+        }
+        .hidden()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .topLeading) { VStack(alignment: .leading) { UnsentNote(session: session.id) } }
+        .font(.footnote)
     }
 
     private var wodIds: [Int] { wods.compactMap { if case .wod(let id) = $0.item { id } else { nil } } }
@@ -516,13 +528,13 @@ struct OneAtATime: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 marks(current: nil)
-                UnsentNote(session: session.id).font(.footnote)
                 ForEach(results) { result in
                     Button { model.wodDraft = WodDraft(editing: result) } label: { ResultRow(result: result) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens the result to change it")
                 }
                 if isEmpty { Text("Nothing in this session yet.").foregroundStyle(Color.quietOnDark) } else { next(after, height: 0) }
+                UnsentNote(session: session.id).font(.footnote) // last: nothing moves when it comes
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
