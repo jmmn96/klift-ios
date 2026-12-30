@@ -1,8 +1,8 @@
 import KliftKit
 import SwiftUI
 
-/// Logs a new lift one set at a time (klift ADR 0031): one set fills the screen, then its rest. The main button
-/// never moves. More sets, notes and how the lift is done are under "All sets". The rules are in `LiftDraft`.
+/// Logs a new lift one set at a time (klift ADR 0031): one set fills the screen, then its rest, and after the last one the next lift of the plan
+/// (klift ADR 0067). The main button never moves. More sets, notes and how the lift is done are under "All sets". The rules are in `LiftDraft` and `Flow.swift`.
 struct SetFocus: View {
     @Environment(AppModel.self) private var model
     @AppStorage("bar") private var bar = 20.0
@@ -12,7 +12,7 @@ struct SetFocus: View {
     @State private var nudges = 0
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .title) private var unitWidth = 40.0
+    @ScaledMetric(relativeTo: .largeTitle) private var nameSize = 40.0
     let draft: LiftDraft
     let exercise: Exercise
     let onChange: () -> Void
@@ -24,7 +24,9 @@ struct SetFocus: View {
     var body: some View {
         Group {
             if let timer = clock.timer, !timer.isOver, !hidesRest, let next = draft.next {
-                RestFocus(draft: draft, exercise: exercise, timer: timer, next: next) { hidesRest = true }
+                RestFocus(draft: draft, exercise: exercise, timer: timer, next: next, onOpen: open) { hidesRest = true }
+            } else if draft.next == nil, chosen == nil {
+                LiftDone(draft: draft, exercise: exercise, onOpen: open)
             } else if let set {
                 oneSet(set)
             }
@@ -33,13 +35,17 @@ struct SetFocus: View {
         .background(Color.rubber.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
         .disabled(model.isBusy)
         .onAppear {
             if let first = model.firstSet, draft.sets.indices.contains(first) { chosen = draft.sets[first].id }
             model.firstSet = nil
         }
         .sensoryFeedback(.impact(weight: .light), trigger: nudges) { _, _ in !reducesMotion }
+        .sensoryFeedback(.impact(weight: .medium), trigger: draft.sets.count(where: \.isDone)) { $1 > $0 } // a set done: felt, also when you look at the bar
     }
+
+    private func open(_ set: UUID) { (chosen, hidesRest) = (set, true) }
 
     private func nudge(_ set: DraftSet, by kilos: Double) {
         model.draft?.nudge(set.id, by: kilos, bar: bar)
@@ -54,10 +60,10 @@ struct SetFocus: View {
             let isShort = space.size.height < 560
             ScrollView {
                 VStack(spacing: isShort ? 8 : 12) {
-                    heading.lineLimit(isShort ? 1 : 2)
-                    progress(current: set, isShort: isShort)
+                    SessionMarks(draft: draft, current: set.id, onOpen: open)
+                    heading(set, number, isShort: isShort)
                     Spacer(minLength: 0)
-                    weight(set, number, size: isShort ? (textSize.isAccessibilitySize ? 74 : 88) : space.size.height < 640 ? 100 : 116, width: space.size.width - 40)
+                    weight(set, number, size: isShort ? (textSize.isAccessibilitySize ? 74 : 88) : space.size.height < 560 + 40 ? 104 : 128, width: space.size.width - 40)
                     if !isTyping {
                         load(set, isShort: isShort)
                         Spacer(minLength: 0)
@@ -79,14 +85,15 @@ struct SetFocus: View {
         }
     }
 
-    private var heading: some View {
+    private func heading(_ set: DraftSet, _ number: Int, isShort: Bool) -> some View {
         Button(action: onChange) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(exercise.name).font(.title2.weight(.semibold)).multilineTextAlignment(.leading)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(exercise.name).font(.system(size: isShort ? nameSize * 0.75 : nameSize, weight: .semibold).width(.condensed)).lineLimit(1).minimumScaleFactor(0.5)
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet)
                 }
-                Text(lastTime).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8) // two lines push the row above the main button under it
+                // One line: a second one pushes the row above the main button under it
+                Text("Set \(number) of \(draft.sets.count)\(set.isWarmup ? ", warm-up" : ""). \(lastTime)").font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
@@ -102,49 +109,12 @@ struct SetFocus: View {
         return "\(dayText(last.performedOn)): \(last.summary)"
     }
 
-    /// The whole lift as cells, or as thin bars on a short screen. Tapping one opens it.
-    @ViewBuilder private func progress(current: DraftSet, isShort: Bool) -> some View {
-        let sets = Array(draft.sets.enumerated())
-        if isShort || sets.count > 5 {
-            HStack(spacing: 6) {
-                ForEach(sets, id: \.element.id) { index, set in
-                    cell(index, set) {
-                        Capsule().fill(set.isDone ? .white : set.id == current.id ? Color.kliftRed : .white.opacity(0.22))
-                            .frame(height: 6).frame(maxWidth: .infinity, minHeight: 28).contentShape(.rect)
-                    }
-                }
-            }
-        } else {
-            LazyVGrid(columns: SetCell.columns(sets.count), spacing: 6) {
-                ForEach(sets, id: \.element.id) { index, set in
-                    cell(index, set) {
-                        SetCell(weight: parseNumber(set.weight) ?? 0, reps: set.reps.isEmpty || !exercise.timed ? set.reps : "\(set.reps) s", isWarmup: set.isWarmup, state: set.isDone ? .done : set.id == current.id ? .current : .planned,
-                                isMissing: set.weight.trimmingCharacters(in: .whitespaces).isEmpty && exercise.hasWeight, height: 48)
-                    }
-                }
-            }
-        }
-    }
-
-    private func cell(_ index: Int, _ set: DraftSet, @ViewBuilder _ look: () -> some View) -> some View {
-        Button { chosen = set.id } label: { look() }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Show set \(index + 1)")
-            .accessibilityValue(set.isDone ? "done" : "not done")
-    }
-
     private func weight(_ set: DraftSet, _ number: Int, size: Double, width: Double) -> some View {
         let step = exercise.step ?? 2.5, text = set.weight.isEmpty ? "0" : set.weight
-        let fitting = Self.size(of: text, upTo: size, width: width - 2 * (Self.round + 8) - unitWidth - 8)
+        let fitting = Self.size(of: text, upTo: size, width: width - 2 * (Self.round + 8))
         return VStack(spacing: 0) {
-            HStack(spacing: 10) { // one line: a second one pushes the row above the main button under it
-                Text("Set \(number) of \(draft.sets.count)\(set.isWarmup ? " · warm-up" : "")").foregroundStyle(Color.quiet)
-                if let step = draft.stepToShow, draft.hasStep(set) { StepNote(step: step) }
-            }
-            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxxLarge) // smaller only when it is too wide
             HStack(spacing: 8) {
                 round("minus", "\(plain(step)) kg less") { nudge(set, by: -step) }
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
                 TextField("0", text: Binding { model.draft?.sets.first { $0.id == set.id }?.weight ?? "" } set: { model.draft?.type($0, in: .weight, of: set.id) })
                     .font(.system(size: fitting, weight: .semibold).width(.condensed))
                     .monospacedDigit()
@@ -163,11 +133,14 @@ struct SetFocus: View {
                                 .allowsHitTesting(false).accessibilityHidden(true)
                         }
                     }
-                Text("kg").font(.title.weight(.medium)).foregroundStyle(Color.quiet)
-                }
                 .frame(maxWidth: .infinity)
                 round("plus", "\(plain(step)) kg more") { nudge(set, by: step) }
             }
+            HStack(spacing: 10) { // always here, so nothing under it moves
+                Text("kg").foregroundStyle(Color.quiet)
+                if let step = draft.stepToShow, draft.hasStep(set) { StepNote(step: step) }
+            }
+            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxxLarge) // smaller only when it is too wide
         }
     }
 
@@ -255,40 +228,210 @@ struct SetFocus: View {
     }
 
     private func mainButton(_ set: DraftSet, _ number: Int) -> some View {
-        let count = draft.countToSave, isFinished = draft.next == nil && chosen == nil
-        return VStack(spacing: 8) {
+        let count = draft.countToSave, isLooking = draft.next == nil // every set is done, and you opened one again
+        return MainButton(set.isDone ? "Set \(number) not done" : "Set \(number) done", isRed: !set.isDone) {
+            model.toggleDone(set, number: number)
+            chosen = nil
+            hidesRest = false
+        } under: {
+            if isLooking { Button("Leave it as it is") { chosen = nil } } else if count > 0 { Button("Stop here and save \(counted(count, "set"))") { Task { await model.saveLift() } } }
+        }
+    }
+}
+
+/// The one button at the bottom of logging, always at the same height: with a line under it, also when that is empty.
+private struct MainButton<Under: View>: View {
+    @Environment(AppModel.self) private var model
+    let title: String
+    let isRed: Bool
+    let action: () -> Void
+    let under: Under
+
+    init(_ title: String, isRed: Bool = true, action: @escaping () -> Void, @ViewBuilder under: () -> Under) { (self.title, self.isRed, self.action, self.under) = (title, isRed, action, under()) }
+
+    var body: some View {
+        VStack(spacing: 8) {
             if let problem = model.problem { Problem(problem).font(.callout) }
-            if clock.timer?.isOver == false { RestBar().background(.white.opacity(0.12), in: .capsule) } // when it is over, this screen says so
-            Button {
-                if isFinished { return save() }
-                model.toggleDone(set, number: number)
-                chosen = nil
-                hidesRest = false
-            } label: {
-                Group {
-                    if model.isBusy { ProgressView() } else {
-                        Text(isFinished ? "Save \(counted(count, "set"))" : set.isDone ? "Set \(number) not done" : "Set \(number) done")
-                    }
-                }
-                .font(.title2.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 76)
-                .background(set.isDone && !isFinished ? AnyShapeStyle(.white.opacity(0.16)) : AnyShapeStyle(Color.kliftRed), in: .capsule)
+            if RestClock.shared.timer?.isOver == false { RestBar().background(.white.opacity(0.12), in: .capsule) } // when it is over, this screen says so
+            Button(action: action) {
+                Group { if model.isBusy { ProgressView() } else { Text(title).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 16) } }
+                    .font(.title2.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 76)
+                    .background(isRed ? AnyShapeStyle(Color.kliftRed) : AnyShapeStyle(.white.opacity(0.16)), in: .capsule)
             }
             .buttonStyle(.plain)
-            // Always here, so the main button doesn't move when it appears
-            Button("Stop here and save \(counted(count, "set"))", action: save)
-                .font(.subheadline.weight(.medium))
-                .frame(minHeight: 32)
-                .opacity(count > 0 && !isFinished ? 1 : 0)
-                .disabled(count == 0 || isFinished)
-                .accessibilityHidden(count == 0 || isFinished)
+            HStack(spacing: 28) { under }.font(.subheadline.weight(.medium)).buttonStyle(.plain).frame(height: 32)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 4)
         .background(Color.rubber)
     }
+}
 
-    private func save() { Task { await model.saveLift() } }
+/// The whole session at the top: a mark for each set, white when it is done, red for the one in hand. The marks of this lift open its sets.
+private struct SessionMarks: View {
+    @Environment(AppModel.self) private var model
+    let draft: LiftDraft
+    let current: UUID?
+    let onOpen: (UUID) -> Void
+
+    var body: some View {
+        let marks = model.marks, gap = marks.count > 4 ? 8.0 : 14
+        GeometryReader { space in
+            let all = space.size.width - gap * Double(max(0, marks.count - 1)), even = all / Double(max(1, marks.count))
+            // The sets of this lift are buttons: they get room to be hit
+            let mine = marks.count < 2 ? all : min(all * 0.6, max(even, Double(draft.sets.count) * 32)), other = marks.count < 2 ? 0 : (all - mine) / Double(marks.count - 1)
+            HStack(spacing: gap) {
+                ForEach(marks) { mark in
+                    let name = Text(mark.name).font(.footnote.weight(mark.isCurrent ? .semibold : .regular)).foregroundStyle(mark.isCurrent ? Color.white : Color.quiet).lineLimit(1)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).allowsHitTesting(false)
+                    if mark.isCurrent {
+                        HStack(spacing: 4) {
+                            ForEach(Array(draft.sets.enumerated()), id: \.element.id) { index, set in
+                                Button { onOpen(set.id) } label: { bar(set.isDone ? .white : set.id == current ? .kliftRed : .white.opacity(0.26)).contentShape(.rect) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Show set \(index + 1)")
+                                    .accessibilityValue(set.isDone ? "done" : "not done")
+                                    .accessibilityAddTraits(set.id == current ? .isSelected : [])
+                            }
+                        }
+                        .background { if other >= 52 { name.accessibilityHidden(true) } } // alone, or with too many to read: the lift's name is the title under it
+                        .frame(width: mine)
+                    } else {
+                        HStack(spacing: 4) { ForEach(0..<min(mark.total, 12), id: \.self) { bar($0 < mark.done ? .white : .white.opacity(0.26)) } }
+                            .background { if other >= 52 { name } }
+                            .frame(width: other)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(mark.name), \(mark.done) of \(counted(mark.total, "set")) done")
+                    }
+                }
+            }
+        }
+        .frame(height: 40)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func bar(_ colour: Color) -> some View { Capsule().fill(colour).frame(height: 6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 8) }
+}
+
+/// "Good lift. A new best": three white lights, as on a platform. Only for a real record (klift ADR 0067).
+private struct GoodLift: View {
+    @Environment(AppModel.self) private var model
+    @State private var isFelt = false
+    let size: CGFloat
+
+    var body: some View {
+        VStack(spacing: size * 0.35) {
+            ThreeLights(size: size)
+            Text("Good lift. A new best").font(.system(size: max(20, size * 0.8), weight: .semibold).width(.condensed))
+        }
+        .accessibilityElement(children: .combine)
+        .sensoryFeedback(.success, trigger: isFelt)
+        .task {
+            model.draft?.sawLights = true
+            try? await Task.sleep(for: .seconds(0.6))
+            isFelt = true
+        }
+    }
+}
+
+/// Every set is done: what you did, and the next lift with its lifter waiting. One tap saves this one and opens that one.
+private struct LiftDone: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .largeTitle) private var nameSize = 60.0
+    @State private var appeared = Date.now
+    let draft: LiftDraft
+    let exercise: Exercise
+    let onOpen: (UUID) -> Void
+
+    var body: some View {
+        let after = model.afterLift
+        GeometryReader { space in
+            let isShort = space.size.height < 560, isRecord = model.log?.isRecord(draft) == true
+            ScrollView {
+                VStack(alignment: .leading, spacing: isShort ? 8 : 12) {
+                    SessionMarks(draft: draft, current: nil, onOpen: onOpen)
+                    Text("\(exercise.name) done").font(.system(.title, weight: .semibold).width(.condensed)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: SetCell.columns(draft.sets.count), spacing: 6) {
+                        ForEach(Array(draft.sets.enumerated()), id: \.element.id) { index, set in
+                            Button { onOpen(set.id) } label: {
+                                SetCell(weight: parseNumber(set.weight) ?? 0, reps: exercise.timed ? "\(set.reps) s" : set.reps, isWarmup: set.isWarmup, state: .done, height: 48)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Change set \(index + 1), \(exercise.text(parseNumber(set.weight) ?? 0, Int(parseNumber(set.reps) ?? 0)))")
+                        }
+                    }
+                    if isRecord { GoodLift(size: isShort ? 22 : 30).frame(maxWidth: .infinity).padding(.top, isShort ? 2 : 10) }
+                    Spacer(minLength: 0)
+                    next(after, height: space.size.height * (isShort ? 0.3 : isRecord ? 0.42 : 0.55))
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+                .frame(minHeight: space.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .safeAreaInset(edge: .bottom) {
+            MainButton(title(after)) {
+                guard Date.now.timeIntervalSince(appeared) > 0.8 else { return } // a double tap on the last "Set done" must not save it
+                Task { await model.saveLift(goesOn: true) }
+            } under: {
+                Button("One more set") { model.draft?.addSet() }
+                if after == .finish { Button("Only save") { Task { await model.saveLift() } } }
+            }
+        }
+    }
+
+    private func title(_ after: AfterLift) -> String {
+        switch after {
+        case .next(let step): "Save, then \(name(step))"
+        case .finish: "Save and finish"
+        case .back: "Save \(counted(draft.countToSave, "set"))"
+        }
+    }
+
+    private func name(_ step: Plan.Step) -> String {
+        switch step.item {
+        case .lift(let id, _): model.log?.exercise(id)?.name ?? ""
+        case .wod(let id): model.log?.wod(id)?.name ?? ""
+        }
+    }
+
+    private func next(_ after: AfterLift, height: CGFloat) -> some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            if case .next(let step) = after {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Next").foregroundStyle(Color.quiet)
+                    Text(name(step)).font(.system(size: nameSize, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.4)
+                    ForEach(details(step), id: \.self) { Text($0).foregroundStyle($0.hasPrefix("Last") ? Color.quiet : .white).lineLimit(2) }
+                }
+                .padding(.bottom, 20)
+            }
+            Spacer(minLength: 0)
+            if !textSize.isAccessibilitySize { Lifter(pose: pose(after), suit: model.me.colour.color).frame(height: height) }
+        }
+        .overlay(alignment: .bottom) { Floor().offset(y: 6) }
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func pose(_ after: AfterLift) -> LifterPose {
+        guard case .next(let step) = after else { return .stand }
+        if case .lift(let id, _) = step.item { return LifterPose(toDo: model.log?.exercise(id)) }
+        return .hang
+    }
+
+    /// "3 sets of 8" and "Last time Mon 21 Dec: 8, 8, 7"
+    private func details(_ step: Plan.Step) -> [String] {
+        guard let log = model.log, let session = log.session(draft.sessionId) else { return [] }
+        guard let lift = model.lift(of: step, in: session), let exercise = lift.exercise else {
+            if case .wod(let id) = step.item, let wod = log.wod(id) { return [firstLines(wod.description)] }
+            return []
+        }
+        let work = lift.numbers.filter { !$0.isWarmup }, last = log.source(of: lift, before: session)
+        let top = work.max { ($0.weight, $0.reps) < ($1.weight, $1.reps) }
+        return [top.map { "\(counted(work.count, "set")) of \($0.weight > 0 ? exercise.text($0.weight, $0.reps) : exercise.times($0.reps))" } ?? "", last.map { "Last time \(dayText($0.performedOn)): \($0.summary)" } ?? ""].filter { !$0.isEmpty }
+    }
 }
 
 /// "+2.5 kg", and the way back to last time's numbers (klift ADR 0058).
@@ -306,17 +449,16 @@ struct StepNote: View {
     }
 }
 
-/// The rest fills the screen and drains away. Under it: how hard the set was, and what comes next.
+/// The rest fills the screen and drains away. Over it three white lights when the set was a record; under it how hard it was, and what comes next.
 private struct RestFocus: View {
     @Environment(AppModel.self) private var model
     let draft: LiftDraft
     let exercise: Exercise
     let timer: RestTimer
     let next: (number: Int, set: DraftSet)
+    let onOpen: (UUID) -> Void
     let onShowSet: () -> Void
 
-    @AppStorage("bar") private var bar = 20.0
-    @Environment(\.dynamicTypeSize) private var textSize
     @State private var appeared = Date.now
     private var clock: RestClock { .shared }
 
@@ -325,22 +467,24 @@ private struct RestFocus: View {
             let isShort = space.size.height < 560
             ScrollView {
                 VStack(spacing: isShort ? 10 : 16) {
+                    SessionMarks(draft: draft, current: next.set.id, onOpen: onOpen)
+                    if model.log?.isRecord(lastSetOf: draft) == true { GoodLift(size: isShort ? 22 : 38) }
                     Spacer(minLength: 0)
                     VStack(spacing: isShort ? 0 : 4) {
-                        Text(timer.isPaused ? "Paused" : "Rest").font(.headline).foregroundStyle(.white.opacity(0.8))
+                        if timer.isPaused { Text("Paused").font(.headline).foregroundStyle(.white.opacity(0.8)) }
                         RestTime(timer: timer)
-                            .font(.system(size: isShort ? 84 : space.size.height < 640 ? 108 : 132, weight: .semibold).width(.condensed))
+                            .font(.system(size: isShort ? 84 : space.size.height < 640 ? 124 : 148, weight: .semibold).width(.condensed))
                             .minimumScaleFactor(0.5).lineLimit(1).multilineTextAlignment(.center)
                         Text("of \(clockText(timer.total))").foregroundStyle(.white.opacity(0.8))
                     }
                     Spacer(minLength: 0)
                     if let last = draft.sets.last(where: \.isDone) { effort(last) }
-                    nextSet(showsBar: !isShort && !textSize.isAccessibilitySize)
                     HStack(spacing: 10) {
                         control("−15 s", "15 seconds less") { clock.add(-15) }
                         control("+15 s", "15 seconds more") { clock.add(15) }.accessibilityIdentifier("rest-more")
                         control(timer.isPaused ? "Resume" : "Pause", timer.isPaused ? "Resume" : "Pause") { clock.togglePause() }
                     }
+                    nextSet
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
@@ -376,7 +520,7 @@ private struct RestFocus: View {
 
     private func effort(_ set: DraftSet) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("How hard was that? RPE").font(.subheadline)
+            Text("How hard was it? RPE").font(.subheadline)
             HStack(spacing: 6) {
                 ForEach([7, 7.5, 8, 8.5, 9, 9.5, 10], id: \.self) { rpe in
                     let isOn = parseNumber(set.rpe) == rpe
@@ -394,25 +538,20 @@ private struct RestFocus: View {
         }
     }
 
-    private func nextSet(showsBar: Bool) -> some View {
-        let load = showsBar && exercise.isBarbell ? parseNumber(next.set.weight).flatMap { PlateLoad(total: $0, bar: bar) } : nil
+    /// "Next: set 2 of 3", and what goes on the bar when that changes. A tap opens it, so you can change it now.
+    private var nextSet: some View {
         let weight = parseNumber(next.set.weight) ?? 0, before = draft.sets.last(where: \.isDone).flatMap { parseNumber($0.weight) }
         return Button(action: onShowSet) {
-            VStack(spacing: 10) {
-              HStack {
+            HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Next: set \(next.number) of \(draft.sets.count)").font(.subheadline).foregroundStyle(.white.opacity(0.75))
-                    Text(exercise.text(weight, Int(parseNumber(next.set.reps) ?? 0))).font(.board(.title)).monospacedDigit()
-                    if weight > 0, let before { Text(weightChange(from: before, to: weight, isBarbell: exercise.isBarbell)).font(.subheadline) }
+                    Text("Next: set \(next.number) of \(draft.sets.count)").foregroundStyle(.white.opacity(0.8))
+                    if weight > 0, let before, before != weight { Text(weightChange(from: before, to: weight, isBarbell: exercise.isBarbell)).font(.subheadline) }
                 }
-                Spacer()
-                if load == nil { PlateStack(exercise: exercise, weight: weight) }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
-              }
-              if let load { BarView(plates: load.plates) }
+                Spacer(minLength: 8)
+                Text(exercise.text(weight, Int(parseNumber(next.set.reps) ?? 0))).font(.board(.title2)).monospacedDigit()
             }
-            .padding(16)
-            .background(.white.opacity(0.08), in: .rect(cornerRadius: 24))
+            .frame(minHeight: 44)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Shows the set, so you can change it")

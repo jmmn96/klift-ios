@@ -12,7 +12,7 @@ struct BodyMap: View {
 
     var body: some View {
         ZStack {
-            Skin(isMale: isMale).fill(Color(light: 0xeceef2, dark: 0x262a31))
+            Skin(isMale: isMale).fill(Color(light: 0xd9dbdf, dark: 0x3a3f49)) // seen on white, on the chalk sheet and on both dark grounds
             ForEach(Array((isFront ? Self.front(isMale) : Self.back).enumerated()), id: \.offset) { _, region in
                 let (muscle, path) = region, shape = Region(path: path, isMale: isMale, isUpper: Self.upper.contains(muscle))
                 let sets = work.sets[muscle] ?? 0
@@ -106,26 +106,6 @@ nonisolated private struct Skin: Shape {
         all.addPath(bothSides(low, fit(isMale: isMale, isUpper: false), in: rect))
         all.addPath(head.applying(CGAffineTransform(scaleX: rect.width / 200, y: rect.height / 440)))
         return all
-    }
-}
-
-nonisolated extension Path {
-    /// The absolute M, L, Q and Z commands that these drawings use.
-    init(svg: String) {
-        self.init()
-        let scanner = Scanner(string: svg)
-        func point() -> CGPoint { CGPoint(x: scanner.scanDouble() ?? 0, y: scanner.scanDouble() ?? 0) }
-        while let command = scanner.scanCharacter() {
-            switch command {
-            case "M": move(to: point())
-            case "L": addLine(to: point())
-            case "Q":
-                let control = point()
-                addQuadCurve(to: point(), control: control)
-            case "Z": closeSubpath()
-            default: assertionFailure("unknown path command \(command)")
-            }
-        }
     }
 }
 

@@ -34,6 +34,10 @@ final class AppModel: LiftActions {
     var checkedIn = (try? KeptFile<CheckedIn>("checked-in").load()) ?? CheckedIn() {
         didSet { if checkedIn != oldValue { try? checkedInFile.save(checkedIn) } }
     }
+    /// Your colour and what Klift calls you. Only on this phone: never send them (klift ADR 0067).
+    var me = (try? KeptFile<Me>("me").load()) ?? Me() {
+        didSet { if me != oldValue { try? meFile.save(me) } }
+    }
     /// A new record to show, once the screen it was saved from has closed.
     var celebration: Celebration?
     /// Shown once, right after a session is finished.
@@ -59,10 +63,16 @@ final class AppModel: LiftActions {
     /// The set to open the editor on, when one was tapped.
     var firstSet: Int?
 
+    /// You went back to the session with sets of a lift done but not saved: it waits there (klift ADR 0067).
+    var isLiftAside = false
+    /// What follows a saved lift that can't open before its screen is gone.
+    private var following: AfterLift?
+
     /// The lift in the editor. Every change is kept on the phone, so closing the app loses nothing.
     var draft: LiftDraft? {
         didSet {
             guard draft != oldValue else { return }
+            if draft == nil { isLiftAside = false }
             try? drafts.save(draft)
             RestClock.shared.show(status(of: draft))
         }
@@ -144,6 +154,7 @@ final class AppModel: LiftActions {
     private let raceFile = KeptFile<RaceList>("races")
     private let healthFile = KeptFile<HealthChoice>("health-choice")
     private let checkedInFile = KeptFile<CheckedIn>("checked-in")
+    private let meFile = KeptFile<Me>("me")
     private let reminderFile = KeptFile<[RaceReminder]>("race-reminders")
 
     init() {
@@ -282,6 +293,8 @@ final class AppModel: LiftActions {
         try reminderFile.save(nil)
         checkedIn = CheckedIn()
         try checkedInFile.save(nil)
+        me = Me()
+        try meFile.save(nil)
         try healthFile.save(nil)
         try copies.clear()
         (raceReminders, raceList, racesAskedOn) = ([], nil, nil)
@@ -406,6 +419,9 @@ final class AppModel: LiftActions {
         wentOn = [session.id: now]
     }
 
+    /// The screen of the open session shows: it has the rest itself.
+    var isOnSession: Bool { tab == .today && openSession.map { todayPath.last == .session($0.id) } == true }
+
     /// A session is open, and this is neither its screen nor the first one, which has a card for it.
     var isAwayFromSession: Bool { openSession != nil && !(tab == .today && (todayPath.isEmpty || todayPath.last == openSession.map { .session($0.id) })) }
 
@@ -440,6 +456,8 @@ final class AppModel: LiftActions {
             self.log?.put(session)
             if !items.isEmpty { self.plan = Plan(sessionId: session.id, items: items) }
             self.show(session.id)
+            // Straight to the first set. A WOD first: its result is for when it is done, so the session shows
+            if let first = self.steps(of: session.id).first, case .lift = first.item, session.isOpen(at: Self.clock) { self.begin(first, in: session) }
         }
     }
 
@@ -470,12 +488,14 @@ final class AppModel: LiftActions {
 
     /// Done at once on this phone, and sent when the server answers (klift ADR 0042).
     func finish(_ session: TrainingSession, at end: Date = .now) {
+        if hasLiftAside(in: session.id) { return isLiftAside = false } // its sets would be left out: save or throw them away first
         change(Unsent(finishing: session, at: end))
         summary = log.flatMap { SessionSummary(session.id, in: $0) }
     }
 
     func delete(_ session: TrainingSession) {
         guard let log else { return }
+        if draft?.sessionId == session.id { draft = nil }
         change(Unsent(deleting: session, in: log))
         if plan?.sessionId == session.id { plan = nil }
     }
@@ -667,9 +687,38 @@ final class AppModel: LiftActions {
         self.draft = draft
     }
 
-    func saveLift() async {
+    /// Sets of a lift are done here, not saved, and out of sight.
+    func hasLiftAside(in session: UUID) -> Bool { isLiftAside && draft?.sessionId == session }
+
+    /// Back to the session. A lift with something in it waits, one without is gone.
+    func leaveLift() { if draft?.isDirty == true { isLiftAside = true } else { draft = nil } }
+
+    /// Opens a lift, or the one that was still waiting: that one is never thrown away by opening another.
+    func open(_ new: LiftDraft) {
+        if draft?.isDirty == true { isLiftAside = false } else { (isLiftAside, draft) = (false, new) }
+    }
+
+    /// What follows the lift being logged.
+    var afterLift: AfterLift { draft.flatMap { log?.after($0, plan: plan) } ?? .back }
+    var marks: [SessionMark] { draft.flatMap { log?.marks(for: $0, plan: plan) } ?? [] }
+
+    /// Once the screen of the lift is gone: two at once don't show.
+    func goOn() {
+        guard let session = openSession, let following else { return }
+        self.following = nil
+        switch following {
+        case .next(let step): begin(step, in: session)
+        case .finish: finish(session)
+        case .back: break
+        }
+    }
+
+    /// `goesOn`: then the next lift of the plan opens, or after the last one the session is finished.
+    func saveLift(goesOn: Bool = false) async {
+        following = nil
         await run {
             guard let draft = self.draft, let log = self.log else { return }
+            let after = goesOn ? log.after(draft, plan: self.plan) : .back
             let entry = try await self.api.save(draft, in: log) { marked in
                 try await MainActor.run {
                     try self.drafts.save(marked)
@@ -677,13 +726,18 @@ final class AppModel: LiftActions {
                 }
             }
             if draft.entryId == nil {
-                self.celebration = Celebration(entry, before: self.log?.bests[entry.exercise.id])
+                if draft.sawLights != true { self.celebration = Celebration(entry, before: self.log?.bests[entry.exercise.id]) }
                 self.log?.add(entry)
             } else {
                 self.log?.put(entry)
                 await self.refreshBests([draft.exerciseBefore, entry.exercise.id])
             }
-            self.draft = nil
+            if case .next(let step) = after, let session = self.log?.session(draft.sessionId), let next = self.lift(of: step, in: session) {
+                self.draft = next // the screen stays, with the next lift on it
+            } else {
+                self.following = after == .back ? nil : after
+                self.draft = nil
+            }
         }
     }
 

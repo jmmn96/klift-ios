@@ -53,6 +53,8 @@ public struct PreviewLine: Identifiable, Equatable, Sendable {
     public let reps: Int
     /// "+2.5 kg", when it isn't the same as last time.
     public var step: NextStep?
+    /// The day of the lift that the step is counted from.
+    public var lastDay: String?
 
     /// "145 kg × 5" or "8 reps". Empty for a WOD, and for a lift you never did.
     public var top: String { reps == 0 ? "" : exercise?.text(weight, reps) ?? "" }
@@ -70,7 +72,8 @@ extension Log {
                 pick(exercise, planned: lines, in: &draft, on: calendarDay(now))
                 let work = draft.sets.filter { !$0.isWarmup }.compactMap { set in parseNumber(set.reps).map { (weight: parseNumber(set.weight) ?? 0, reps: Int($0)) } }
                 let top = work.max { ($0.weight, $0.reps) < ($1.weight, $1.reps) }
-                return PreviewLine(id: index, name: exercise.name, exercise: exercise, sets: work.count, weight: top?.weight ?? 0, reps: top?.reps ?? 0, step: draft.stepToShow)
+                return PreviewLine(id: index, name: exercise.name, exercise: exercise, sets: work.count, weight: top?.weight ?? 0, reps: top?.reps ?? 0, step: draft.stepToShow,
+                                   lastDay: (draft.basedOn.flatMap { id in entries.first { $0.id == id } } ?? lastTime(id))?.performedOn)
             }
         }
     }

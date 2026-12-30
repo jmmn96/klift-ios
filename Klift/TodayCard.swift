@@ -1,16 +1,16 @@
 import KliftKit
 import SwiftUI
 
-/// The first thing on Today: what to do now, with one red button (klift ADR 0037). `Log.firstCard` decides what it is.
+/// The top of Today: what to do now, as large as it gets, with one red button (klift ADR 0037, 0067). `Log.firstCard` decides what it is. The lifter says
+/// it too: the bar is on the floor when it is still to do, and in their hands when it is done.
 struct TodayCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
-    @AppStorage("bar") private var bar = 20.0
-    @ScaledMetric(relativeTo: .largeTitle) private var bigSize = 56.0
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 46.0
     @State private var isDeleting = false
     let log: Log
     let due: DueMuscles
-    /// A small screen: no bar, so the button stays in view.
+    /// A small screen: a smaller lifter, so the button stays in view.
     let isShort: Bool
     let onCheckIn: (PlannedWorkout) -> Void
     let onEnd: () -> Void
@@ -18,31 +18,27 @@ struct TodayCard: View {
     let onPastSession: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: isShort ? 12 : 16) {
+        VStack(alignment: .leading, spacing: 0) {
             switch card {
             case .open(let session): open(session)
             case .forgotten(let session, let forgotten):
                 let isEmpty = log.entries(in: session.id).isEmpty && log.results(in: session.id).isEmpty
                 heading("Still training?", forgotten.reason(session, isEmpty: isEmpty, now: model.now))
-                ForgottenButtons(session: session, forgotten: forgotten, isEmpty: isEmpty, onFinish: { model.finish(session, at: $0) }, onEdit: onEnd, onDelete: { isDeleting = true })
+                figure(.pull).frame(maxWidth: .infinity, alignment: .trailing)
+                Floor()
+                ForgottenButtons(session: session, forgotten: forgotten, isEmpty: isEmpty, onFinish: { model.finish(session, at: $0) }, onEdit: onEnd, onDelete: { isDeleting = true }).padding(.horizontal, 20).padding(.top, 16)
             case .planned(let plan): if plan.body.kind == .run { run(plan) } else { gym(plan) }
             case .suggestion(let suggestion):
-                heading(suggestion.name, list(suggestion.works).lowercased().firstUppercased)
-                lines(log.plan(of: suggestion))
+                lift(suggestion.name, log.plan(of: suggestion), minutes: log.lastMinutes(named: suggestion.name))
                 buttons("Start", "Start \(suggestion.name)") { await model.start(suggestion) }
             case .done(let sessions, let runs, let others): done(sessions, runs, others)
             case .empty:
                 heading("Start a session", "What you log here fills your week, your records and the muscle map.")
+                stage(number: nil, unit: "", notes: [], pose: .floor)
                 buttons("Start session", "Start session") { onEmptySession() }
-            }
-            if model.openSession == nil, !log.routineGroups.isEmpty {
-                // Text only: Start is the one button of the card (klift ADR 0061)
-                Button { model.isMakingRoutine = true } label: { Text("Suggest a routine").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
-                    .buttonStyle(.plain).padding(.vertical, isShort ? -8 : -6)
             }
         }
         .foregroundStyle(.white)
-        .padding(.vertical, 8)
         .environment(\.colorScheme, .dark)
         .disabled(model.isBusy)
         .modifier(DeleteSessionAlert(session: model.openSession, isPresented: $isDeleting))
@@ -51,58 +47,153 @@ struct TodayCard: View {
     // MARK: What it can be
 
     @ViewBuilder private func open(_ session: TrainingSession) -> some View {
-        let progress = log.progress(of: session, steps: model.steps(of: session.id))
+        let waiting = model.hasLiftAside(in: session.id) ? model.draft?.sets.count { $0.isDone && !$0.isWarmup } ?? 0 : 0
+        let saved = log.progress(of: session, steps: model.steps(of: session.id)), progress = (done: saved.done + waiting, planned: saved.planned)
         heading(session.name, progress.planned > 0 ? "\(progress.done) of \(counted(progress.planned, "set")) done" : "Nothing logged yet")
-        if let started = session.startedAt { SessionClock(started: started).font(.system(size: bigSize, weight: .semibold).width(.condensed)) }
+        if let started = session.startedAt {
+            SessionClock(started: started).font(.system(size: numberSize, weight: .semibold).width(.condensed)).minimumScaleFactor(0.4).fixedSize(horizontal: false, vertical: true)
+                .frame(height: numberSize * 0.73).padding(.horizontal, 20).padding(.top, numberGap)
+        }
+        stage(number: nil, unit: "", notes: ["Since \(clockTime(session.startedAt ?? .now))"], pose: .pull, height: figureSize)
         buttons("Continue", "Continue \(session.title.isEmpty ? "session" : session.title)") { model.show(session.id) }
     }
 
     @ViewBuilder private func gym(_ plan: PlannedWorkout) -> some View {
-        let routine = plan.body.routineId.flatMap { id in log.routines.first { $0.id == id } }
-        heading(plan.body.name, ["Planned for today", plan.body.notes].filter { !$0.isEmpty }.joined(separator: ". "))
+        let routine = plan.body.routineId.flatMap { id in log.routines.first { $0.id == id } }, notes = plan.body.notes
         if let routine {
-            lines(log.plan(of: routine))
+            lift(plan.body.name, log.plan(of: routine), minutes: log.lastMinutes(named: routine.name), notes)
             buttons("Start", "Start \(routine.name)", plan) { await model.start(routine) }
-        } else if plan.body.kind == .crossfit {
-            buttons("Log the WOD", "Log the WOD", plan) { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
-        } else if plan.body.kind == .other {
-            buttons("Log it", "Log \(plan.body.name)", plan) { model.activityDraft = ActivityDraft(doing: plan, today: calendarDay(.now)) }
         } else {
-            buttons("Start", "Start \(plan.body.name)", plan) { await model.startSession(title: plan.body.name) }
+            heading(plan.body.name, ["Planned for today", notes].filter { !$0.isEmpty }.joined(separator: ". "))
+            if plan.body.kind == .crossfit {
+                stage(number: nil, unit: "", notes: [], pose: .hang)
+                buttons("Log the WOD", "Log the WOD", plan) { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
+            } else if plan.body.kind == .other {
+                Image(systemName: plan.body.symbol).font(.system(size: figureSize * 0.7)).foregroundStyle(model.me.colour.color).accessibilityHidden(true)
+                    .frame(maxWidth: .infinity).frame(height: figureSize * 1.2)
+                Floor()
+                buttons("Log it", "Log \(plan.body.name)", plan) { model.activityDraft = ActivityDraft(doing: plan, today: calendarDay(.now)) }
+            } else {
+                stage(number: nil, unit: "", notes: [], pose: .floor)
+                buttons("Start", "Start \(plan.body.name)", plan) { await model.startSession(title: plan.body.name) }
+            }
         }
     }
 
     @ViewBuilder private func run(_ plan: PlannedWorkout) -> some View {
-        let body = plan.body
-        heading(body.title.isEmpty ? body.runKind?.name ?? "Run" : body.title, "Planned for today")
-        if let distance = body.distanceM { bigText(kilometres(distance)) }
+        let body = plan.body, race = log.nextRace(now: model.now), parts = body.runParts
+        let left = race.map { $0.daysLeft(now: model.now) } ?? 0
+        heading(body.title.isEmpty ? body.runKind?.name ?? "Run" : body.title, race.flatMap { left > 0 ? "\($0.body.raceName) in \(counted(left, "day"))" : nil } ?? "Planned for today")
+        if let distance = body.distanceM {
+            HStack(alignment: .lastTextBaseline, spacing: 10) {
+                BigNumber(plain(Double(distance) / 1000), size: isShort || textSize.isAccessibilitySize ? 100 : 168).alignmentGuide(.lastTextBaseline) { $0[.bottom] }
+                Text("km").font(.system(size: 44, weight: .semibold).width(.condensed))
+            }
+            .padding(.horizontal, 20).padding(.top, numberGap)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(kilometres(distance))
+        }
         let details = [body.pace ?? "", body.stepText, body.notes].filter { !$0.isEmpty }
-        if !details.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(details, id: \.self) { Text($0) } } }
-        if !model.checkedIn.has(plan) { CheckInButton { onCheckIn(plan) }.buttonStyle(QuietButton()) }
+        if !details.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(details, id: \.self) { Text($0) } }.font(.callout).padding(.horizontal, 20).padding(.top, 20) }
+        if !parts.isEmpty { RunParts(parts: parts, height: isShort ? 44 : 74).padding(.horizontal, 20).padding(.top, 16) }
+        Floor()
         buttons("Log this run", "Log this run", plan) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now), races: model.raceList) }
+        if !model.checkedIn.has(plan) { CheckInButton { onCheckIn(plan) }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect).padding(.top, 4) }
     }
 
     @ViewBuilder private func done(_ sessions: [TrainingSession], _ runs: [Run], _ others: [Activity]) -> some View {
-        let next = log.hasSchedule ? log.nextPlanned(now: .now) : nil
-        heading("\(sessions.first?.name ?? runs.first?.name ?? others.first?.name ?? "Training") done",
-                next.flatMap { next in next.workouts.first.map { "Next: \($0.body.name), \(dayText(next.day))" } } ?? "Nothing left to do today")
+        let summary = sessions.first.flatMap { SessionSummary($0.id, in: log) }, record = summary?.records.first, top = sessions.first.flatMap(heaviest)
+        heading("\(sessions.first?.name ?? runs.first?.name ?? others.first?.name ?? "Training") done", facts(summary, runs.first, others.first))
+        if let record { ThreeLights(size: 30).padding(.horizontal, 20).padding(.top, 14); stage(number: record.big, unit: record.unit, notes: [record.title, record.since], pose: .stand, isDone: true) }
+        else if let top { let (exercise, set) = top; stage(number: plain(set.weightKg), unit: "kg × \(exercise.times(set.reps))", notes: [exercise.name], pose: .stand, isDone: true) }
+        else if let run = runs.first { stage(number: plain((Double(run.distanceM) / 100).rounded() / 10), unit: "km", notes: [], pose: nil, isDone: true) }
+        else { stage(number: nil, unit: "", notes: [], pose: .stand) }
         HStack(spacing: 10) {
             Button("Look back") {
                 if let session = sessions.first { model.todayPath.append(.session(session.id)) } else if let run = runs.first { model.runDraft = RunDraft(editing: run) }
                 else if let other = others.first { model.activityDraft = ActivityDraft(editing: other) }
             }
-            .buttonStyle(QuietButton())
-            more(nil)
+            .buttonStyle(QuietButton(height: 56))
+            if let record { ShareRecord(record: record) { Label("Share", systemImage: "square.and.arrow.up") }.buttonStyle(QuietButton(height: 56)) }
+            more(nil, isRound: true)
         }
+        .padding(.horizontal, 20).padding(.top, 16)
+    }
+
+    /// "46 min, 9 sets"
+    private func facts(_ summary: SessionSummary?, _ run: Run?, _ other: Activity?) -> String {
+        var facts: [String] = []
+        if let summary {
+            if let minutes = summary.session.minutes { facts.append(duration(minutes)) }
+            if summary.sets > 0 { facts.append(counted(summary.sets, "set")) }
+            if summary.wods > 0 { facts.append(counted(summary.wods, "WOD")) }
+        } else if let run { facts = [clock(run.durationS), run.pace] } else if let seconds = other?.durationS { facts = [duration(seconds / 60)] }
+        return facts.joined(separator: ", ")
+    }
+
+    /// The heaviest set of a session, for a day without a record.
+    private func heaviest(_ session: TrainingSession) -> (exercise: Exercise, set: LiftSet)? {
+        var top: (exercise: Exercise, set: LiftSet)?
+        for entry in log.entries(in: session.id) {
+            for set in entry.sets where !set.isWarmup && set.weightKg > top?.set.weightKg ?? 0 { top = (entry.exercise, set) }
+        }
+        return top
     }
 
     // MARK: Parts
 
+    private var isLarge: Bool { textSize.isAccessibilitySize }
+    private var numberSize: CGFloat { isLarge ? 88 : isShort ? 104 : 148 }
+    private var numberGap: CGFloat { isShort ? 14 : 22 }
+    private var figureSize: CGFloat { isShort ? 118 : 178 }
+
+    /// The first lift with its weight, and the lifter with the bar still on the floor.
+    @ViewBuilder private func lift(_ name: String, _ items: [PlanItem], minutes: Int?, _ notes: String = "") -> some View {
+        let lines = log.preview(items, now: model.now), main = lines.main, names = lines.names
+        heading(name, [names.isEmpty ? "" : names + ".", minutes.map { "\(duration($0)) last time." } ?? "", notes].filter { !$0.isEmpty }.joined(separator: " "))
+        if let main, let exercise = main.exercise {
+            let step = main.step.map { "\($0.words) \(main.lastDay.map { "than \(agoText($0, now: model.now))" } ?? "than last time")" }
+            stage(number: main.weight > 0 ? plain(main.weight) : String(main.reps), unit: main.weight > 0 ? "kg × \(exercise.times(main.reps))" : exercise.countName,
+                  notes: ["\(main.name), \(counted(main.sets, "set"))", step ?? ""], pose: LifterPose(toDo: exercise))
+        } else { stage(number: nil, unit: "", notes: [], pose: lines.isEmpty ? .floor : .hang) }
+    }
+
     private func heading(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.title.weight(.bold)).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
-            if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(Color.quiet) }
+        VStack(alignment: .leading, spacing: isShort ? 2 : 4) {
+            Text(title).font(.system(size: isShort ? titleSize * 0.8 : titleSize, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            if !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(Color.quietOnDark).lineLimit(isLarge ? nil : 3) }
         }
+        .padding(.horizontal, 20)
+    }
+
+    @ViewBuilder private func figure(_ pose: LifterPose, _ height: CGFloat? = nil) -> some View {
+        if !isLarge { Lifter(pose: pose, suit: model.me.colour.color).frame(height: height ?? figureSize) }
+    }
+
+    /// The number, and under it what it means, next to the lifter on the floor. When it is done the lifter stands next to all of it.
+    private func stage(number: String?, unit: String, notes: [String], pose: LifterPose?, isDone: Bool = false, height: CGFloat? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let isTall = isDone && pose != nil && !isLarge
+            if let number, !isTall { BigNumber(number, size: numberSize).padding(.leading, -numberSize * 0.03).padding(.top, numberGap) }
+            HStack(alignment: .bottom, spacing: 8) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let number, isTall { BigNumber(number, size: isShort ? 84 : 116).padding(.bottom, 6) }
+                    if !unit.isEmpty { Text(unit).font(.system(size: isShort ? 30 : 38, weight: .semibold).width(.condensed)).lineLimit(1).minimumScaleFactor(0.6) }
+                    let shown = notes.filter { !$0.isEmpty }
+                    if !shown.isEmpty { VStack(alignment: .leading, spacing: 2) { ForEach(shown, id: \.self) { Text($0) } }.font(.callout.weight(.medium)).lineLimit(isLarge ? nil : 3).fixedSize(horizontal: false, vertical: true) }
+                }
+                .padding(.bottom, isShort ? 12 : 22).padding(.top, 14)
+                Spacer(minLength: 0)
+                if let pose { figure(pose, isTall ? (isShort ? 190 : 292) : height ?? (number == nil ? figureSize * 1.3 : figureSize)) }
+            }
+            .frame(minHeight: isShort ? 0 : 120)
+        }
+        .padding(.horizontal, 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(([[number ?? "", unit].filter { !$0.isEmpty }.joined(separator: " ")] + notes).filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityHidden(number == nil && unit.isEmpty && notes.allSatisfy(\.isEmpty))
+        .overlay(alignment: .bottom) { Floor().offset(y: 6) }
+        .padding(.bottom, 6)
     }
 
     private var card: FirstCard { log.firstCard(due, now: model.now, wentOn: model.wentOn) }
@@ -116,56 +207,23 @@ struct TodayCard: View {
         }
     }
 
-    private func bigText(_ value: String) -> some View {
-        let parts = value.split(separator: " ", maxSplits: 1)
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(parts.first ?? "").font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit()
-            if parts.count > 1 { Text(parts[1]).font(.title3).foregroundStyle(Color.quiet) }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private func lines(_ items: [PlanItem]) -> some View {
-        let all = log.preview(items, now: model.now), shown = all.prefix(isShort ? 3 : 5), isLarge = textSize.isAccessibilitySize
-        if !isShort, !isLarge, let top = all.first(where: { $0.exercise?.isBarbell == true && $0.weight > 0 }), let load = PlateLoad(total: top.weight, bar: bar) { BarView(plates: load.plates) }
-        VStack(spacing: 8) {
-            ForEach(shown) { line in
-                let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
-                layout {
-                    Text(line.name).lineLimit(2)
-                    if !isLarge { Spacer(minLength: 0) }
-                    Text(line.sets > 0 ? counted(line.sets, "set") : "WOD").font(.subheadline).foregroundStyle(Color.quiet)
-                    if !line.top.isEmpty {
-                        HStack(spacing: 4) {
-                            if let step = line.step { Image(systemName: step.isUp ? "arrow.up" : "arrow.down").font(.caption.weight(.bold)).foregroundStyle(Color.quiet).accessibilityLabel(step.text) }
-                            board(line.top).lineLimit(1)
-                        }
-                        .frame(minWidth: isLarge ? nil : 96, alignment: isLarge ? .leading : .trailing)
-                        .fixedSize(horizontal: !isLarge, vertical: false) // a long name wraps, a weight is never cut off
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-            }
-            if all.count > shown.count { Text("and \(all.count - shown.count) more").font(.subheadline).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading) }
-        }
-    }
-
     private func buttons(_ title: String, _ label: String, _ plan: PlannedWorkout? = nil, _ action: @escaping () async -> Void) -> some View {
         HStack(spacing: 10) {
-            Button { Task { await action() } } label: { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 40) }
-                .mainAction()
+            Button { Task { await action() } } label: { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 42) }
+                .mainAction().buttonBorderShape(.capsule)
                 .accessibilityLabel(label)
-            more(plan)
+            more(plan, isRound: isLarge)
         }
+        .padding(.horizontal, 20).padding(.top, 16)
     }
 
     /// Everything else you can start, and what you can do with the plan.
-    private func more(_ plan: PlannedWorkout?) -> some View {
+    private func more(_ plan: PlannedWorkout?, isRound: Bool) -> some View {
         Menu {
             if let plan { Section(plan.body.name) { PlanOptions(workout: plan, onCheckIn: { onCheckIn(plan) }) { model.changingPlan = plan } } }
             if let session = toSave { Section { Button("Save as routine", systemImage: "list.bullet.rectangle") { model.routineDraft = RoutineDraft(from: session, in: log) } } }
             Button("Empty session", systemImage: "plus", action: onEmptySession)
+            if model.openSession == nil, !log.routineGroups.isEmpty { Button("Suggest a routine", systemImage: "list.bullet.rectangle") { model.isMakingRoutine = true } }
             if !log.routines.isEmpty {
                 Section("Routines") { ForEach(log.routines) { routine in Button(routine.name) { Task { await model.start(routine) } } } }
             }
@@ -177,11 +235,78 @@ struct TodayCard: View {
             Button("Log an activity", systemImage: "figure.mixed.cardio") { model.activityDraft = ActivityDraft(today: calendarDay(.now)) }
             Button("Add a past session", systemImage: "calendar", action: onPastSession)
         } label: {
-            Image(systemName: "ellipsis").font(.title3.weight(.semibold)).foregroundStyle(.white).frame(width: 56, height: 56).background(.white.opacity(0.16), in: .circle).contentShape(.circle)
+            Group {
+                if isRound { Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 56) } else { Label("Swap", systemImage: "arrow.left.arrow.right").font(.headline).lineLimit(1).padding(.horizontal, 20) }
+            }
+            .foregroundStyle(.white).frame(minHeight: 56).background(.white.opacity(0.14), in: .capsule).contentShape(.capsule)
         }
         .menuStyle(.button).buttonStyle(.plain)
         .accessibilityLabel(model.openSession == nil ? "Start something else" : "Start another session")
+        .accessibilityInputLabels(["Swap", "Start something else"])
     }
+}
+
+/// The line the lifter stands on, from edge to edge.
+struct Floor: View {
+    var body: some View { Rectangle().fill(Color.floor).frame(height: 6).padding(.horizontal, -40).accessibilityHidden(true) }
+}
+
+extension LifterPose {
+    /// Still to do: the bar is on the floor, and for a pull-up the lifter hangs.
+    init(toDo exercise: Exercise?) {
+        let name = exercise?.name.lowercased() ?? ""
+        self = ["pull-up", "chin-up", "muscle-up", "toes to bar", "toes-to-bar"].contains(where: name.contains) ? .hang : .floor
+    }
+}
+
+/// A run as blocks on the floor: the longer the wider, the harder the higher.
+struct RunParts: View {
+    let parts: [RunPart]
+    let height: CGFloat
+
+    var body: some View {
+        let total = max(1, parts.reduce(0) { $0 + $1.metres }), gap = parts.count > 14 ? 2.0 : 4
+        GeometryReader { space in
+            let width = space.size.width - gap * Double(parts.count - 1)
+            HStack(alignment: .bottom, spacing: gap) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5).fill(part.effort == .hard ? Color.steel : Color(hex: 0x59606b))
+                        .frame(width: max(2, width * Double(part.metres) / Double(total)), height: height * (part.effort == .hard ? 1 : part.effort == .easy ? 0.54 : 0.3))
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+extension NextStep {
+    /// "2.5 kg more", "1 rep more" or "5 kg less"
+    var words: String {
+        switch change { case .up(let kg): "\(plain(kg)) kg more"; case .rep: "1 rep more"; case .down(let kg): "\(plain(kg)) kg less" }
+    }
+}
+
+/// "yesterday", "last Thursday" or "on 3 December": for after "than".
+func agoText(_ day: String, now: Date) -> String {
+    guard let date = calendarDate(day) else { return "last time" }
+    let days = daysBetween(day, calendarDay(now))
+    return days == 1 ? "yesterday" : (2...7).contains(days) ? "last \(date.formatted(.dateTime.weekday(.wide)))" : days == 0 ? "earlier today" : "on \(date.formatted(.dateTime.day().month(.wide)))"
+}
+
+extension Celebration {
+    /// "2.5 kg more than on 3 December". Empty when no one number says it, as for a WOD.
+    var since: String {
+        guard let oldDay, gain.hasPrefix("+") else { return gain.isEmpty ? "" : gain }
+        let days = daysBetween(oldDay, day), when = days == 7 ? "a week ago" : days < 7 ? "last time" : "on \(calendarDate(oldDay)?.formatted(.dateTime.day().month(.wide)) ?? oldDay)"
+        return "\(gain.dropFirst()) more than \(when)"
+    }
+}
+
+extension PlannedBody {
+    /// "Half marathon", or the name you gave the race.
+    var raceName: String { title.isEmpty ? distanceM.map(distanceName) ?? "Race" : title }
 }
 
 /// How long the session has been going: 24:10, or 1:02:05.
@@ -197,5 +322,12 @@ struct QuietButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(.white.opacity(isEnabled ? 1 : 0.5)).frame(maxWidth: .infinity, minHeight: height).padding(.horizontal, 12)
             .background(.white.opacity(configuration.isPressed ? 0.24 : 0.12), in: .capsule).contentShape(.capsule)
+    }
+}
+
+/// A small one, as wide as its words.
+struct ChipButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.subheadline.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 44).background(.white.opacity(configuration.isPressed ? 0.24 : 0.12), in: .capsule).contentShape(.capsule)
     }
 }

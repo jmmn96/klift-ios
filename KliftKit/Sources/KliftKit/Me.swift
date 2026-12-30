@@ -1,0 +1,41 @@
+import Foundation
+
+/// The colour of your lifter and of the days you trained (klift ADR 0067). Red isn't one of them: it means "do this now", or work done on the body.
+public enum YourColour: String, Codable, CaseIterable, Identifiable, Sendable {
+    case blue, yellow, green, violet, pink, steel
+
+    public var id: String { rawValue }
+    public var name: String { rawValue.firstUppercased }
+
+    public var hex: UInt32 {
+        switch self {
+        case .blue: 0x2f66e6
+        case .yellow: 0xf2c200
+        case .green: 0x1a8243
+        case .violet: 0x7d55e8
+        case .pink: 0xf27bb0
+        case .steel: 0xdde0e5
+        }
+    }
+
+    /// Dark text goes on it, and on a light ground it needs a dark edge to be seen.
+    public var isLight: Bool { [.yellow, .pink, .steel].contains(self) }
+
+    /// A colour that this version doesn't know must not lose the name that is kept with it.
+    public init(from decoder: any Decoder) throws { self = YourColour(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .blue }
+}
+
+/// How the app looks for you. It stays on this phone, is never sent, and is deleted at sign-out.
+public struct Me: Codable, Equatable, Sendable {
+    /// What Klift calls you. Empty when you didn't say.
+    public var name = ""
+    public var colour = YourColour.blue
+
+    public init(name: String = "", colour: YourColour = .blue) { (self.name, self.colour) = (name, colour) }
+
+    /// The one on your plate. Nil without a name.
+    public var letter: String? { name.trimmed.first.map { String($0).uppercased() } }
+
+    /// Long enough for a name, and short enough for a poster.
+    public static let longestName = 24
+}

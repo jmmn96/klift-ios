@@ -50,7 +50,7 @@ struct RestAccessory: ViewModifier {
     @Environment(AppModel.self) private var model
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: RestClock.shared.timer != nil || model.isAwayFromSession) { BottomBar() }
+            content.tabViewBottomAccessory(isEnabled: (RestClock.shared.timer != nil && !model.isOnSession) || model.isAwayFromSession) { BottomBar() }
         } else {
             content
         }
@@ -64,7 +64,7 @@ struct RestInset: ViewModifier {
         if #available(iOS 26.1, *) {
             content
         } else {
-            content.safeAreaInset(edge: .bottom) { if RestClock.shared.timer != nil || model.isAwayFromSession { BottomBar().background(.bar) } }
+            content.safeAreaInset(edge: .bottom) { if (RestClock.shared.timer != nil && !model.isOnSession) || model.isAwayFromSession { BottomBar().background(.bar) } }
         }
     }
 }

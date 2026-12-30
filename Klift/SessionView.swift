@@ -49,8 +49,9 @@ struct SessionView: View {
     }
 
     private func finish(_ session: TrainingSession, at end: Date) {
+        let waits = model.hasLiftAside(in: id) // then that lift opens first
         model.finish(session, at: end)
-        dismiss()
+        if !waits { dismiss() }
     }
 
     private func closed(_ session: TrainingSession, _ entries: [Entry], _ results: [WodResult]) -> some View {
@@ -60,6 +61,7 @@ struct SessionView: View {
                 UnsentNote(session: id)
                 if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                 if let problem = model.problem, model.draft == nil { Problem(problem) }
+                if model.hasLiftAside(in: id), let name = model.draft?.exercise?.name { Button("Back to \(name)", systemImage: "arrow.uturn.backward") { model.isLiftAside = false }.fontWeight(.semibold) }
             }
             if !entries.isEmpty { Section("Lifts") { ForEach(entries) { DoneLift(entry: $0) } } }
             if !results.isEmpty { Section("WODs") { ForEach(results) { DoneWod(result: $0) } } }
@@ -71,7 +73,7 @@ struct SessionView: View {
                 }
             }
             Section {
-                Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: id) }.fontWeight(.semibold)
+                Button("Add lift", systemImage: "plus") { model.open(LiftDraft(sessionId: id)) }.fontWeight(.semibold)
                 Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }.fontWeight(.semibold)
             }
         }
@@ -89,9 +91,10 @@ struct StepRow: View {
     var body: some View {
         Group {
             if case .lift(let id, let lines) = step.item, let exercise = log.exercise(id) {
-                let filled = log.planned(exercise, lines: lines, in: session)
+                let waiting = isWaiting ? model.draft : nil
+                let filled = waiting ?? log.planned(exercise, lines: lines, in: session)
                 LiftBoard(exercise: exercise, detail: [log.source(of: filled, before: session).map { "Last time \(dayText($0.performedOn))" } ?? "First time", filled.stepToShow?.text ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
-                          sets: filled.numbers, isDone: false, current: isNext ? 0 : nil, onTap: { model.begin(step, in: session, at: $0) }) { log(exercise.name) }
+                          sets: filled.numbers, isDone: false, current: waiting.map { ($0.next?.number ?? 0) - 1 } ?? (isNext ? 0 : nil), ticked: Set(waiting?.sets.indices.filter { waiting?.sets[$0].isDone == true } ?? []), onTap: { model.begin(step, in: session, at: $0) }) { log(exercise.name) }
             } else if case .wod(let id) = step.item, let wod = log.wod(id) {
                 HStack {
                     InfoRow(title: wod.name, detail: "WOD · \(firstLines(wod.description))")
@@ -100,7 +103,11 @@ struct StepRow: View {
             }
         }
         .swipeActions { Button("Skip") { model.skip(step) } }
+        .disabled(model.hasLiftAside(in: session.id) && !isWaiting) // one lift at a time: "Back to…" is the main button
     }
+
+    /// The lift you left for a moment, with its ticked sets.
+    private var isWaiting: Bool { if case .lift(let id, _) = step.item { isNext && model.hasLiftAside(in: session.id) && model.draft?.exercise?.id == id } else { false } }
 
     @ViewBuilder private func log(_ name: String) -> some View {
         if !isNext { Button("Log") { model.begin(step, in: session) }.buttonStyle(.bordered).accessibilityLabel("Log \(name)") }

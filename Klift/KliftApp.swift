@@ -76,7 +76,7 @@ struct RootView: View {
             } else {
                 TabView(selection: $model.tab) {
                     Tab("Today", systemImage: "figure.strengthtraining.traditional", value: AppTab.today) {
-                        NavigationStack(path: $model.todayPath) { TodayView().routes(hasTools: true) }.modifier(RestInset())
+                        NavigationStack(path: $model.todayPath) { TodayView().routes() }.modifier(RestInset())
                     }
                     Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack(path: $model.calendarPath) { CalendarView().routes() }.modifier(RestInset()) }
                     if model.log?.showsRuns == true {
@@ -91,7 +91,7 @@ struct RootView: View {
             }
         }
         .foregroundStyle(Color.primary) // headings of lists too; a note under a list goes in `Note`
-        .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
+        .fullScreenCover(isPresented: Binding { model.draft != nil && !model.isLiftAside } set: { if !$0 { model.leaveLift() } }, onDismiss: model.goOn) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         // Here and not on its row: iOS 26 makes a screen on a row again when a menu on it opens, which closes the menu and loses what you typed
         .sheet(item: $model.changingPlan) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }
@@ -150,22 +150,9 @@ private struct LoadingView: View {
 
 private struct Routes: ViewModifier {
     @Environment(AppModel.self) private var model
-    let hasTools: Bool
-    @State private var isShowingSettings = false
-    @State private var isShowingTimer = false
 
     func body(content: Content) -> some View {
         content
-            .toolbar {
-                if hasTools {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button("Timer", systemImage: "timer") { isShowingTimer = true }
-                        Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
-                    }
-                }
-            }
-            .sheet(isPresented: $isShowingSettings) { SettingsView() }
-            .sheet(isPresented: $isShowingTimer) { TimerView() }
             .refreshable { await model.load() }
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -194,6 +181,6 @@ private struct Routes: ViewModifier {
 }
 
 extension View {
-    /// What every tab's first screen has: pull to refresh and the screens it can open. Only Today has the timer and the settings.
-    func routes(hasTools: Bool = false) -> some View { modifier(Routes(hasTools: hasTools)) }
+    /// What every tab's first screen has: pull to refresh and the screens it can open.
+    func routes() -> some View { modifier(Routes()) }
 }

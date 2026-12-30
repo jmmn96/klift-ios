@@ -73,6 +73,8 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     /// The lift the numbers of a plan come from (klift ADR 0065). Nil without a plan, and in a draft of an older version.
     public internal(set) var basedOn: UUID?
     public var notes: String
+    /// The three white lights were on for a set of this lift: its record needs no screen of its own any more (klift ADR 0067). Nil in a draft of an older version.
+    public var sawLights: Bool?
     private var original: Original?
     /// The lifts in the session before the first try to save this one. Set once a save was tried, so a
     /// later try can tell whether the first one arrived after all.
