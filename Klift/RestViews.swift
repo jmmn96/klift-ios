@@ -15,7 +15,7 @@ struct RestBar: View {
                         if timer.isOver {
                             Text(timer.doneText).fontWeight(.semibold)
                         } else {
-                            RestTime(timer: timer).font(.title3.weight(.semibold)).frame(minWidth: 52, alignment: .leading)
+                            RestTime(timer: timer).font(.title3.weight(.semibold)).lineLimit(1).fixedSize().frame(minWidth: 52, alignment: .leading) // large text broke it in two
                         }
                         Text(timer.isPaused ? "Paused" : timer.label).font(.footnote).foregroundStyle(Color.quiet).lineLimit(1)
                     }
