@@ -250,6 +250,23 @@ public struct StretchSession: Codable, Equatable, Identifiable, Sendable {
     func start(of hold: Int) -> Int { (0..<hold).reduce(0) { $0 + ready(before: $1) + holdS } }
     public var seconds: Int { start(of: holds.count) }
     public var minutes: Int { (seconds + 59) / 60 }
+
+    /// The line over the list that shows a session before it starts.
+    public var summary: String { "\(minutes) min · \(stretches.count) stretches · \(holdS) s each · \(Self.rounds) rounds" }
+
+    /// One stretch of that list.
+    public struct Row: Identifiable, Equatable, Sendable {
+        public let stretch: Stretch
+        /// Nil when both sides are done at once.
+        public let sides: String?
+        /// "2 × 30 s"
+        public let time: String
+        public var id: String { stretch.id }
+    }
+
+    public var rows: [Row] {
+        stretches.map { Row(stretch: $0, sides: $0.sided == nil ? nil : "Left and right", time: "\(Self.rounds) × \(holdS) s") }
+    }
 }
 
 /// Where a session is. It holds times and no counter, so nothing depends on how often the screen is drawn, and a pause over midnight loses nothing.
