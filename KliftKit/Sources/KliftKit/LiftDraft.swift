@@ -65,7 +65,9 @@ public struct DraftProblem: LocalizedError, Equatable {
 /// The lift being logged or changed. It is kept on the phone until it is saved or thrown away.
 public struct LiftDraft: Codable, Equatable, Sendable {
     public let sessionId: UUID
-    public let entryId: UUID? // nil for a new lift
+    public internal(set) var entryId: UUID? // nil for a new lift
+    /// Which lift of the open session, or of the queue, this is. Nil for one that was never in either.
+    public var liftId: UUID?
     public private(set) var exercise: Exercise?
     public internal(set) var sets: [DraftSet]
     /// What was changed in the sets from last time, if anything (klift ADR 0058).
@@ -73,23 +75,55 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     /// The lift the numbers of a plan come from (klift ADR 0065). Nil without a plan, and in a draft of an older version.
     public internal(set) var basedOn: UUID?
     public var notes: String
-    /// The three white lights were on for a set of this lift: its record needs no screen of its own any more (klift ADR 0067). Nil in a draft of an older version.
-    public var sawLights: Bool?
-    private var original: Original?
+    var original: Original?
     /// The lifts in the session before the first try to save this one. Set once a save was tried, so a
     /// later try can tell whether the first one arrived after all.
     var before: Set<UUID>?
 
-    private struct Original: Codable, Equatable { let exercise: Int?; let notes: String; let sets: [LiftSet] }
+    struct Original: Codable, Equatable { let exercise: Int?; let notes: String; let sets: [LiftSet] }
 
     public init(sessionId: UUID) {
         (self.sessionId, entryId, exercise, sets, notes) = (sessionId, nil, nil, [DraftSet()], "")
+    }
+
+    /// A lift that is on the server, as it shows in the open session: every set is done.
+    public init(done entry: Entry, in session: UUID) {
+        self.init(editing: entry, in: session)
+        for i in sets.indices { sets[i].isDone = true }
     }
 
     public init(editing entry: Entry, in session: UUID) {
         (sessionId, entryId, exercise, notes) = (session, entry.id, entry.exercise, entry.notes)
         sets = entry.sets.map(DraftSet.init)
         original = Original(exercise: entry.exercise.id, notes: entry.notes, sets: entry.sets)
+    }
+
+    /// The server has it now, as `entry`. The rows stay as they are: a field that has the keyboard keeps it.
+    public mutating func saved(as entry: Entry) {
+        entryId = entry.id
+        original = Original(exercise: entry.exercise.id, notes: entry.notes, sets: entry.sets)
+        before = nil
+    }
+
+    /// Is there something to save that the server doesn't have? A suggestion that isn't ticked is no difference.
+    public var needsSending: Bool {
+        guard exercise != nil, let now = try? setsToSave() else { return false }
+        guard let original else { return true }
+        return Original(exercise: exercise?.id, notes: notes.trimmed, sets: now) != original
+    }
+
+    /// Is the entry something else than what this was loaded from or saved as?
+    func differs(from entry: Entry) -> Bool {
+        var same = self
+        same.saved(as: entry)
+        return same.original != original
+    }
+
+    /// What is wrong with it. Nil for a lift that nobody touched.
+    public var problem: String? {
+        guard sets.contains(where: { $0.counts || Self.isTouched($0) }) else { return nil }
+        do { _ = try setsToSave() } catch { return error.localizedDescription }
+        return nil
     }
 
     /// Picks the exercise. Last time's sets come along, without their RPE, unless something was already logged here.
@@ -156,8 +190,11 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     }
 
     /// Nil unless a new lift is being logged.
-    public func status(rest: Int) -> LiftStatus? {
-        guard let exercise, entryId == nil else { return nil }
+    public func status(rest: Int) -> LiftStatus? { entryId == nil ? lockScreen(rest: rest) : nil }
+
+    /// Also for a lift that is saved already: in the open session you can still go on with it.
+    func lockScreen(rest: Int) -> LiftStatus? {
+        guard let exercise else { return nil }
         return LiftStatus(exercise: exercise.name, count: sets.count, next: next.map { number, set in
             .init(number: number, weight: set.weight, reps: set.reps, isWarmup: set.isWarmup, step: exercise.step ?? 2.5, isTimed: exercise.timed)
         }, toSave: countToSave, rest: rest)
@@ -196,6 +233,9 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         guard let now = try? setsToSave() else { return true }
         return Original(exercise: exercise?.id, notes: notes.trimmed, sets: now) != original || countToSave != sets.count
     }
+
+    /// The step a plan or last time suggested, also after it is done: its line keeps its place then.
+    public var suggestedStep: NextStep? { nextStep }
 
     /// The sets that count, or what is wrong with them. Nothing unreadable is ever saved as 0 kg.
     func setsToSave() throws -> [LiftSet] {

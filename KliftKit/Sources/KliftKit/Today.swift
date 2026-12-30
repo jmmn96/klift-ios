@@ -18,11 +18,11 @@ public enum FirstCard: Sendable {
 
 extension Log {
     /// An open session, then the plan in the order of the schedule. A suggestion is only for a day without a plan and without training.
-    /// `wentOn`: when you said that you are still training.
-    public func firstCard(_ due: DueMuscles, now: Date, wentOn: [UUID: Date] = [:]) -> FirstCard {
+    /// `wentOn`: when you said that you are still training. `touched`: by session, when a set was last ticked or typed in on this phone.
+    public func firstCard(_ due: DueMuscles, now: Date, wentOn: [UUID: Date] = [:], touched: [UUID: Date] = [:]) -> FirstCard {
         let today = calendarDay(now)
         if let open = latestSessions.first(where: { $0.isOpen(at: now) }) {
-            return forgotten(open, now: now, wentOn: wentOn[open.id]).map { .forgotten(open, $0) } ?? .open(open)
+            return forgotten(open, now: now, wentOn: wentOn[open.id], touched: touched[open.id]).map { .forgotten(open, $0) } ?? .open(open)
         }
         if let next = toDoToday(now: now).first {
             // A gym day without a routine: something that works what is due says more than "Gym"

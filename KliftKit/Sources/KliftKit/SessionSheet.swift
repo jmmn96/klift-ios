@@ -1,0 +1,177 @@
+import Foundation
+
+/// The lifts of the open session as they stand on this phone (klift ADR 0069): the session is one list of them. It is kept on the phone, so what is
+/// typed or ticked and not sent yet survives everything. The server gets a lift later, from `Unsent`.
+public struct SessionSheet: Codable, Equatable, Sendable {
+    public struct Lift: Codable, Equatable, Identifiable, Sendable {
+        /// Stays the same when the server gives the lift its own id.
+        public let id: UUID
+        public var draft: LiftDraft
+        /// The set that was a new best when it was ticked, for the three lights.
+        public var record: UUID?
+
+        init(_ id: UUID, _ draft: LiftDraft) {
+            (self.id, self.draft) = (id, draft)
+            self.draft.liftId = id
+        }
+
+        /// Every set is ticked.
+        public var isComplete: Bool { draft.next == nil }
+    }
+
+    public let sessionId: UUID
+    public private(set) var lifts: [Lift] = []
+    /// The lift last ticked or typed in.
+    public private(set) var touched: UUID?
+    public private(set) var touchedAt: Date?
+
+    /// What is logged in the session, then what its plan still has. WODs stay in `Plan`.
+    public init(_ session: TrainingSession, items: [PlanItem], in log: Log, unsent: [Unsent] = []) {
+        sessionId = session.id
+        lifts = log.entries(in: session.id).map { lift(of: $0, unsent) }
+        for step in Plan(sessionId: session.id, items: items).steps(in: log) {
+            if case .lift(let id, let lines) = step.item, let exercise = log.exercise(id) { lifts.append(Lift(UUID(), log.planned(exercise, lines: lines, in: session))) }
+        }
+    }
+
+    /// An entry of the log as a lift. One that is still waiting to be sent is in the log with its own id: it keeps the draft that waits.
+    private func lift(of entry: Entry, _ unsent: [Unsent]) -> Lift {
+        if let waiting = unsent.first(where: { $0.id == entry.id })?.draft, waiting.entryId == nil { return Lift(entry.id, waiting) }
+        return Lift(entry.id, LiftDraft(done: entry, in: sessionId))
+    }
+
+    public func lift(_ id: UUID) -> Lift? { lifts.first { $0.id == id } }
+
+    /// Follows the log: what was deleted or logged elsewhere. A lift that is only here stays.
+    public mutating func match(_ log: Log, unsent: [Unsent] = []) {
+        let waiting = Set(unsent.compactMap { $0.draft == nil ? nil : $0.id }), entries = log.entries(in: sessionId)
+        let local = waiting.union(lifts.map(\.id)), queuedEntries = Set(unsent.compactMap { $0.draft?.entryId })
+        lifts.removeAll { lift in
+            guard let id = lift.draft.entryId, !waiting.contains(lift.id), !queuedEntries.contains(id) else { return false }
+            return !entries.contains { $0.id == id }
+        }
+        var taken = Set<UUID>()
+        for i in lifts.indices {
+            if let id = lifts[i].draft.entryId {
+                taken.insert(id)
+                // Changed on another device, and nothing here is waiting for the server: theirs
+                let draft = lifts[i].draft
+                if !waiting.contains(lifts[i].id), !queuedEntries.contains(id), !draft.needsSending, draft.problem == nil,
+                   let entry = entries.first(where: { $0.id == id }), draft.differs(from: entry) {
+                    lifts[i] = Lift(lifts[i].id, LiftDraft(done: entry, in: sessionId))
+                }
+            } else if let arrived = log.landed(lifts[i].draft, excluding: local) {
+                taken.insert(arrived.id) // it was sent, and its answer got lost
+            }
+            taken.insert(lifts[i].id)
+        }
+        // Also what was sent and not confirmed, by the editor or before the app was closed
+        for item in unsent where item.draft?.sessionId == sessionId {
+            if let draft = item.draft, let arrived = log.landed(draft, excluding: local) { taken.insert(arrived.id) }
+        }
+        for entry in entries where !taken.contains(entry.id) { lifts.append(lift(of: entry, unsent)) }
+    }
+
+    // MARK: What you do with it
+
+    public mutating func edit(_ id: UUID, now: Date = .now, _ change: (inout LiftDraft) -> Void) {
+        guard let i = lifts.firstIndex(where: { $0.id == id }) else { return }
+        let before = lifts[i].draft
+        change(&lifts[i].draft)
+        if lifts[i].draft != before { (touched, touchedAt) = (id, now) }
+    }
+
+    @discardableResult
+    public mutating func add(_ exercise: Exercise, in log: Log) -> UUID? {
+        guard let session = log.session(sessionId) else { return nil }
+        var draft = LiftDraft(sessionId: sessionId)
+        log.pick(exercise, in: &draft, on: session.performedOn)
+        let lift = Lift(UUID(), draft)
+        lifts.append(lift)
+        return lift.id
+    }
+
+    public mutating func change(_ exercise: Exercise, of id: UUID, in log: Log) {
+        guard let session = log.session(sessionId), let i = lifts.firstIndex(where: { $0.id == id }) else { return }
+        log.pick(exercise, in: &lifts[i].draft, on: session.performedOn)
+        lifts[i].record = nil
+    }
+
+    public mutating func remove(_ id: UUID) {
+        lifts.removeAll { $0.id == id }
+        if touched == id { touched = nil }
+    }
+
+    /// One more, like the last. Nobody did it yet, so it is a suggestion until it is ticked or typed in.
+    public mutating func addSet(to id: UUID, now: Date = .now) {
+        edit(id, now: now) { draft in
+            draft.addSet()
+            if !draft.sets[draft.sets.count - 1].reps.isEmpty { draft.sets[draft.sets.count - 1].isSuggested = true }
+        }
+    }
+
+    /// Ticks a set, or takes the tick away. A tick that is a new best lights the lamps at that set.
+    public mutating func toggleDone(_ set: UUID, of id: UUID, in log: Log?, now: Date = .now) {
+        edit(id, now: now) { $0.toggleDone(set) }
+        guard let i = lifts.firstIndex(where: { $0.id == id }), let ticked = lifts[i].draft.sets.first(where: { $0.id == set }) else { return }
+        if !ticked.isDone {
+            if lifts[i].record == set { lifts[i].record = nil }
+        } else if let log, isBest(ticked, of: lifts[i], in: log, now: now) {
+            lifts[i].record = set
+        }
+    }
+
+    /// Better than the log and than the sets done before it in this session. The same rules as after saving (klift ADR 0022).
+    private func isBest(_ set: DraftSet, of lift: Lift, in log: Log, now: Date) -> Bool {
+        guard let exercise = lift.draft.exercise, var before = log.bests[exercise.id], !before.isEmpty else { return false }
+        let done = lifts.filter { $0.draft.exercise?.id == exercise.id }.flatMap(\.draft.sets).filter { $0.isDone && $0.id != set.id }
+        before.add(done.map(\.asDone), on: calendarDay(now))
+        return before.record(in: [set.asDone]) != nil
+    }
+
+    // MARK: Where you are
+
+    /// The next set to do: in the lift you are at, else in the next one, else the first that was skipped.
+    public var current: (lift: Lift, number: Int, set: DraftSet)? {
+        let start = lifts.firstIndex { $0.id == touched } ?? 0
+        for lift in lifts[start...] + lifts[..<start] {
+            if let next = lift.draft.next { return (lift, next.number, next.set) }
+        }
+        return nil
+    }
+
+    /// The lift to go to when this one gets done.
+    public func unfinished(after id: UUID) -> UUID? {
+        guard let i = lifts.firstIndex(where: { $0.id == id }) else { return nil }
+        return (lifts[(i + 1)...] + lifts[..<i]).first { !$0.isComplete }?.id
+    }
+
+    /// The lifts the server should get now: done, or left for another one, or on the server already. `queued` are on their way.
+    public func toSend(all: Bool = false, queued: Set<UUID> = []) -> [Lift] {
+        lifts.filter { lift in
+            lift.draft.needsSending && (all || lift.draft.entryId != nil || queued.contains(lift.id) || lift.isComplete
+                || lift.id != touched && lift.draft.sets.contains(where: \.isDone))
+        }
+    }
+
+    /// Working sets.
+    public var progress: (done: Int, planned: Int) {
+        let work = lifts.flatMap(\.draft.sets).filter { !$0.isWarmup }
+        return (work.count(where: \.isDone), work.count)
+    }
+
+    public var setsNotDone: Int { lifts.flatMap(\.draft.sets).count { !$0.isDone } }
+
+    /// It has to be put right before the session can be finished.
+    public var firstProblem: Lift? { lifts.first { $0.draft.problem != nil } }
+
+    /// What the lock screen shows. Nil when every set is done.
+    public func status(rest: (Exercise) -> Int) -> LiftStatus? {
+        guard let lift = current?.lift, let exercise = lift.draft.exercise else { return nil }
+        return lift.draft.lockScreen(rest: rest(exercise))
+    }
+}
+
+extension DraftSet {
+    var asDone: LiftSet { LiftSet(weightKg: parseNumber(weight) ?? 0, reps: Int((parseNumber(reps) ?? 0).rounded()), rpe: nil, side: side, isWarmup: isWarmup) }
+}

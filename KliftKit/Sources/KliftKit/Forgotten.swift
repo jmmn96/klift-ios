@@ -12,9 +12,10 @@ public struct Forgotten: Equatable, Sendable {
 extension Log {
     /// Nil while the session is going on, or isn't open. A lift saved after the quiet hours doesn't count as going on: it may be
     /// yesterday's, still in the editor. Only `wentOn` does, when you said that you are still training.
-    public func forgotten(_ session: TrainingSession, now: Date, wentOn: Date? = nil) -> Forgotten? {
+    /// `touched`: when a set was last ticked or typed in on this phone. It counts like something logged.
+    public func forgotten(_ session: TrainingSession, now: Date, wentOn: Date? = nil, touched: Date? = nil) -> Forgotten? {
         guard session.isOpen(at: now), let started = session.startedAt else { return nil }
-        let logged = (entries(in: session.id).map(\.createdAt) + results(in: session.id).map(\.createdAt)).filter { $0 > started }.sorted()
+        let logged = (entries(in: session.id).map(\.createdAt) + results(in: session.id).map(\.createdAt) + [touched].compactMap(\.self)).filter { $0 > started }.sorted()
         var last = max(started, wentOn ?? started)
         for time in logged where time > last {
             if time.timeIntervalSince(last) >= Forgotten.after { break }

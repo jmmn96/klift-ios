@@ -137,3 +137,155 @@ private func lift(_ n: Int, _ hour: Int, _ minute: Int = 0) -> String {
         #expect(Unsent(deleting: few.session(id)!, in: few).change == .delete(logged: Set(few.entries(in: id).map(\.id))))
     }
 }
+
+/// Lifts wait on the phone for the server (klift ADR 0069).
+@Suite struct UnsentLiftTests {
+    private let tests = SaveTests()
+    private let saved = entry(5, in: today, on: "2026-12-25", squat, [set(100, 5)])
+
+    /// A new squat of one set, as the session sheet queues it.
+    private func lift(_ weight: String = "100") throws -> LiftDraft {
+        var draft = try tests.oneSet()
+        draft.type(weight, in: .weight, of: draft.sets[1].id)
+        draft.liftId = UUID()
+        return draft
+    }
+    private func queued(_ draft: LiftDraft) -> [Unsent] {
+        var unsent: [Unsent] = []
+        unsent.queue(draft, savedAt: noon)
+        return unsent
+    }
+    /// Sends the first of the queue, and keeps the mark the way the app does.
+    private func send(_ queue: Box, _ http: FakeHTTP, _ log: Log) async throws -> Unsent.Answer {
+        try await tests.api(http).send(queue.items[0], in: log) { await queue.mark($0) }
+    }
+
+    @Test func showsAtOnceAndCountsForTheBests() throws {
+        let draft = try lift("120"), log = try log(), shown = log.with(queued(draft))
+        let entry = try #require(shown.entries(in: UUID(uuidString: today)!).first)
+        #expect(entry.id == draft.liftId && entry.performedOn == "2026-12-25" && entry.summary == "120×5" && entry.createdAt == noon)
+        #expect(shown.bests[1]?.best(atLeast: 5)?.weightKg == 120)
+        #expect(shown.with(queued(draft)) == shown) // applying it again changes nothing
+    }
+
+    @Test func theServersIdTakesItsPlace() async throws {
+        let draft = try lift(), queue = Box(queued(draft))
+        let item = await queue.items[0]
+        guard case .lift(let entry) = try await send(queue, FakeHTTP([("{}", 200), (saved, 201)]), try log().with(await queue.items)) else { Issue.record("not saved"); return }
+        #expect(await queue.items[0].draft?.before != nil) // marked before the POST
+        #expect(await queue.arrived(item, as: entry) == .saved)
+        #expect(await queue.items.isEmpty)
+    }
+
+    @Test func aLostAnswerMakesNoSecondLift() async throws {
+        let queue = Box(queued(try lift())), log = try log()
+        await #expect(throws: KliftError.notConfirmed) { try await send(queue, FakeHTTP([("{}", 200), ("", 504)]), log) }
+        // The log has it now: it shows once, also before the next try
+        let fresh = try KliftKitTests.log([mondaySquat, saved]), shown = fresh.with(await queue.items)
+        #expect(shown.entries(in: UUID(uuidString: today)!).count == 1)
+        #expect(shown.with(await queue.items) == shown)
+        let http = FakeHTTP([(logJSON([mondaySquat, saved]), 200)])
+        guard case .lift(let entry) = try await send(queue, http, shown) else { Issue.record("not saved"); return }
+        #expect(entry.id.uuidString.hasSuffix("5"))
+        #expect(await tests.calls(http) == ["GET bootstrap"]) // found: no second POST
+    }
+
+    @Test func anEditWhileItIsOnItsWayFollowsAsAChange() async throws {
+        let draft = try lift(), queue = Box(queued(draft))
+        let sent = await queue.items[0]
+        guard case .lift(let entry) = try await send(queue, FakeHTTP([("{}", 200), (saved, 201)]), try log()) else { Issue.record("not saved"); return }
+        var changed = draft
+        changed.type("105", in: .weight, of: changed.sets[1].id)
+        await queue.queue(changed)
+        let marked = await queue.items
+        #expect(marked.count == 1 && marked[0].draft?.before != nil) // it took the mark along
+        #expect(await queue.arrived(sent, as: entry) == .changed)
+        let next = await queue.items[0].draft
+        #expect(next?.entryId == entry.id && next?.before == nil)
+        let http = FakeHTTP([("{}", 200), (saved, 200)])
+        _ = try await send(queue, http, try log([mondaySquat, saved]))
+        #expect(await http.asked.map(\.httpMethod) == ["GET", "PUT"])
+    }
+
+    @Test func removingOneOnItsWayTakesItAwayOnTheServer() async throws {
+        let draft = try lift(), queue = Box(queued(draft))
+        let sent = await queue.items[0]
+        guard case .lift(let entry) = try await send(queue, FakeHTTP([("{}", 200), (saved, 201)]), try log()) else { Issue.record("not saved"); return }
+        await queue.remove(draft, isSending: true)
+        #expect(await queue.arrived(sent, as: entry) == .removed)
+        #expect(await queue.items.map(\.change) == [.removeLift(entry: entry.id)])
+        let http = FakeHTTP([("{}", 200), ("", 204)])
+        guard case .removed(let gone) = try await send(queue, http, try log()) else { Issue.record("still there"); return }
+        #expect(gone == entry.id)
+        #expect(await http.asked.map(\.httpMethod) == ["GET", "DELETE"])
+    }
+
+    @Test func removingOneWithALostAnswerLooksForIt() async throws {
+        let draft = try lift(), queue = Box(queued(draft))
+        await #expect(throws: KliftError.notConfirmed) { try await send(queue, FakeHTTP([("{}", 200), ("", 504)]), try log()) }
+        await queue.remove(draft, isSending: false)
+        let shown = try log([mondaySquat, saved]).with(await queue.items)
+        #expect(shown.entries(in: UUID(uuidString: today)!).isEmpty)
+        let http = FakeHTTP([(logJSON([mondaySquat, saved]), 200), ("", 204)])
+        _ = try await send(queue, http, try log())
+        #expect(await http.asked.map(\.httpMethod) == ["GET", "DELETE"])
+    }
+
+    @Test func removingOneThatNeverLeftSendsNothing() throws {
+        let draft = try lift()
+        var unsent = queued(draft)
+        unsent.remove(draft, isSending: false)
+        #expect(unsent.isEmpty)
+    }
+
+    @Test func offlineThenAllArriveInOrderWithTheFinishLast() async throws {
+        let first = try lift("100"), second = try lift("105"), open = try log([])
+        var unsent = queued(first)
+        unsent.queue(second, savedAt: noon.addingTimeInterval(60))
+        unsent.append(Unsent(finishing: open.session(UUID(uuidString: today)!)!, at: at(13)))
+        var again = first
+        again.type("101", in: .weight, of: again.sets[1].id)
+        unsent.queue(again, savedAt: noon.addingTimeInterval(120)) // it keeps its place
+        #expect(unsent.map(\.id) == [first.liftId!, second.liftId!, UUID(uuidString: today)!])
+        #expect(open.with(unsent).entries(in: UUID(uuidString: today)!).map(\.summary) == ["101×5", "105×5"])
+        #expect(open.with(unsent).session(UUID(uuidString: today)!)?.endedAt != nil)
+        let queue = Box(unsent)
+        await #expect(throws: KliftError.offline) { try await send(queue, FakeHTTP([]), open) }
+        #expect(await queue.items[0].draft?.before == nil) // never sent: no mark
+    }
+
+    @Test func aRefusalIsReported() async throws {
+        let queue = Box(queued(try lift()))
+        let sent = await queue.items[0]
+        await #expect(throws: KliftError.refused("No such session")) { try await send(queue, FakeHTTP([("{}", 200), (#"{"detail":"No such session"}"#, 422)]), try log()) }
+        let dropped = await queue.refused(sent), left = await queue.items
+        #expect(dropped && left.isEmpty)
+        // A newer version of it stays, to be tried itself
+        let draft = try lift()
+        var unsent = queued(draft)
+        let older = unsent[0]
+        var changed = draft
+        changed.type("90", in: .weight, of: changed.sets[1].id)
+        unsent.queue(changed, savedAt: noon)
+        #expect(!unsent.refused(older) && unsent.count == 1)
+    }
+
+    @Test func keptFilesStillOpen() throws {
+        let old = #"[{"id":"\#(today)","name":"Pull","change":{"finish":{"_0":799999999}}},{"id":"\#(monday)","name":"Legs","change":{"delete":{"logged":[]}}}]"#
+        let items = try JSONDecoder().decode([Unsent].self, from: Data(old.utf8))
+        #expect(items.map(\.isDelete) == [false, true] && items.allSatisfy(\.isSession))
+        let new = queued(try lift())
+        #expect(try JSONDecoder().decode([Unsent].self, from: try JSONEncoder().encode(new)) == new)
+    }
+}
+
+/// The queue as the app holds it: the mark is written while the send is under way.
+private actor Box {
+    private(set) var items: [Unsent]
+    init(_ items: [Unsent]) { self.items = items }
+    func mark(_ draft: LiftDraft) { items.mark(draft) }
+    func queue(_ draft: LiftDraft) { items.queue(draft, savedAt: noon) }
+    func remove(_ draft: LiftDraft, isSending: Bool) { items.remove(draft, isSending: isSending) }
+    func arrived(_ sent: Unsent, as entry: Entry) -> Unsent.Arrival { items.arrived(sent, as: entry) }
+    func refused(_ sent: Unsent) -> Bool { items.refused(sent) }
+}
