@@ -181,7 +181,7 @@ private struct TodayBar: ToolbarContent {
         ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } // the title is for the way back only
         if isStart, let start {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await start.action() } } label: { Text(start.title).fontWeight(.semibold).padding(.horizontal, 6) }.mainAction().controlSize(.regular).buttonBorderShape(.capsule).disabled(model.isBusy)
+                Button { Task { await start.action() } } label: { Text(start.title).fontWeight(.semibold).foregroundStyle(.white).padding(.horizontal, 6) }.mainAction().controlSize(.regular).buttonBorderShape(.capsule).disabled(model.isBusy)
                     .accessibilityLabel("\(start.title) \(start.name)")
             }
         } else {
