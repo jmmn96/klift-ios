@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0067 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0068 and 0070 first.
 
 ## Rules
 
@@ -125,8 +125,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   on-device model: it only turns words into the answers one can tap, and the app lists them first. Sleep, answers and words are never stored or
   sent. Its first page is short on purpose: the rest is in "Sleep, gym and time". After a change it stays open and says what it did, with Undo.
   Today asks once: `CheckedIn` keeps the day and the ids of the runs, and nothing else; after that it is "Check in again" in "…". After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
-- Apple Health: `Health.swift` reads running workouts, only after the user turns it on, and writes nothing. `HealthCard` on Today asks once on each iPhone. `Log.missing` decides what
-  comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
+- Apple Health: `Health.swift` reads runs, and other workouts as activities (klift ADR 0070), each only after the user turns it on, and writes nothing. `HealthCard` on Today asks once on each iPhone;
+  `readsWorkouts` nil = never asked about the others. `Log.missing` decides what comes in: once, not again after a delete (`deletedHealthRuns` has both), not from a second watch, and not next to the same
+  thing typed in or logged as a session (`HealthWorkouts.swift`).
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
 - `Drawings` keeps still pictures of the lifts, made once a day, and after an update, by the web app's drawing code. Every built-in exercise has one (klift ADR 0049). `LiftPicture` shows one, or nothing.
 - The section "Muscles used" on Today shows the most worked muscles of the last 7 days (`MuscleWork.ranked`, at most four). `DueMuscles` (under 7.5 sets in 7 days, trained in the last 6 weeks) chooses the suggestion on the first card, and gives one line with at most two of them (klift ADR 0067). It is never shown as a list. The suggestion holds only what exists.

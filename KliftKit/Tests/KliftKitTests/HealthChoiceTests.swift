@@ -13,4 +13,11 @@ import Testing
         #expect(kept.for("ben") == nil)
         #expect(kept.for(nil) == nil)
     }
+
+    /// A file kept before there were other workouts has no answer about them.
+    @Test func anOldFileStillOpens() throws {
+        let old = #"{"user":"ana","runs":true,"sleep":false,"isAnswered":true,"deletedRuns":["one"]}"#
+        let choice = try JSONDecoder().decode(HealthChoice.self, from: Data(old.utf8))
+        #expect(choice.runs && choice.workouts == nil && choice.deletedRuns == ["one"])
+    }
 }

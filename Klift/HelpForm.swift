@@ -252,32 +252,43 @@ struct HelpCard: View {
 }
 
 /// Asks once on this iPhone, for example after Klift was installed again: the answers about training come from the server, but not this one.
+/// Who said yes to runs before there were other workouts is asked about those once more (klift ADR 0070).
 struct HealthCard: View {
     @Environment(AppModel.self) private var model
     @State private var isAsking = false
 
     var body: some View {
-        if Health.isAvailable, !model.hasAnsweredHealth {
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Use Apple Health?").font(.headline)
-                    Text("Runs from your watch come in by themselves, and \"How are you today?\" knows how long you slept. Your sleep stays on this iPhone.").foregroundStyle(Color.quiet)
-                    if let note = model.healthNote { Text(note) }
-                    HStack {
-                        Button("Turn on") {
-                            isAsking = true
-                            Task {
-                                await model.turnOnHealth()
-                                isAsking = false
-                            }
-                        }
-                        .filledAction()
-                        Button("Not now") { model.leaveHealthOff() }.buttonStyle(.bordered)
-                    }
-                    .disabled(isAsking)
-                }
-                .padding(.vertical, 4)
+        if Health.isAvailable {
+            if !model.hasAnsweredHealth {
+                card("Use Apple Health?", "Workouts and runs from your watch come in by themselves, and \"How are you today?\" knows how long you slept. Your sleep stays on this iPhone.",
+                     turnOn: { await model.turnOnHealth() }, notNow: model.leaveHealthOff)
+            } else if model.readsHealth, model.readsWorkouts == nil {
+                card("Your other workouts too?", "Strength training, cycling, yoga and more from Apple Health.",
+                     turnOn: { await model.setReadsWorkouts(true) }, notNow: { Task { await model.setReadsWorkouts(false) } })
             }
+        }
+    }
+
+    private func card(_ title: String, _ text: String, turnOn: @escaping () async -> Void, notNow: @escaping () -> Void) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title).font(.headline)
+                Text(text).foregroundStyle(Color.quiet)
+                if let note = model.healthNote { Text(note) }
+                HStack {
+                    Button("Turn on") {
+                        isAsking = true
+                        Task {
+                            await turnOn()
+                            isAsking = false
+                        }
+                    }
+                    .filledAction()
+                    Button("Not now", action: notNow).buttonStyle(.bordered)
+                }
+                .disabled(isAsking)
+            }
+            .padding(.vertical, 4)
         }
     }
 }
@@ -285,16 +296,24 @@ struct HealthCard: View {
 struct HealthSection: View {
     @Environment(AppModel.self) private var model
 
+    /// The runs and the check-in are for who has to do with running. The other workouts are for everyone.
+    private var runs: Bool { model.log?.showsRuns == true }
+
     var body: some View {
         if Health.isAvailable {
             Section {
-                Toggle("Read runs from Apple Health", isOn: Binding { model.readsHealth } set: { on in Task { await model.setReadsHealth(on) } })
+                if runs {
+                    Toggle("Read runs from Apple Health", isOn: Binding { model.readsHealth } set: { on in Task { await model.setReadsHealth(on) } })
+                        .disabled(model.isReadingHealth)
+                }
+                Toggle("Read other workouts from Apple Health", isOn: Binding { model.readsWorkouts == true } set: { on in Task { await model.setReadsWorkouts(on) } })
                     .disabled(model.isReadingHealth)
-                Toggle("Use sleep in the check-in", isOn: Binding { model.readsSleep } set: { on in Task { await model.setReadsSleep(on) } })
+                if runs { Toggle("Use sleep in the check-in", isOn: Binding { model.readsSleep } set: { on in Task { await model.setReadsSleep(on) } }) }
                 if let note = model.healthNote { Text(note).foregroundStyle(Color.quiet) }
             } footer: {
                 Note {
-                    Text("Garmin Connect and the Apple Watch can put your runs there. Klift reads running workouts of the last eight weeks, and new ones when you open the app. Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept. Klift writes nothing to Apple Health.")
+                    Text("Garmin Connect and the Apple Watch can put your workouts there. Klift reads those of the last eight weeks, and new ones when you open the app: each only if its switch is on. Walks are left out."
+                         + (runs ? " Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept." : "") + " Klift writes nothing to Apple Health.")
                 }
             }
         }

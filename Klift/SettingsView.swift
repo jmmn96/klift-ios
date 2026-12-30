@@ -23,7 +23,7 @@ struct SettingsView: View {
                     Section {
                         Button { isChangingHelp = true } label: { LabeledContent("Training", value: log.profile?.level.name ?? "Not set up").foregroundStyle(Color.primary) }
                     }
-                    if log.showsRuns { HealthSection() }
+                    HealthSection()
                 }
                 Section { NavigationLink("How Klift counts") { CountingView() } }
                 Section("Your data") {

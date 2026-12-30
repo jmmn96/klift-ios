@@ -1225,16 +1225,16 @@ final class KliftTests: XCTestCase {
         XCTAssert(ask.waitForNonExistence(timeout: 15))
 
         openSettings()
-        let runs = app.switches["Read runs from Apple Health"], night = app.switches["Use sleep in the check-in"]
+        let runs = app.switches["Read runs from Apple Health"], others = app.switches["Read other workouts from Apple Health"], night = app.switches["Use sleep in the check-in"]
         scrollTo(night)
-        XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
+        XCTAssertEqual([runs.value as? String, others.value as? String, night.value as? String], ["1", "1", "1"])
         try signOut()
 
         open(as: me)
         XCTAssertFalse(ask.exists)
         openSettings()
         scrollTo(night)
-        XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
+        XCTAssertEqual([runs.value as? String, others.value as? String, night.value as? String], ["1", "1", "1"])
         shot("3 the same person")
         try signOut()
 
@@ -1242,7 +1242,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(ask.waitForExistence(timeout: 10))
         openSettings()
         scrollTo(night)
-        XCTAssertEqual([runs.value as? String, night.value as? String], ["0", "0"])
+        XCTAssertEqual([runs.value as? String, others.value as? String, night.value as? String], ["0", "0", "0"])
         shot("4 someone else")
         app.navigationBars["Settings"].buttons["Done"].tap()
         // What was kept went with that: the first person is asked again
