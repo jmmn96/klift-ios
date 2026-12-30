@@ -57,7 +57,7 @@ extension MonthReview {
     /// What it added up to. Nothing that is zero.
     fileprivate var facts: [(number: String, name: String)] {
         var facts: [(String, String)] = []
-        if minutes > 0 { facts.append((minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h\(minutes % 60 > 0 ? " \(minutes % 60)" : "")", "trained")) }
+        if minutes > 0 { facts.append((minutes < 60 ? "\(minutes) min" : String(format: "%d h %02d", minutes / 60, minutes % 60), "trained")) }
         if kilos > 0 { facts.append((kilos < 1000 ? "\(plain(kilos.rounded())) kg" : "\(plain((kilos / 100).rounded() / 10)) t", "lifted, weight × reps")) }
         if runM > 0 { facts.append(("\(plain((Double(runM) / 1000).rounded())) km", "run")) }
         if records > 0 { facts.append((String(records), records == 1 ? "record, ringed above" : "records, ringed above")) }

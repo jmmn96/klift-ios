@@ -106,27 +106,38 @@ private func plan(_ n: Int, _ kind: String, on day: String, run: String = "easy"
         #expect(tomorrow.title == "Nothing planned" && tomorrow.number.isEmpty && tomorrow.detail.hasPrefix("Next: "))
         let sunday = try #require(glance.day("2026-12-27"))
         #expect(sunday.number == "8" && sunday.unit == "km" && sunday.figure == nil && sunday.parts.map(\.metres) == [8000])
+        // A weekday only says enough for the coming week
+        let race = try training([], [], planned: [plan(1, "run", on: "2027-03-06", run: "race", metres: 21_097)])
+        #expect(Glance(race, me: Me(), now: noon).day("2026-12-26")?.detail.contains("6") == true)
         #expect(glance.day("2027-01-01") == nil) // the app wasn't opened for a week
         // The race counts down by itself, and stops after the day
-        let race = try #require(glance.race)
-        #expect(race.daysLeft(on: "2026-12-25") == 8 && race.daysLeft(on: "2027-01-02") == 0 && race.daysLeft(on: "2027-01-03") == nil)
+        let next = try #require(glance.race)
+        #expect(next.daysLeft(on: "2026-12-25") == 8 && next.daysLeft(on: "2027-01-02") == 0 && next.daysLeft(on: "2027-01-03") == nil)
         // A plan of a day that is over has no plate, and the next week follows on Monday
         #expect(try #require(glance.plates(on: "2026-12-25")).map(\.state) == [.rest, .rest, .rest, .rest, .done, .rest, .planned])
         #expect(try #require(glance.plates(on: "2026-12-28")).map(\.state) == [.rest, .rest, .rest, .rest, .rest, .planned, .rest])
         #expect(glance.plates(on: "2027-01-04") == nil)
     }
 
-    /// The file is outside the app's own folder: it holds what a widget shows, and nothing that says who you are.
+    /// Other than the log, a widget can read it: it holds what a widget shows, and nothing that says who you are.
     @Test func theWidgetsGetNothingElse() throws {
         let log = try training([session(id(1), "2026-12-25")], [entry(1, in: id(1), on: "2026-12-25", squat, [set(100, 5)])])
-        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), file = KeptFile<Glance>("glance", folder: folder)
-        let glance = Glance(log, me: Me(name: "Alex", colour: .green), now: noon)
-        try file.save(glance)
-        #expect(try file.load() == glance)
-        let text = try String(contentsOf: folder.appending(path: "glance.json"), encoding: .utf8)
+        let glance = Glance(log, me: Me(name: "Alex", colour: .green), now: noon), data = try JSONEncoder().encode(glance)
+        #expect(try JSONDecoder().decode(Glance.self, from: data) == glance)
+        let text = String(decoding: data, as: UTF8.self)
         #expect(!text.contains("Alex") && !text.lowercased().contains(id(1).lowercased()))
-        #expect(Set(try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]).keys).isSubset(of: ["colour", "days", "weeks", "race"]))
-        try file.save(nil)
-        #expect(try file.load() == nil)
+        #expect(Set(try #require(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys).isSubset(of: ["colour", "days", "weeks", "race"]))
+    }
+
+    /// The tokens go to the first group of the app, and that is never the one that the widgets can read.
+    @Test func theWidgetsCannotReadTheTokens() throws {
+        func groups(_ file: String) throws -> [String] {
+            let config = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../Config/\(file).entitlements")
+            let list = try PropertyListSerialization.propertyList(from: Data(contentsOf: config), format: nil) as? [String: Any]
+            return try #require(list?["keychain-access-groups"] as? [String])
+        }
+        let app = try groups("Klift"), widgets = try groups("Widgets")
+        #expect(app.first == "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)")
+        #expect(widgets == ["$(AppIdentifierPrefix)$(KLIFT_GLANCE_GROUP)"] && app.last == widgets.first && app.count == 2)
     }
 }

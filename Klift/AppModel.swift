@@ -211,6 +211,7 @@ final class AppModel: LiftActions {
                 owner = user
             }
             isSignedIn = saved != nil
+            if saved == nil { try? clearWidgets() } // the Keychain outlives an app that was deleted
         } catch let error as KeychainError where error.isLocked {} catch { isSignedIn = false }
     }
 
@@ -412,15 +413,15 @@ final class AppModel: LiftActions {
             try? await Task.sleep(for: .seconds(0.8))
             if !Task.isCancelled { try? copies.save(log) }
             let glance = Glance(log, me: me, now: .now, wentOn: wentOn)
-            guard !Task.isCancelled, let file = Glance.file, (try? file.load()) != glance else { return }
-            try? file.save(glance)
+            guard !Task.isCancelled, let store = GlanceStore(), (try? store.load()) != glance else { return }
+            try? store.save(glance)
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
 
     /// Nothing of you stays on the Home Screen after signing out.
     private func clearWidgets() throws {
-        try Glance.file?.save(nil)
+        try GlanceStore()?.save(nil)
         WidgetCenter.shared.reloadAllTimelines()
     }
 

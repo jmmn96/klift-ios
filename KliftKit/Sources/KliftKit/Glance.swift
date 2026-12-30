@@ -1,9 +1,10 @@
 import Foundation
+import Security
 
-/// What the widgets show (klift ADR 0067). The app writes it to a small file that the widgets can read: names, numbers and days, and nothing else. A widget
-/// has no tokens and no log, and never uses the network. It holds a week, so that the widgets move on at midnight without the app.
+/// What the widgets show (klift ADR 0067). The app leaves it for them in `GlanceStore`: names, numbers and days, and nothing else. A widget has no tokens and
+/// no log, and never uses the network. It holds a week, so that the widgets move on at midnight without the app.
 public struct Glance: Codable, Equatable, Sendable {
-    /// What stands next to the number.
+    /// What stands next to the number. Without one, and without the parts of a run, that is the week: the bar in their hands means that it is done.
     public enum Figure: String, Codable, Sendable { case floor, hang, pull, stand }
 
     public struct Day: Codable, Equatable, Sendable {
@@ -91,7 +92,7 @@ public struct Glance: Codable, Equatable, Sendable {
             guard let routine = log.routines.first(where: { $0.id == body.routineId }) else { return Day(day: day, title: body.name, figure: .floor) }
             return lift(body.name, log.plan(of: routine), log, on: day)
         case .crossfit: return Day(day: day, title: body.name, figure: .hang)
-        case .other: return Day(day: day, title: body.name, figure: .stand)
+        case .other: return Day(day: day, title: body.name)
         }
     }
 
@@ -102,15 +103,12 @@ public struct Glance: Codable, Equatable, Sendable {
     }
 
     private static func free(_ day: String, _ ahead: [PlannedWorkout]) -> Day {
-        let next = ahead.first { $0.body.plannedOn > day }.flatMap { plan in calendarDate(plan.body.plannedOn).map { "Next: \(plan.body.name), \($0.formatted(.dateTime.weekday(.wide)))" } }
-        return Day(day: day, title: "Nothing planned", detail: next ?? "", figure: .stand)
+        let next = ahead.first { $0.body.plannedOn > day }.flatMap { plan in
+            let isSoon = daysBetween(day, plan.body.plannedOn) < 7
+            return calendarDate(plan.body.plannedOn).map { "Next: \(plan.body.name), \($0.formatted(isSoon ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide)))" }
+        }
+        return Day(day: day, title: "Nothing planned", detail: next ?? "")
     }
-
-    // MARK: The file
-
-    /// In the folder that the app and its widgets share. Nil when the app was built without one.
-    public static let file: KeptFile<Glance>? = (Bundle.main.object(forInfoDictionaryKey: "KliftAppGroup") as? String)
-        .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }.map { KeptFile("glance", folder: $0) }
 
     /// For the gallery of widgets, before there is anything of your own.
     public static func example(_ now: Date) -> Glance {
@@ -118,6 +116,44 @@ public struct Glance: Codable, Equatable, Sendable {
         let week = zip(thisWeek(now), states).map { WeekPlate(day: $0, state: $1.0, minutes: $1.1) }
         return Glance(colour: .blue, days: [Day(day: calendarDay(now), title: "Pull day", number: "142.5", unit: "kg × 5", detail: "Deadlift, 3 sets", figure: .floor)], weeks: [week],
                       race: Race(name: "Half marathon", day: calendarDay(now, addingDays: 66)))
+    }
+}
+
+/// Where the app leaves the glance for its widgets: a group in the Keychain that only holds this. The tokens are in the app's own group, which a widget can't
+/// read. A shared folder would do too, but Apple only makes one for who signs in to Xcode, and not for an API key (klift ADR 0067).
+public struct GlanceStore: Sendable {
+    private let group: String
+
+    /// Nil when the app was built without a group.
+    public init?() {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "KliftGlanceGroup") as? String, !group.isEmpty else { return nil }
+        self.group = group
+    }
+
+    private var item: [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: "klift.glance", kSecAttrAccount: "glance", kSecAttrAccessGroup: group, kSecUseDataProtectionKeychain: true]
+    }
+
+    /// Nil when there is none. It throws when the iPhone wasn't unlocked yet since it started.
+    public func load() throws -> Glance? {
+        var found: CFTypeRef?
+        let status = SecItemCopyMatching(item.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 } as CFDictionary, &found)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = found as? Data else { throw KeychainError(status: status) }
+        return try? JSONDecoder().decode(Glance.self, from: data)
+    }
+
+    /// Nil deletes it. Widgets are redrawn while the iPhone is locked, so it can be read then; it is never in a backup.
+    public func save(_ glance: Glance?) throws {
+        guard let glance else {
+            let status = SecItemDelete(item as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
+            return
+        }
+        let values: [CFString: Any] = [kSecValueData: try JSONEncoder().encode(glance), kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        var status = SecItemUpdate(item as CFDictionary, values as CFDictionary)
+        if status == errSecItemNotFound { status = SecItemAdd(item.merging(values) { $1 } as CFDictionary, nil) }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 }
 

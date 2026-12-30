@@ -9,21 +9,21 @@ nonisolated struct GlanceEntry: TimelineEntry {
     var today: String { calendarDay(date) }
 }
 
-/// Reads the file that the app writes, and moves on at every midnight. The app asks for a new timeline when something changes (klift ADR 0067).
+/// Reads what the app left for it, and moves on at every midnight. The app asks for a new timeline when something changes (klift ADR 0067).
 nonisolated struct GlanceProvider: TimelineProvider {
     func placeholder(in context: Context) -> GlanceEntry { GlanceEntry(date: .now, glance: .example(.now)) }
 
     func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
-        completion(GlanceEntry(date: .now, glance: (try? Glance.file?.load()) ?? (context.isPreview ? .example(.now) : nil)))
+        completion(GlanceEntry(date: .now, glance: (try? GlanceStore()?.load()) ?? (context.isPreview ? .example(.now) : nil)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         do {
-            let glance = try Glance.file?.load(), midnight = Calendar.current.startOfDay(for: .now)
+            let glance = try GlanceStore()?.load(), midnight = Calendar.current.startOfDay(for: .now)
             let days = glance == nil ? [] : (1...7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: midnight) }
             completion(Timeline(entries: ([.now] + days).map { GlanceEntry(date: $0, glance: glance) }, policy: .never))
         } catch {
-            // Not unlocked since the iPhone started: the file can't be read yet
+            // Not unlocked since the iPhone started: it can't be read yet
             completion(Timeline(entries: [GlanceEntry(date: .now, glance: nil)], policy: .after(.now + 15 * 60)))
         }
     }
@@ -58,7 +58,7 @@ private struct TodayGlance: View {
             let height = space.size.height
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(day.title).font(.system(size: 22, weight: .semibold).width(.condensed)).lineLimit(day.number.isEmpty ? 2 : 1).minimumScaleFactor(0.7).widgetAccentable()
+                    Text(day.title).font(.system(size: 22, weight: .semibold).width(.condensed)).lineLimit(day.number.isEmpty ? 2 : 1).minimumScaleFactor(0.6).widgetAccentable()
                     Spacer(minLength: 2)
                     if !day.number.isEmpty { BigNumber(day.number, size: height * 0.55); Spacer(minLength: 4) }
                     if !day.unit.isEmpty { Text(day.unit).font(.system(size: 17, weight: .semibold).width(.condensed)) }
@@ -68,6 +68,9 @@ private struct TodayGlance: View {
                 if let figure = day.figure {
                     Lifter(pose: LifterPose(figure), suit: entry.glance?.colour.color ?? .steel, isFlat: isFlat).frame(maxWidth: space.size.width * 0.4, maxHeight: height * (figure == .floor ? 0.88 : 1), alignment: .bottomTrailing)
                 } else if !day.parts.isEmpty { RunParts(parts: day.parts, height: height * 0.5, isFlat: isFlat).frame(width: space.size.width * 0.4) }
+                else if let glance = entry.glance, let plates = glance.plates(on: entry.today) { // nothing to lift: the week
+                    WeekBar(plates: plates, today: entry.today, yours: glance.colour, isDark: true, height: height * 0.5, plateWidth: 14, isFlat: isFlat).frame(width: space.size.width * 0.46).accessibilityHidden(true)
+                }
             }
         }
         .foregroundStyle(.white)
@@ -144,19 +147,23 @@ private struct RaceGlance: View {
 
     var body: some View {
         let race = entry.glance?.race, left = race?.daysLeft(on: entry.today), colour = entry.glance?.colour ?? .steel
-        VStack(alignment: .leading, spacing: 0) {
-            if let race, let left {
-                BigNumber(left == 0 ? "Today" : String(left), size: left == 0 ? 64 : 88).widgetAccentable()
-                Spacer(minLength: 6)
-                if left > 0 { Text(left == 1 ? "day to" : "days to") }
-                Text(race.name).lineLimit(2).minimumScaleFactor(0.7)
-            } else {
-                Text("No race yet").font(.system(size: 26, weight: .semibold).width(.condensed)).widgetAccentable()
-                Spacer(minLength: 6)
-                Text("Add one to your schedule in Klift").font(.system(size: 15, weight: .medium))
+        GeometryReader { space in
+            let height = space.size.height
+            VStack(alignment: .leading, spacing: 0) {
+                if let race, let left {
+                    BigNumber(left == 0 ? "Today" : String(left), size: height * (left == 0 ? 0.46 : 0.62)).widgetAccentable()
+                    Spacer(minLength: 4)
+                    if left > 0 { Text(left == 1 ? "day to" : "days to") }
+                    Text(race.name).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("No race yet").font(.system(size: 26, weight: .semibold).width(.condensed)).widgetAccentable()
+                    Spacer(minLength: 6)
+                    Text("Add one to your schedule in Klift").font(.system(size: 15, weight: .medium))
+                }
             }
+            .font(.system(size: height * 0.145, weight: .semibold).width(.condensed))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .font(.system(size: 20, weight: .semibold).width(.condensed))
         .foregroundStyle(mode == .fullColor ? colour.ink : .white)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .dynamicTypeSize(.large)
