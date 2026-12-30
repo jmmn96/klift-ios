@@ -9,14 +9,20 @@ struct SessionView: View {
     @State private var isDeleting = false
     @State private var isShowingTimer = false
     @State private var isAskingToFinish = false
+    @State private var isAddingLift = false
+    @State private var isAskingLook = false
     let id: UUID
 
     var body: some View {
         if let log = model.log, let session = log.session(id) {
             let entries = log.entries(in: id), results = log.results(in: id), isOpen = session.isOpen(at: model.now)
             let sheet = isOpen && model.sheet?.sessionId == id ? model.sheet : nil
+            // A forgotten session is asked about as the list does it, whatever view you chose
+            let isOneAtATime = model.me.sessionLook == .oneAtATime && model.forgotten(session) == nil
             Group {
-                if let sheet {
+                if let sheet, isOneAtATime {
+                    OneAtATime(session: session, log: log, sheet: sheet, isAdding: $isAddingLift, onFinish: { finish(session, at: $0) })
+                } else if let sheet {
                     LiveSession(session: session, log: log, sheet: sheet, onFinish: { finish(session, at: $0) }, onEdit: { isEditing = true }, onDelete: { isDeleting = true })
                 } else {
                     closed(session, entries, results).disabled(model.isBusy)
@@ -29,6 +35,14 @@ struct SessionView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Timer", systemImage: "timer") { isShowingTimer = true }
                 Menu("More", systemImage: "ellipsis") {
+                    if sheet != nil, model.forgotten(session) == nil {
+                        // The same choice as in Settings, for every session
+                        Button(isOneAtATime ? "Whole list" : "One at a time", systemImage: isOneAtATime ? "list.bullet" : "1.square") { model.me.sessionLook = isOneAtATime ? .list : .oneAtATime }
+                        if isOneAtATime {
+                            Button("Add lift", systemImage: "plus") { isAddingLift = true }
+                            Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }.disabled(model.isBusy)
+                        }
+                    }
                     Button("Edit session", systemImage: "pencil") { isEditing = true }.disabled(model.isBusy)
                     if !entries.isEmpty, !isOpen {
                         Button("Repeat today", systemImage: "arrow.clockwise") { Task { await model.repeatSession(session) } }
@@ -53,9 +67,29 @@ struct SessionView: View {
             .sheet(isPresented: $isEditing) { SessionForm(session: session) }
             .sheet(isPresented: $isShowingTimer) { TimerView() }
             .modifier(DeleteSessionAlert(session: session, isPresented: $isDeleting) { dismiss() })
+            // Once, at the first open session, and never on top of something else
+            .task(id: sheet != nil && model.forgotten(session) == nil && asksLook) {
+                guard sheet != nil, model.forgotten(session) == nil, asksLook else { return }
+                try? await Task.sleep(for: .seconds(0.6)) // a sheet that started the session slides away first
+                if !Task.isCancelled { isAskingLook = true }
+            }
+            // Swiped away is the list, and it isn't asked again
+            .sheet(isPresented: $isAskingLook, onDismiss: { if model.isSignedIn == true, model.me.sessionLook == nil { model.me.sessionLook = .list } }) {
+                SessionLookQuestion { look in
+                    model.me.sessionLook = look
+                    isAskingLook = false
+                }
+            }
         } else {
             ContentUnavailableView("This session is gone", systemImage: "calendar.badge.exclamationmark", description: Text("It was deleted."))
         }
+    }
+
+    /// You weren't asked yet, and nothing else is open.
+    private var asksLook: Bool {
+        model.me.sessionLook == nil && model.draft == nil && model.wodDraft == nil && model.routineDraft == nil && model.runDraft == nil && model.activityDraft == nil
+            && model.summary == nil && model.celebration == nil && !model.isMakingRoutine && model.changingPlan == nil && model.liftingDay == nil
+            && model.stretchClock == nil && model.stretchToSee == nil && model.measuring == nil && !isEditing && !isDeleting && !isShowingTimer && !isAskingToFinish
     }
 
     private func finish(_ session: TrainingSession, at end: Date) {

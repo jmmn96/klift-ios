@@ -1,3 +1,4 @@
+import KliftKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -18,6 +19,10 @@ struct SettingsView: View {
                 Section("App icon") { AppIcons() }
                 Section {
                     Picker("Bar weight", selection: $bar) { ForEach([20.0, 15, 10], id: \.self) { Text("\(Int($0)) kg").tag($0) } }
+                    Picker("Session view", selection: Binding { model.me.sessionLook ?? .list } set: { model.me.sessionLook = $0 }) {
+                        Text("Whole list").tag(SessionLook.list)
+                        Text("One at a time").tag(SessionLook.oneAtATime)
+                    }
                 }
                 if let log = model.log {
                     Section {

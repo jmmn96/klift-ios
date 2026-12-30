@@ -214,6 +214,13 @@ final class AppModel: LiftActions {
         api = API(base: web, http: http, account: account)
         RestClock.shared.actions = self
         readSignIn() // at once, so a signed-in user never sees the sign-in screen flash by
+        #if DEBUG
+        // A UI test says which view of a session it wants, or that it wants to be asked (README.md: UI test).
+        // After the sign-in is read: someone new clears the phone, and the choice with it
+        if let look = ProcessInfo.processInfo.environment["KLIFT_SESSION_LOOK"] {
+            if look == "ask" { me.sessionLook = nil } else if let look = SessionLook(rawValue: look) { me.sessionLook = look }
+        }
+        #endif
     }
 
     /// The time, or some hours later for a test of a forgotten session.

@@ -24,7 +24,6 @@ struct LiveSession: View {
                     if let forgotten { question(forgotten) } else { header }
                     if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                     if let problem = model.problem, model.draft == nil { Problem(problem) }
-                    UnsentNote(session: session.id)
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -38,8 +37,8 @@ struct LiveSession: View {
                         ForEach(wods) { WodStep(step: $0, session: session, log: log) }
                     }
                 }
-                if forgotten == nil {
-                    Section {
+                Section {
+                    if forgotten == nil {
                         Button("Add lift", systemImage: "plus") {
                             focus = nil
                             isAdding = true
@@ -49,6 +48,8 @@ struct LiveSession: View {
                             .fontWeight(.semibold)
                             .disabled(model.isBusy)
                     }
+                    // Last: it comes a moment after a tick, and no row may move then
+                    UnsentNote(session: session.id)
                 }
             }
             .listSectionSpacing(16)
@@ -141,11 +142,10 @@ struct LiveSession: View {
 
 /// One lift of the open session: what it is, what you did last time, and its sets. A view of its own, so that typing in one lift doesn't draw them all again.
 private struct LiftSection: View {
-    private enum Extra: String, Identifiable { case exercise, details, note, plates; var id: String { rawValue } }
-
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppModel.self) private var model
     @AppStorage("bar") private var bar = 20.0
-    @State private var extra: Extra?
+    @State private var extra: LiftExtra?
     @State private var isRemoving = false
     let lift: SessionSheet.Lift
     let session: TrainingSession
@@ -202,20 +202,10 @@ private struct LiftSection: View {
                 }
             }
             Spacer(minLength: 0)
-            menu(exercise)
+            LiftMenu(lift: lift, extra: $extra, isRemoving: $isRemoving)
         }
         // One sheet and one question for the whole lift, on a row that is always there
-        .sheet(item: $extra) { extra in
-            switch extra {
-            case .exercise: ExerciseChoice { model.change($0, of: lift.id) }
-            case .details: LiftDetailsSheet(exercise: exercise, session: session.id)
-            case .note: NoteSheet(lift: lift.id)
-            case .plates: PlateSheet(lift: lift.id)
-            }
-        }
-        .confirmationDialog("Remove \(exercise.name)?", isPresented: $isRemoving, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) { model.removeLift(lift.id) }
-        }
+        .modifier(LiftSheets(lift: lift, session: session.id, extra: $extra, isRemoving: $isRemoving))
     }
 
     /// The picture, the name and last time: a tap shows how it is done.
@@ -234,7 +224,7 @@ private struct LiftSection: View {
                     // In one text, so the arrow stays with the last word of a long name
                     Text("\(exercise.name)\u{00A0}\(Text(Image(systemName: "chevron.right")).font(.footnote).foregroundStyle(Color.quiet))")
                         .font(.headline).foregroundStyle(Color.primary)
-                    Text(lastTime(exercise)).font(.footnote).foregroundStyle(Color.quiet).lineLimit(2)
+                    Text(lastTime(exercise)).font(.footnote).foregroundStyle(Color.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 2) // large text: all of it
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -247,31 +237,6 @@ private struct LiftSection: View {
         .accessibilityValue(lastTime(exercise))
         .accessibilityHint("Shows how it's done")
         .accessibilityAddTraits(.isHeader)
-    }
-
-    private func menu(_ exercise: Exercise) -> some View {
-        Menu {
-            Button("Change exercise", systemImage: "arrow.left.arrow.right") { extra = .exercise }
-            Button("Note", systemImage: "note.text") { extra = .note }
-            if let settings = model.log?.settings {
-                Picker("Rest after each set", systemImage: "timer", selection: Binding { settings.exerciseRest[exercise.id] } set: { rest in Task { await model.setRest(rest, of: exercise.id) } }) {
-                    Text("Default (\(settings.restS == 0 ? "off" : clockText(Double(settings.restS))))").tag(Int?.none)
-                    Text("Off").tag(Int?.some(0))
-                    ForEach(Set(Settings.restSteps + [settings.exerciseRest[exercise.id] ?? 0]).subtracting([0]).sorted(), id: \.self) {
-                        Text(clockText(Double($0))).tag(Int?.some($0))
-                    }
-                }
-                .pickerStyle(.menu)
-            }
-            Button("Remove", systemImage: "trash", role: .destructive) {
-                // What was done would be gone: that is asked about
-                if draft.entryId != nil || draft.sets.contains(where: \.isDone) { isRemoving = true } else { model.removeLift(lift.id) }
-            }
-        } label: {
-            Image(systemName: "ellipsis").font(.headline).frame(width: 44, height: 44).contentShape(.rect)
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel("Options for \(exercise.name)")
     }
 
     private func lastTime(_ exercise: Exercise) -> String {
@@ -303,6 +268,72 @@ private struct LiftSection: View {
     }
 }
 
+/// What a tap on a lift can open.
+enum LiftExtra: String, Identifiable { case exercise, details, note, plates; var id: String { rawValue } }
+
+/// The "…" of a lift, in the list and in the view of one set. The one who has it has `LiftSheets` too.
+struct LiftMenu: View {
+    @Environment(AppModel.self) private var model
+    let lift: SessionSheet.Lift
+    @Binding var extra: LiftExtra?
+    @Binding var isRemoving: Bool
+
+    var body: some View {
+        if let exercise = lift.draft.exercise {
+            Menu {
+                Button("Change exercise", systemImage: "arrow.left.arrow.right") { extra = .exercise }
+                Button("Note", systemImage: "note.text") { extra = .note }
+                if let settings = model.log?.settings {
+                    Picker("Rest after each set", systemImage: "timer", selection: Binding { settings.exerciseRest[exercise.id] } set: { rest in Task { await model.setRest(rest, of: exercise.id) } }) {
+                        Text("Default (\(settings.restS == 0 ? "off" : clockText(Double(settings.restS))))").tag(Int?.none)
+                        Text("Off").tag(Int?.some(0))
+                        ForEach(Set(Settings.restSteps + [settings.exerciseRest[exercise.id] ?? 0]).subtracting([0]).sorted(), id: \.self) {
+                            Text(clockText(Double($0))).tag(Int?.some($0))
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
+                Button("Remove", systemImage: "trash", role: .destructive) {
+                    // What was done would be gone: that is asked about
+                    if lift.draft.entryId != nil || lift.draft.sets.contains(where: \.isDone) { isRemoving = true } else { model.removeLift(lift.id) }
+                }
+            } label: {
+                Image(systemName: "ellipsis").font(.headline).frame(width: 44, height: 44).contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Options for \(exercise.name)")
+        }
+    }
+}
+
+/// The sheets of one lift, and the question before it is removed.
+struct LiftSheets: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let lift: SessionSheet.Lift?
+    let session: UUID
+    /// The set whose plates are shown. Without one it is the next to do.
+    var set: UUID?
+    @Binding var extra: LiftExtra?
+    @Binding var isRemoving: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $extra) { extra in
+                if let lift, let exercise = lift.draft.exercise {
+                    switch extra {
+                    case .exercise: ExerciseChoice { model.change($0, of: lift.id) }
+                    case .details: LiftDetailsSheet(exercise: exercise, session: session)
+                    case .note: NoteSheet(lift: lift.id)
+                    case .plates: PlateSheet(lift: lift.id, chosen: set)
+                    }
+                }
+            }
+            .confirmationDialog("Remove \(lift?.draft.exercise?.name ?? "")?", isPresented: $isRemoving, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { if let lift { model.removeLift(lift.id) } }
+            }
+    }
+}
+
 /// "20 kg bar + 25 · 10 each side"
 func plateLine(_ weight: Double?, bar: Double) -> String {
     guard let weight else { return "Tap for the plates" }
@@ -317,11 +348,12 @@ private struct PlateSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("bar") private var bar = 20.0
     let lift: UUID
+    var chosen: UUID?
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                if let draft = model.sheet?.lift(lift)?.draft, let set = draft.next?.set ?? draft.sets.last {
+                if let draft = model.sheet?.lift(lift)?.draft, let set = draft.sets.first(where: { $0.id == chosen }) ?? draft.next?.set ?? draft.sets.last {
                     let weight = parseNumber(set.weight), plates = weight.flatMap { PlateLoad(total: $0, bar: bar) }
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(weight.map(plain) ?? "–").font(.board(.largeTitle)).monospacedDigit()
@@ -375,7 +407,7 @@ private struct NoteSheet: View {
 }
 
 /// The exercise picker on a sheet of its own.
-private struct ExerciseChoice: View {
+struct ExerciseChoice: View {
     @Environment(\.dismiss) private var dismiss
     let onPick: (Exercise) -> Void
 

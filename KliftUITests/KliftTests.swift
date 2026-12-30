@@ -11,6 +11,8 @@ final class KliftTests: XCTestCase {
         guard let server = ProcessInfo.processInfo.environment["KLIFT_LOCAL_SERVER"] else { throw XCTSkip("no local server") }
         continueAfterFailure = false
         app.launchEnvironment["KLIFT_LOCAL_SERVER"] = server
+        // The list, and no question about it, unless a test says otherwise (klift ADR 0072)
+        if app.launchEnvironment["KLIFT_SESSION_LOOK"] == nil { app.launchEnvironment["KLIFT_SESSION_LOOK"] = "list" }
         // A new name for every test finds nothing of the test before it
         if app.launchEnvironment["KLIFT_LOCAL_USER"] == nil { app.launchEnvironment["KLIFT_LOCAL_USER"] = ProcessInfo.processInfo.environment["KLIFT_LOCAL_USER"] }
         app.launch()
@@ -330,7 +332,7 @@ final class KliftTests: XCTestCase {
         app.buttons["Start something else"].tap()
         XCTAssert(app.buttons["Empty session"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Save as routine"].exists)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap() // closes the menu; higher up is the status bar
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.4)).tap() // closes the menu: left of it, as it reaches up to the status bar
         XCTAssert(app.buttons["Empty session"].waitForNonExistence(timeout: 5))
         sleep(1)
 
@@ -389,9 +391,11 @@ final class KliftTests: XCTestCase {
             // iOS fades rows out as they slide under the see-through tab bar, from about 60 points above it
             let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : app.frame.maxY // half a line below the edge can't be read either way
             // The same at the top, on a screen that was scrolled. Not for what belongs to the bar itself
-            let top = app.navigationBars.firstMatch
+            // Settings is a sheet with a bar of its own, and rows fade under it as they do under the tab bar
+            let settings = app.navigationBars["Settings"], isSheet = settings.exists
+            let top = isSheet ? settings : app.navigationBars.firstMatch
             func slidesUnderTheTop(_ element: XCUIElement?) -> Bool {
-                guard let element, element.frame.minY < top.frame.maxY else { return false }
+                guard let element, element.frame.minY < top.frame.maxY + (isSheet ? 44 : 0) else { return false }
                 return !top.descendants(matching: .any).matching(NSPredicate(format: "label == %@", element.label)).firstMatch.exists
             }
             try app.performAccessibilityAudit(for: .contrast) { issue in
@@ -431,6 +435,7 @@ final class KliftTests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         openTab("Today")
         openSettings()
+        try check("Settings, top") // before it is scrolled: what would fade under its bar later is checked here
         XCTAssert(app.buttons["Export and import"].waitForExistence(timeout: 5) || app.swipeUpUntil(app.buttons["Export and import"]))
         try check("Settings")
         app.buttons["Done"].firstMatch.tap()
@@ -2392,12 +2397,19 @@ final class KliftTests: XCTestCase {
         find("back squat")
         button(startingWith: "Back squat").tap()
         XCTAssert(tick("Back squat", 1).waitForExistence(timeout: 5))
-        for set in 1...4 {
+        for set in 1...3 {
             scrollTo(tick("Back squat", set))
             tick("Back squat", set).tap()
         }
+        scrollTo(tick("Back squat", 4))
+        let row = tick("Back squat", 4).frame
+        tick("Back squat", 4).tap()
         // It is on its way now, and the server takes its time
         let sent = Date()
+        // The note that says so comes in after a moment, and moves no row (klift ADR 0069)
+        sleep(3)
+        XCTAssertEqual(tick("Back squat", 4).frame, row)
+        XCTAssert(app.swipeUpUntil(any(containing: "not sent yet")))
         scrollTo(app.buttons["Add lift"])
         app.buttons["Add lift"].tap()
         find("deadlift")
@@ -2422,6 +2434,131 @@ final class KliftTests: XCTestCase {
         let lifts = try await savedLifts(in: title)
         XCTAssertEqual(lifts.filter { ($0["sets"] as? [Any])?.count == 4 }.count, 1) // the squats, once
         shot("2 after a restart")
+    }
+
+    /// You are asked once how you want to log, and both views are the same session (klift ADR 0072).
+    @MainActor
+    func testChooseView() throws {
+        app.launchEnvironment["KLIFT_SESSION_LOOK"] = "ask"
+        try launch()
+        scrollTo(app.buttons["Start something else"])
+        app.buttons["Start something else"].tap()
+        app.buttons["Empty session"].tap()
+        XCTAssert(app.alerts.textFields.firstMatch.waitForExistence(timeout: 5))
+        app.alerts.textFields.firstMatch.typeText("Choose")
+        app.alerts.buttons["Start"].tap()
+        let question = app.staticTexts["How do you want to log?"]
+        XCTAssert(question.waitForExistence(timeout: 10))
+        shot("1 the question")
+        button(startingWith: "One at a time").tap()
+        XCTAssert(question.waitForNonExistence(timeout: 5))
+
+        sleep(1)
+        app.buttons["Add lift"].firstMatch.tap()
+        find("back squat")
+        button(startingWith: "Back squat").tap()
+        XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 5))
+        let weight = app.textFields["Weight in kg"]
+        weight.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        XCTAssert(weight.wait(for: \.hasFocusForTyping, toEqual: true, timeout: 5))
+        weight.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "70")
+        app.buttons["Done"].firstMatch.tap()
+        sleep(1)
+        app.buttons["Set 1 done"].tap()
+        sleep(1)
+        skipRest()
+
+        app.buttons["More"].tap()
+        app.buttons["Whole list"].tap()
+        XCTAssert(tick("Back squat", 1).waitForExistence(timeout: 5))
+        XCTAssert(tick("Back squat", 1).isSelected)
+        XCTAssertEqual(app.textFields["Set 1 weight in kg"].value as? String, "70")
+        shot("2 the list")
+        app.buttons["More"].tap()
+        app.buttons["One at a time"].tap()
+        XCTAssert(app.buttons["Set 2 done"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launchEnvironment["KLIFT_SESSION_LOOK"] = "" // what you chose is what counts now
+        app.launch()
+        XCTAssert(app.buttons["Set 2 done"].waitForExistence(timeout: 20))
+        XCTAssertFalse(question.waitForExistence(timeout: 2))
+        shot("3 still one at a time")
+    }
+
+    /// One set at a time never waits for the server, and nothing is stored twice (klift ADR 0072).
+    @MainActor
+    func testOneAtATime() async throws {
+        app.launchEnvironment["KLIFT_SESSION_LOOK"] = "oneAtATime"
+        try launch()
+        let server = try XCTUnwrap(app.launchEnvironment["KLIFT_LOCAL_SERVER"])
+        let slow = try SlowServer(before: XCTUnwrap(URL(string: server)), seconds: 25)
+        defer { slow.stop() }
+        let port = try await slow.start()
+        sleep(3) // the copy is written a moment after the log came in
+        app.terminate()
+        app.launchEnvironment["KLIFT_LOCAL_SERVER"] = "http://localhost:\(port)"
+        app.launch()
+        let title = "One \(Int(Date().timeIntervalSince1970))"
+        startEmptySession(title)
+        sleep(1)
+        app.buttons["Add lift"].firstMatch.tap()
+        find("back squat")
+        button(startingWith: "Back squat").tap()
+        XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 5))
+        app.buttons["More"].tap()
+        app.buttons["Add lift"].firstMatch.tap()
+        find("deadlift")
+        button(startingWith: "Deadlift").tap()
+        button(startingWith: "Show Back squat").tap() // the mark at the top opens that lift
+        XCTAssert(app.buttons["Back squat"].waitForExistence(timeout: 5))
+
+        // The main button stays where it is: a set, its rest, the next set
+        let place = app.buttons["Set 1 done"].frame
+        for set in 1...4 {
+            XCTAssert(app.buttons["Set \(set) done"].waitForExistence(timeout: 2))
+            XCTAssertEqual(app.buttons["Set \(set) done"].frame, place)
+            sleep(1) // a tap right after the screen changed is not taken
+            app.buttons["Set \(set) done"].tap()
+            if set < 4 {
+                XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 2))
+                XCTAssertEqual(app.buttons["skip-rest"].frame, place)
+                sleep(1)
+                app.buttons["skip-rest"].tap()
+            }
+        }
+        // The squats are on their way, and the next lift is there at once
+        let next = app.buttons["Next: Deadlift"]
+        XCTAssert(next.waitForExistence(timeout: 1))
+        shot("1 one lift done")
+        sleep(1)
+        // The drawing of the next one is seen whole: above the rest bar, not under it
+        let drawing = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'a moving drawing of the lift'")).firstMatch
+        XCTAssert(drawing.waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(drawing.frame.maxY, app.buttons["Skip the rest"].firstMatch.frame.minY)
+        next.tap()
+        XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 1))
+        shot("2 the next one")
+        for set in 1...3 {
+            XCTAssert(app.buttons["Set \(set) done"].waitForExistence(timeout: 2))
+            sleep(1)
+            app.buttons["Set \(set) done"].tap()
+            if set < 3 {
+                XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 2))
+                sleep(1)
+                app.buttons["skip-rest"].tap()
+            }
+        }
+        XCTAssert(app.buttons["Finish session"].waitForExistence(timeout: 2))
+        sleep(1)
+        app.buttons["Finish session"].tap()
+        closeSummary()
+        var lifts: [[String: Any]] = []
+        for _ in 0..<60 where lifts.count < 2 {
+            try await Task.sleep(for: .seconds(1))
+            lifts = try await savedLifts(in: title)
+        }
+        XCTAssertEqual(lifts.compactMap { ($0["sets"] as? [Any])?.count }.sorted(), [3, 4])
     }
 
     @MainActor

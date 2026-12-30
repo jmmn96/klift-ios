@@ -107,15 +107,25 @@ struct SetRow: View {
 
 /// "+2.5 kg", and the way back to last time's numbers (klift ADR 0058).
 struct StepNote: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let step: NextStep
     let onUndo: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text("\(Image(systemName: step.isUp ? "arrow.up" : "arrow.down")) \(step.text)").fontWeight(.semibold)
-                .accessibilityLabel("\(step.text) from last time")
-            Button(action: onUndo) { Text("Same as last time").underline().contentShape(.rect.inset(by: -13)) }.buttonStyle(.borderless) // easier to hit than it is high
+        // One line, but large text gets two rather than words cut off. One set at a time caps its text below these sizes: it has no height for two
+        if textSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { parts }
+                VStack(alignment: .leading, spacing: 8) { parts }
+            }
+        } else {
+            HStack(spacing: 10) { parts }.lineLimit(1).minimumScaleFactor(0.7)
         }
-        .lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    @ViewBuilder private var parts: some View {
+        Text("\(Image(systemName: step.isUp ? "arrow.up" : "arrow.down")) \(step.text)").fontWeight(.semibold)
+            .accessibilityLabel("\(step.text) from last time")
+        Button(action: onUndo) { Text("Same as last time").underline().contentShape(.rect.inset(by: -13)) }.buttonStyle(.borderless) // easier to hit than it is high
     }
 }
