@@ -64,7 +64,8 @@ struct TodayCard: View {
             lines(log.plan(of: routine))
             buttons("Start", "Start \(routine.name)", plan) { await model.start(routine) }
         } else if plan.body.kind == .crossfit {
-            buttons("Log the WOD", "Log the WOD", plan) { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
+            // A class often starts with strength: that needs a session, and the WOD can go in it too (#121)
+            buttons("Log WOD", "Log WOD", plan, orSession: plan.body.name) { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
         } else if plan.body.kind == .other {
             buttons("Log it", "Log \(plan.body.name)", plan) { model.activityDraft = ActivityDraft(doing: plan, today: calendarDay(.now)) }
         } else {
@@ -151,12 +152,19 @@ struct TodayCard: View {
         }
     }
 
-    private func buttons(_ title: String, _ label: String, _ plan: PlannedWorkout? = nil, _ action: @escaping () async -> Void) -> some View {
-        HStack(spacing: 10) {
-            Button { Task { await action() } } label: { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 40) }
-                .mainAction()
-                .accessibilityLabel(label)
-            more(plan)
+    /// `orSession`: the name of a session you can start instead, next to the red button. With large text it goes under it.
+    private func buttons(_ title: String, _ label: String, _ plan: PlannedWorkout? = nil, orSession session: String? = nil, _ action: @escaping () async -> Void) -> some View {
+        let main = Button { Task { await action() } } label: { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 40) }
+            .mainAction()
+            .accessibilityLabel(label)
+        let isStacked = session != nil && textSize.isAccessibilitySize
+        return VStack(spacing: 10) {
+            if isStacked { main }
+            HStack(spacing: 10) {
+                if !isStacked { main }
+                if let session { Button("Log session") { Task { await model.startSession(title: session) } }.buttonStyle(QuietButton(height: 56)) }
+                more(plan)
+            }
         }
     }
 

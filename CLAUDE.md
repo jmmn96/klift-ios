@@ -39,6 +39,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `Log.toDo(on:)` and `upcoming` put a session for the legs (`isForLegs`: 4 working sets, the same rule as on the server) before an easy run; a long or hard run stays first (klift ADR 0064).
 - Today (`TodayView`) opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
   today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
+  A planned CrossFit day has two ways in: the red "Log WOD", and "Log session" for a class with strength first (#121). The plan is done when there is a WOD, not a lift.
 - An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
   timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
 - A session with nothing new for 3 hours is `Forgotten` (klift ADR 0042): Today, the session and `LiveBar` ask "Still training?", and the suggested end
