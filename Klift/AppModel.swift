@@ -355,6 +355,7 @@ final class AppModel: LiftActions {
         copying?.cancel()
         retrying?.cancel()
         sending?.cancel()
+        (sending, sendingLift) = (nil, nil) // a try that ends late leaves the next one alone
         typing?.cancel()
     }
 
@@ -410,6 +411,8 @@ final class AppModel: LiftActions {
             case .saved(let entry, true): fresh.add(entry)
             case .saved(let entry, false): fresh.put(entry)
             case .removed(let id): fresh.removeEntry(id)
+            case .session(let session): fresh.put(session)
+            case .gone(let id): fresh.removeSession(id)
             }
         }
         // A lift only as it waits now: an older version of it, or one removed since, would come back
@@ -559,15 +562,19 @@ final class AppModel: LiftActions {
 
     private func make(_ title: String, on day: String?) async throws -> TrainingSession {
         let known = Set(log?.sessions.map(\.id) ?? [])
+        let made: TrainingSession
         do {
-            return try await api.startSession(title: title, on: day)
+            made = try await api.startSession(title: title, on: day)
         } catch KliftError.notConfirmed {
             // It may have been made all the same: look before anyone makes a second one.
             let fresh = try await freshLog()
             log = fresh
-            guard let made = fresh.latestSessions.first(where: { !known.contains($0.id) }) else { throw KliftError.notConfirmed }
-            return made
+            guard let found = fresh.latestSessions.first(where: { !known.contains($0.id) }) else { throw KliftError.notConfirmed }
+            made = found
         }
+        // A log that is on its way was asked for before this one was there: without it, its lifts would be thrown away
+        if fetching > 0 { landed.append(.session(made)) }
+        return made
     }
 
     // MARK: The first day (klift ADR 0067)
@@ -703,14 +710,14 @@ final class AppModel: LiftActions {
     private func send() async throws {
         if let sending { return try await sending.value }
         let task = Task {
-            defer { self.sending = nil }
-            while let first = self.unsent.first {
+            defer { if !Task.isCancelled { self.sending = nil } }
+            while !Task.isCancelled, let first = self.unsent.first {
                 // A lift needs the fresh log: it says what was there before the first try
                 if !first.isSession, self.isCopy || self.refreshing != nil { try await self.refresh() }
                 try Task.checkCancellation()
                 guard let item = self.unsent.first else { break }
                 self.sendingLift = item.isSession ? nil : item.id
-                defer { self.sendingLift = nil }
+                defer { if !Task.isCancelled { self.sendingLift = nil } }
                 do {
                     let answer = try await self.api.send(item, in: self.log) { marked in
                         try await MainActor.run {
@@ -736,9 +743,11 @@ final class AppModel: LiftActions {
         switch answer {
         case .finished(let session):
             arrived(item)
+            if fetching > 0 { landed.append(.session(session)) }
             if !unsent.contains(where: { $0.id == item.id }) { log?.put(session) } // else: deleted meanwhile
         case .gone:
             arrived(item)
+            if fetching > 0 { landed.append(.gone(item.id)) }
             log?.removeSession(item.id)
             if item.isDelete { await lookAgain() } // a best can go down
         case .kept:
@@ -1771,8 +1780,10 @@ final class AppModel: LiftActions {
     }
 }
 
-/// A change to a lift that arrived while the log was being fetched.
+/// A change that arrived while the log was being fetched.
 private enum Landed {
+    case session(TrainingSession)
+    case gone(UUID)
     case saved(Entry, isNew: Bool)
     case removed(UUID)
 }
