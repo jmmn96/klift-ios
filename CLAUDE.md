@@ -104,8 +104,10 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Stretching (klift ADR 0068): `Stretching.swift` has the stretches, the stages and the rules. The last two measurements choose the stage, `nextHold` the seconds. Never say when someone will get there, and never work out a cm.
   Its days repeat like gym days, as a plan of kind `other` with the title "Stretching": ask `isStretching`. They go last on a day, and never take the card from a lift, a run or a suggestion on a day without a gym week.
   It is no trained day: ask `isTrained` for training, and `hasLog` for what the calendar shows. `Log.stretching` is nil with a server that doesn't know it: show nothing then (`knowsStretching`).
-- `StretchPlayer` follows `StretchClock`, which counts from times and never from ticks. It is a `KeptFile`, and becomes the activity with the same id. The buttons must not move between two holds.
-- `StretchPicture` draws `StretchData.swift`, which `Scripts/stretches.js` makes: change a pose there, look at all of them, then make the file again. `side` turns a drawing around, so it shows the leg that is named.
+- Start shows the whole session as a list first (`StretchList`, `model.stretchToSee`); one under way opens in the player at once. `StretchPlayer` follows `StretchClock`, which counts from times and never from ticks. It is a `KeptFile`, and becomes the activity with the same id. The buttons must not move between two holds.
+- `StretchPicture` draws `StretchData.swift`, which `Scripts/stretches.js` makes: change a pose there, look at all the frames, then make the file again. `side` turns a drawing around, so it shows the leg that is named.
+  With `moves` it goes from a starting position into the hold and back (`StretchMotion`): on the list, the player and the page of one stretch. Elsewhere, and with Reduce Motion, it shows the hold.
+  All frames of a stretch have the same layers and path commands, so points move straight between them (`StretchFrames`); the script and a test check it.
 - `RunTab` (klift ADR 0053) has two parts. *Runs*: `RunStats` counts real runs; what is planned is always next to them and never in them. In `WeeksChart` the number is the
   height of the bar. *Races* (`RacesView.swift`): `RaceList` is the server's list by hand (`GET /races`), kept as a `KeptFile` and asked for once a day. The city you choose
   stays on this phone (`raceCity`): never send it. One race a day in the plan: yours takes the place of Klift's (`Log.kliftRace`), and `Log.split` keeps it out of the next proposal.
