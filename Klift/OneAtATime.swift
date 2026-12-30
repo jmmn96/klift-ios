@@ -26,6 +26,9 @@ struct OneAtATime: View {
     @State private var turnedAt = Date.distantPast
     @State private var extra: LiftExtra?
     @State private var isRemoving = false
+    /// How high the rest of a finished lift is: the next drawing gets what is left.
+    @State private var above = 0.0
+    @State private var noted = 0.0
     let session: TrainingSession
     let log: Log
     let sheet: SessionSheet
@@ -420,7 +423,11 @@ struct OneAtATime: View {
         return GeometryReader { space in
             let isShort = space.size.height < 560, isRecord = lift.record != nil
             ScrollView {
-                VStack(alignment: .leading, spacing: isShort ? 8 : 12) {
+                let gap = isShort ? 8.0 : 12
+                // What is free under the sets: the next drawing is that high at most, so it is seen whole
+                let room = space.size.height - above - noted - 3 * gap - 20
+                VStack(alignment: .leading, spacing: gap) {
+                  VStack(alignment: .leading, spacing: gap) {
                     marks(current: nil)
                     heading(lift, exercise, "All sets done", size: nameSize * 0.75)
                     LazyVGrid(columns: SetCell.columns(lift.draft.sets.count), spacing: 6) {
@@ -432,9 +439,12 @@ struct OneAtATime: View {
                         }
                     }
                     if isRecord { GoodLift(size: isShort ? 22 : 30).frame(maxWidth: .infinity).padding(.top, isShort ? 2 : 10) }
-                    unsent // not on the screen of a set: there it has no room
+                  }
+                  .onGeometryChange(for: Double.self) { $0.size.height } action: { above = $0 }
                     Spacer(minLength: 0)
-                    next(after, height: space.size.height * (isShort ? 0.25 : isRecord ? 0.3 : 0.4))
+                    next(after, height: min(room, space.size.height * 0.4), width: (space.size.width - 40) * 0.4)
+                    unsent // not on the screen of a set: there it has no room
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { noted = $0 }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
@@ -459,14 +469,17 @@ struct OneAtATime: View {
 
     private var wodIds: [Int] { wods.compactMap { if case .wod(let id) = $0.item { id } else { nil } } }
 
-    @ViewBuilder private func next(_ after: NextUp, height: CGFloat) -> some View {
+    /// The next exercise or WOD. Its drawing stands beside the words, and is left out before it would be cut.
+    @ViewBuilder private func next(_ after: NextUp, height: CGFloat, width: CGFloat) -> some View {
         switch after {
         case .lift(let id):
             if let lift = sheet.lift(id), let exercise = lift.draft.exercise {
-                VStack(alignment: .leading, spacing: 4) {
-                    nextName(exercise.name, details(lift, exercise))
+                // Too low to show anything, or large text: the words get the whole width
+                let isDrawn = !textSize.isAccessibilitySize && !exercise.custom && height >= 90
+                HStack(alignment: .bottom, spacing: 12) {
+                    nextName(exercise.name, details(lift, exercise), lines: isDrawn ? 4 : 2)
                     // Its own drawing, moving: a new one for each exercise
-                    if !textSize.isAccessibilitySize { MoveView(exercise: exercise, height: height).id(exercise.id) }
+                    if isDrawn { MoveView(exercise: exercise, height: height).id(exercise.id).frame(width: width) }
                 }
             }
         case .wod(let id):
@@ -476,11 +489,11 @@ struct OneAtATime: View {
         }
     }
 
-    private func nextName(_ name: String, _ details: [String]) -> some View {
+    private func nextName(_ name: String, _ details: [String], lines: Int = 2) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Next").foregroundStyle(Color.quietOnDark)
             Text(name).font(.system(size: nameSize * 1.25, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.4)
-            ForEach(details, id: \.self) { Text($0).foregroundStyle($0.hasPrefix("Last") ? Color.quietOnDark : .white).lineLimit(2) }
+            ForEach(details, id: \.self) { Text($0).foregroundStyle($0.hasPrefix("Last") ? Color.quietOnDark : .white).lineLimit(lines) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -533,7 +546,7 @@ struct OneAtATime: View {
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens the result to change it")
                 }
-                if isEmpty { Text("Nothing in this session yet.").foregroundStyle(Color.quietOnDark) } else { next(after, height: 0) }
+                if isEmpty { Text("Nothing in this session yet.").foregroundStyle(Color.quietOnDark) } else { next(after, height: 0, width: 0) }
                 UnsentNote(session: session.id).font(.footnote) // last: nothing moves when it comes
             }
             .padding(.horizontal, 20)

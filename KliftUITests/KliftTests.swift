@@ -2529,6 +2529,10 @@ final class KliftTests: XCTestCase {
         XCTAssert(next.waitForExistence(timeout: 1))
         shot("1 one lift done")
         sleep(1)
+        // The drawing of the next one is seen whole: above the rest bar, not under it
+        let drawing = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'a moving drawing of the lift'")).firstMatch
+        XCTAssert(drawing.waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(drawing.frame.maxY, app.buttons["Skip the rest"].firstMatch.frame.minY)
         next.tap()
         XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 1))
         shot("2 the next one")
