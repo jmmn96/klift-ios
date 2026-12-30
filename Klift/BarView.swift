@@ -85,3 +85,43 @@ struct PlateStack: View {
         }
     }
 }
+
+/// Plates to tap: each puts a pair on the bar.
+struct PlatePills: View {
+    let onAdd: (Double) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach([25, 20, 15, 10, 5, 2.5], id: \.self) { plate in
+                Button { onAdd(plate) } label: {
+                    Text(plain(plate)).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
+                        .foregroundStyle(plate == 15 || plate == 5 ? Color.rubber : .white)
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                        .background(Color.plate(plate), in: .capsule)
+                }
+                .accessibilityLabel("Add a pair of \(plain(plate)) kg plates")
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// − and + of a number, with the number between them.
+struct RepsStepper: View {
+    let text: String
+    let less: String
+    let more: String
+    let onChange: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { onChange(-1) } label: { Image(systemName: "minus").frame(width: 48, height: 48).background(.white.opacity(0.14), in: .circle) }.accessibilityLabel(less)
+            Text(text).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+            Button { onChange(1) } label: { Image(systemName: "plus").frame(width: 48, height: 48).background(.white.opacity(0.14), in: .circle) }.accessibilityLabel(more)
+        }
+        .font(.headline)
+        .buttonStyle(.plain)
+        .padding(5)
+        .background(.white.opacity(0.08), in: .capsule)
+    }
+}

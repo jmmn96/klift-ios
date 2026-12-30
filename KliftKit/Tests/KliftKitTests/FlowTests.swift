@@ -66,4 +66,18 @@ private let squats = entry(1, in: now, on: "2026-12-25", squat, [set(100, 5)]), 
         let nothing = try training()
         #expect(!log.isRecord(lastSetOf: light) && !log.isRecord(lastSetOf: warm) && !nothing.isRecord(lastSetOf: first) && !nothing.isRecord(first))
     }
+
+    /// The questions of the first day come once, and never to someone with a log (klift ADR 0067).
+    @Test func theFirstDay() throws {
+        func log(_ sessions: String = "", profile: String = "null") throws -> Log {
+            let more = rest.replacingOccurrences(of: #""profile":null"#, with: #""profile":\#(profile)"#)
+            return try API.decoder.decode(Log.self, from: Data(#"{"me":{},"bests":{},\#(more),"exercises":[\#(squat)],"sessions":[\#(sessions)],"entries":[],"results":[]}"#.utf8))
+        }
+        let id = "6F9619FF-8B86-4011-B42D-00CF4FC964E1", new = try log()
+        #expect(new.isFirstDay)
+        #expect(!(try log(session(id, "2026-12-20")).isFirstDay))
+        #expect(!(try log(profile: #"{"level":"lifts","gym_days":[],"crossfit_days":[],"runs_per_week":0,"weekly_run_m":null,"longest_run_m":null,"goal":"none","goal_on":null,"goal_time_s":null,"watch":"none"}"#).isFirstDay))
+        let sets = try FirstSet(new.exercises[0], weightKg: 102.5, reps: 5, day: "2026-12-18").lift(in: UUID(uuidString: id)!).setsToSave()
+        #expect(sets == [LiftSet(weightKg: 102.5, reps: 5, rpe: nil, side: nil, isWarmup: false)])
+    }
 }

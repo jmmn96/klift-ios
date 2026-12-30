@@ -39,3 +39,29 @@ public struct Me: Codable, Equatable, Sendable {
     /// Long enough for a name, and short enough for a poster.
     public static let longestName = 24
 }
+
+/// A set you really did, from the first day (klift ADR 0067). It is saved as an ordinary session.
+public struct FirstSet: Equatable, Sendable {
+    public var exercise: Exercise
+    public var weightKg: Double
+    public var reps: Int
+    public var day: String
+
+    public init(_ exercise: Exercise, weightKg: Double, reps: Int, day: String) { (self.exercise, self.weightKg, self.reps, self.day) = (exercise, weightKg, reps, day) }
+
+    public func lift(in session: UUID) -> LiftDraft {
+        var draft = LiftDraft(sessionId: session)
+        draft.pick(exercise, lastTime: nil)
+        let set = draft.sets[0].id
+        draft.type(plain(weightKg), in: .weight, of: set)
+        draft.type(String(reps), in: .reps, of: set)
+        return draft
+    }
+}
+
+extension Log {
+    /// Nothing was ever done, planned or answered here: the first day. Your own weight doesn't count, or a scale would take it away.
+    public var isFirstDay: Bool {
+        profile == nil && sessions.isEmpty && entries.isEmpty && results.isEmpty && runs.isEmpty && planned.isEmpty && (activities ?? []).isEmpty && routines.isEmpty
+    }
+}

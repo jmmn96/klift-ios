@@ -304,7 +304,7 @@ final class AppModel: LiftActions {
         wodReading?.cancel()
         (readingWod, unreadableWod) = (nil, nil)
         (readsHealth, readsSleep, hasAnsweredHealth, healthNote) = (false, false, false, nil)
-        for key in ["readsHealth", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["readsHealth", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport", "sawFirstDay"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
         RestClock.shared.show(nil)
     }
@@ -323,7 +323,7 @@ final class AppModel: LiftActions {
         try? copies.clear()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
-        (summary, changingPlan, isMakingRoutine) = (nil, nil, false)
+        (summary, changingPlan, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, false, false, nil)
         (moving, moved) = ([:], nil)
     }
 
@@ -361,6 +361,7 @@ final class AppModel: LiftActions {
             try Task.checkCancellation() // signed out meanwhile
             self.isCopy = false // first: the copy on the phone is written when the log changes, but never from a copy
             if self.log == nil { _ = try self.open(fresh, isCopy: false) } else { self.log = fresh }
+            if fresh.isFirstDay, !UserDefaults.standard.bool(forKey: "sawFirstDay") { self.isFirstDay = true }
         }
         refreshing = task
         defer { (refreshing, isRefreshing) = (nil, false) }
@@ -442,23 +443,57 @@ final class AppModel: LiftActions {
     @discardableResult
     func startSession(title: String, on day: String? = nil, plan items: [PlanItem] = []) async -> Bool {
         await run {
-            let known = Set(self.log?.sessions.map(\.id) ?? [])
-            let session: TrainingSession
-            do {
-                session = try await self.api.startSession(title: title, on: day)
-            } catch KliftError.notConfirmed {
-                // It may have been made all the same: look before anyone makes a second one.
-                let fresh = try await self.freshLog()
-                self.log = fresh
-                guard let made = fresh.latestSessions.first(where: { !known.contains($0.id) }) else { throw KliftError.notConfirmed }
-                session = made
-            }
+            let session = try await self.make(title, on: day)
             self.log?.put(session)
             if !items.isEmpty { self.plan = Plan(sessionId: session.id, items: items) }
             self.show(session.id)
             // Straight to the first set. A WOD first: its result is for when it is done, so the session shows
             if let first = self.steps(of: session.id).first, case .lift = first.item, session.isOpen(at: Self.clock) { self.begin(first, in: session) }
         }
+    }
+
+    private func make(_ title: String, on day: String?) async throws -> TrainingSession {
+        let known = Set(log?.sessions.map(\.id) ?? [])
+        do {
+            return try await api.startSession(title: title, on: day)
+        } catch KliftError.notConfirmed {
+            // It may have been made all the same: look before anyone makes a second one.
+            let fresh = try await freshLog()
+            log = fresh
+            guard let made = fresh.latestSessions.first(where: { !known.contains($0.id) }) else { throw KliftError.notConfirmed }
+            return made
+        }
+    }
+
+    // MARK: The first day (klift ADR 0067)
+
+    /// Asked once, and only with the fresh log: a copy could be of before you logged something.
+    private(set) var isFirstDay = false
+    private var firstLift: LiftDraft?
+
+    func leaveFirstDay() {
+        UserDefaults.standard.set(true, forKey: "sawFirstDay")
+        (isFirstDay, firstLift, problem) = (false, nil, nil)
+    }
+
+    /// Saves the answers. After a failure it goes on where it was: what arrived is not sent again.
+    func finishFirstDay(level: HelpLevel?, set: FirstSet?) async {
+        let isDone = await run {
+            if let level, self.log?.profile == nil {
+                let saved = try await self.api.save(TrainingProfile(level: level))
+                self.log?.profile = saved
+            }
+            guard let set else { return }
+            if self.firstLift == nil {
+                let session = try await self.make("", on: set.day)
+                self.log?.put(session)
+                self.firstLift = set.lift(in: session.id)
+            }
+            guard let lift = self.firstLift, let log = self.log else { return }
+            let entry = try await self.api.save(lift, in: log) { marked in await MainActor.run { self.firstLift = marked } }
+            self.log?.add(entry)
+        }
+        if isDone { leaveFirstDay() }
     }
 
     func repeatSession(_ session: TrainingSession) async {

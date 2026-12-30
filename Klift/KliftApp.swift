@@ -73,6 +73,8 @@ struct RootView: View {
         Group {
             if model.log == nil {
                 LoadingView()
+            } else if model.isFirstDay {
+                FirstDayView()
             } else {
                 TabView(selection: $model.tab) {
                     Tab("Today", systemImage: "figure.strengthtraining.traditional", value: AppTab.today) {

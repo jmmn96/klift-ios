@@ -170,20 +170,7 @@ struct SetFocus: View {
                 Text(plates.map { $0.plates.isEmpty ? "Empty \(plain(bar)) kg bar" : "\(plain(bar)) kg bar + \($0.plates.map(plain).joined(separator: " · ")) each side" } ?? "Tap a plate, or type a weight")
                     .font(.subheadline).foregroundStyle(Color.quiet)
                 }
-                if !isShort {
-                    HStack(spacing: 8) {
-                        ForEach([25, 20, 15, 10, 5, 2.5], id: \.self) { plate in
-                            Button { nudge(set, by: 2 * plate) } label: {
-                                Text(plain(plate)).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
-                                    .foregroundStyle(plate == 15 || plate == 5 ? Color.rubber : .white)
-                                    .frame(maxWidth: .infinity).frame(height: 44)
-                                    .background(Color.plate(plate), in: .capsule)
-                            }
-                            .accessibilityLabel("Add a pair of \(plain(plate)) kg plates")
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
+                if !isShort { PlatePills { nudge(set, by: 2 * $0) } }
             }
         } else {
             if !isShort { MoveView(exercise: exercise, height: 170) }
@@ -196,7 +183,7 @@ struct SetFocus: View {
     /// One row under the weight. Its text stops growing at some point: a second row would be under the main button on a small screen.
     private func repsAndMarks(_ set: DraftSet) -> some View {
         HStack(spacing: 8) {
-            stepper(set.reps.isEmpty ? exercise.countName.capitalized : "\(set.reps) \(exercise.timed ? "s" : set.reps == "1" ? "rep" : "reps")", less: exercise.timed ? "\(LiftDraft.secondsStep) seconds less" : "One rep less", more: exercise.timed ? "\(LiftDraft.secondsStep) seconds more" : "One rep more") { model.draft?.nudgeReps(set.id, by: $0) }
+            RepsStepper(text: set.reps.isEmpty ? exercise.countName.capitalized : "\(set.reps) \(exercise.timed ? "s" : set.reps == "1" ? "rep" : "reps")", less: exercise.timed ? "\(LiftDraft.secondsStep) seconds less" : "One rep less", more: exercise.timed ? "\(LiftDraft.secondsStep) seconds more" : "One rep more") { model.draft?.nudgeReps(set.id, by: $0) }
             mark("Warm-up", isOn: set.isWarmup) { model.draft?.toggleWarmup(set.id) }
             if exercise.unilateral {
                 mark(set.side == .left ? "Left" : set.side == .right ? "Right" : "Both", isOn: set.side != nil) { model.draft?.nextSide(set.id) }
@@ -204,18 +191,6 @@ struct SetFocus: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
-
-    private func stepper(_ text: String, less: String, more: String, _ change: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 0) {
-            Button { change(-1) } label: { Image(systemName: "minus").frame(width: 48, height: 48).background(.white.opacity(0.14), in: .circle) }.accessibilityLabel(less)
-            Text(text).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
-            Button { change(1) } label: { Image(systemName: "plus").frame(width: 48, height: 48).background(.white.opacity(0.14), in: .circle) }.accessibilityLabel(more)
-        }
-        .font(.headline)
-        .buttonStyle(.plain)
-        .padding(5)
-        .background(.white.opacity(0.08), in: .capsule)
     }
 
     private func mark(_ text: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
