@@ -29,6 +29,8 @@ struct OneAtATime: View {
     /// How high the rest of a finished lift is: the next drawing gets what is left.
     @State private var above = 0.0
     @State private var noted = 0.0
+    /// How high the next one's name and details are beside its drawing.
+    @State private var worded = 0.0
     let session: TrainingSession
     let log: Log
     let sheet: SessionSheet
@@ -438,11 +440,12 @@ struct OneAtATime: View {
                                 .accessibilityLabel("Change set \(index + 1), \(exercise.text(weight, reps))")
                         }
                     }
-                    if isRecord { GoodLift(size: isShort ? 22 : 30).frame(maxWidth: .infinity).padding(.top, isShort ? 2 : 10) }
+                    // In one row on a short screen: what comes next needs the height
+                    if isRecord { GoodLift(size: isShort ? 22 : 30, isRow: isShort).frame(maxWidth: .infinity).padding(.top, isShort ? 2 : 10) }
                   }
                   .onGeometryChange(for: Double.self) { $0.size.height } action: { above = $0 }
                     Spacer(minLength: 0)
-                    next(after, height: min(room, space.size.height * 0.4), width: (space.size.width - 40) * 0.4)
+                    next(after, height: min(room, space.size.height * 0.4), width: space.size.width - 40, nameSize: isShort ? nameSize * 0.8 : nameSize * 1.25)
                     unsent // not on the screen of a set: there it has no room
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { noted = $0 }
                 }
@@ -470,30 +473,37 @@ struct OneAtATime: View {
     private var wodIds: [Int] { wods.compactMap { if case .wod(let id) = $0.item { id } else { nil } } }
 
     /// The next exercise or WOD. Its drawing stands beside the words, and is left out before it would be cut.
-    @ViewBuilder private func next(_ after: NextUp, height: CGFloat, width: CGFloat) -> some View {
+    @ViewBuilder private func next(_ after: NextUp, height: CGFloat, width: CGFloat, nameSize: CGFloat) -> some View {
         switch after {
         case .lift(let id):
             if let lift = sheet.lift(id), let exercise = lift.draft.exercise {
-                // Too low to show anything, or large text: the words get the whole width
-                let isDrawn = !textSize.isAccessibilitySize && !exercise.custom && height >= 90
+                // Left out when it would be cut: too little room for it or for the words beside it, or large text
+                let isDrawn = !textSize.isAccessibilitySize && !exercise.custom && height >= max(90, worded)
+                let drawing = width * 0.4, lines = details(lift, exercise)
                 HStack(alignment: .bottom, spacing: 12) {
-                    nextName(exercise.name, details(lift, exercise), lines: isDrawn ? 4 : 2)
+                    nextName(exercise.name, lines, size: nameSize, lines: isDrawn ? 4 : 2)
                     // Its own drawing, moving: a new one for each exercise
-                    if isDrawn { MoveView(exercise: exercise, height: height).id(exercise.id).frame(width: width) }
+                    if isDrawn { MoveView(exercise: exercise, height: height).id(exercise.id).frame(width: drawing) }
+                }
+                // Measured apart, as they are beside a drawing: or leaving it out would make room for it again
+                .background(alignment: .topLeading) {
+                    nextName(exercise.name, lines, size: nameSize, lines: 4).frame(width: max(0, width - drawing - 12)).fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { worded = $0 }
+                        .hidden()
                 }
             }
         case .wod(let id):
-            if let wod = log.wod(id) { nextName(wod.name, [firstLines(wod.description)]) }
+            if let wod = log.wod(id) { nextName(wod.name, [firstLines(wod.description)], size: nameSize) }
         case .finish:
             Text("Every set is done.").foregroundStyle(Color.quietOnDark)
         }
     }
 
-    private func nextName(_ name: String, _ details: [String], lines: Int = 2) -> some View {
+    private func nextName(_ name: String, _ details: [String], size: CGFloat, lines: Int = 2) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Next").foregroundStyle(Color.quietOnDark)
-            Text(name).font(.system(size: nameSize * 1.25, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.4)
-            ForEach(details, id: \.self) { Text($0).foregroundStyle($0.hasPrefix("Last") ? Color.quietOnDark : .white).lineLimit(lines) }
+            Text(name).font(.system(size: size, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.4)
+            ForEach(details, id: \.self) { Text($0).foregroundStyle($0.hasPrefix("Last") ? Color.quietOnDark : .white).lineLimit(lines).fixedSize(horizontal: false, vertical: true) } // never cut to make room
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -546,7 +556,7 @@ struct OneAtATime: View {
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens the result to change it")
                 }
-                if isEmpty { Text("Nothing in this session yet.").foregroundStyle(Color.quietOnDark) } else { next(after, height: 0, width: 0) }
+                if isEmpty { Text("Nothing in this session yet.").foregroundStyle(Color.quietOnDark) } else { next(after, height: 0, width: 0, nameSize: nameSize * 1.25) }
                 UnsentNote(session: session.id).font(.footnote) // last: nothing moves when it comes
             }
             .padding(.horizontal, 20)
@@ -651,9 +661,12 @@ private struct SessionMarks: View {
 private struct GoodLift: View {
     @State private var isFelt = false
     let size: CGFloat
+    /// The words beside the lights instead of under them.
+    var isRow = false
 
     var body: some View {
-        VStack(spacing: size * 0.35) {
+        let layout = isRow ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: size * 0.35))
+        layout {
             ThreeLights(size: size)
             Text("Good lift. A new best").font(.system(size: max(20, size * 0.8), weight: .semibold).width(.condensed))
         }
