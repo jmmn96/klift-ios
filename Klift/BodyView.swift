@@ -140,7 +140,7 @@ struct MuscleMapView: View {
                 row(muscle, work).id(muscle.id)
                 if selected == muscle {
                     ForEach(work.sources[muscle] ?? []) { source in
-                        InfoRow(title: source.name, detail: (source.kind.label.map { $0 + " · " } ?? "") + (source.isPrimary ? "Primary" : "Secondary, counted half"), value: sets(source.sets))
+                        SourceRow(source: source, detail: (source.kind.label.map { $0 + " · " } ?? "") + (source.isPrimary ? "Primary" : "Secondary, counted half"))
                             .padding(.leading, 16)
                     }
                     NavigationLink("Weeks and exercises for \(muscle.name.lowercased())", value: Route.muscle(muscle)).padding(.leading, 16)
@@ -154,7 +154,7 @@ struct MuscleMapView: View {
     }
 
     private func row(_ muscle: Muscle, _ work: MuscleWork) -> some View {
-        let count = work.sets[muscle] ?? 0, amount = "\(sets(count)) \(count == 1 ? "set" : "sets")", isOpen = selected == muscle
+        let count = work.sets[muscle] ?? 0, amount = "\(setCount(count)) \(count == 1 ? "set" : "sets")", isOpen = selected == muscle
         return Button { withAnimation { selected = isOpen ? nil : muscle } } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -178,6 +178,4 @@ struct MuscleMapView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { withAnimation { selected = isOpen ? nil : muscle } }
     }
-
-    private func sets(_ value: Double) -> String { plain((value * 10).rounded() / 10) }
 }

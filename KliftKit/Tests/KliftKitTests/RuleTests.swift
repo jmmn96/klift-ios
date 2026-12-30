@@ -70,6 +70,7 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
         let work = MuscleWork(log, days: 7, until: noon)
         #expect(work.sets == [.quads: 2, .abs: 1])
         #expect(work.sources[.abs]?.first?.isPrimary == false)
+        #expect(work.sources[.quads]?.first?.exerciseId == 1) // a lift's row can open its page
         #expect(MuscleWork(log, days: 4, until: noon).ranked.isEmpty)
         #expect(MuscleWork(log, days: 4, until: noon).sets.isEmpty) // the 21st is 4 days before the 25th
         #expect(!MuscleWork(log, days: 5, until: noon).sets.isEmpty)
@@ -86,6 +87,7 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
         #expect(work.sets == [.quads: 9, .lats: 10.5, .abs: 4.5, .chest: 3])
         #expect(work.ranked == [.lats, .quads, .abs, .chest]) // most first, and none that did nothing
         #expect(work.sources[.lats]?.map(\.name) == ["Fran", "Class"] && work.sources[.lats]?.allSatisfy { $0.kind == .wod } == true)
+        #expect(work.sources[.lats]?.allSatisfy { $0.exerciseId == nil } == true)
         #expect(work.unmapped == ["Monday"])
         #expect(MuscleWork(log, session: UUID(uuidString: monday)!).sets == work.sets && MuscleWork(log, days: 4, until: noon).sets.isEmpty)
         #expect(DueMuscles(log, now: noon).muscles == [.chest, .abs])
@@ -107,6 +109,7 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
         let work = MuscleWork(week, days: 7, until: noon)
         #expect(work.ranked == [.calves, .quads, .glutes, .hamstrings] && abs((work.sets[.quads] ?? 0) - 7) < 0.001 && abs((work.sets[.glutes] ?? 0) - 3.5) < 0.001)
         #expect(work.sources[.quads]?.map(\.name) == ["Long run", "Tempo run", "Easy run"] && work.sources[.quads]?.first?.kind.label == "Run")
+        #expect(work.sources[.quads]?.allSatisfy { $0.exerciseId == nil } == true)
         let days = TrainingWeek(week, now: noon)
         #expect(days.groups.map(\.group) == [.legs] && days.groups[0].days == 3 && days.sets == 0 && days.days[1].groups == [.legs])
         #expect(DueMuscles(week, now: noon).muscles == [.glutes, .hamstrings, .calves]) // running alone is not enough work for the legs; three are named

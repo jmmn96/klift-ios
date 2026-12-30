@@ -23,6 +23,8 @@ public struct MuscleWork: Sendable {
         public internal(set) var sets: Double
         public let isPrimary: Bool
         public let kind: Kind
+        /// The lift whose page a row can open. Nil for a WOD or a run.
+        public let exerciseId: Int?
         public var id: String { "\(kind) \(name)" }
     }
 
@@ -75,7 +77,7 @@ public struct MuscleWork: Sendable {
             }
             for (keys, weight) in [(item.muscles.primaryMuscles, 1.0), (item.muscles.secondaryMuscles, 0.5)] {
                 for muscle in keys.compactMap(Muscle.init) {
-                    let source = Source(name: item.name, sets: item.sets * weight, isPrimary: weight == 1, kind: item.kind)
+                    let source = Source(name: item.name, sets: item.sets * weight, isPrimary: weight == 1, kind: item.kind, exerciseId: item.exerciseId)
                     sets[muscle, default: 0] += source.sets
                     if let i = sources[muscle]?.firstIndex(where: { $0.id == source.id }) {
                         sources[muscle]![i].sets += source.sets
@@ -96,6 +98,7 @@ struct Work {
     let sets: Double
     let muscles: WorkedMuscles
     let kind: MuscleWork.Kind
+    var exerciseId: Int?
 }
 
 extension Log {
@@ -120,7 +123,7 @@ extension Log {
         return entries.compactMap { entry in
             let exercise = known[entry.exercise.id] ?? entry.exercise
             let count = entry.sets.reduce(0.0) { $0 + ($1.isWarmup ? 0 : $1.side == nil ? 1 : 0.5) }
-            return count > 0 ? Work(name: exercise.name, day: entry.performedOn, sets: count, muscles: exercise.muscles, kind: .lift) : nil
+            return count > 0 ? Work(name: exercise.name, day: entry.performedOn, sets: count, muscles: exercise.muscles, kind: .lift, exerciseId: exercise.id) : nil
         } + results.map { Work(name: $0.title, day: $0.performedOn, sets: sets(of: $0), muscles: muscles(of: $0), kind: .wod) }
             + runs.map { Work(name: $0.name, day: $0.performedOn, sets: sets(of: $0), muscles: Self.runMuscles, kind: .run) }
     }
