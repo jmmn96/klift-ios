@@ -103,6 +103,7 @@ struct LiftDetailsSheet: View {
         NavigationStack {
             List {
                 Section { MoveView(exercise: exercise) }.listRowBackground(Color.rubber).listRowInsets(EdgeInsets())
+                Section { MuscleLines(muscles: exercise.muscles) }
                 if let log = model.log {
                     LiftDetails(exercise: exercise, last: log.session(session).flatMap { log.lastTime(exercise.id, before: $0) }, bests: log.bests[exercise.id])
                 }
