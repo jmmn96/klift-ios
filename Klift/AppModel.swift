@@ -213,6 +213,12 @@ final class AppModel: LiftActions {
         web = local ?? Self.server
         api = API(base: web, http: http, account: account)
         RestClock.shared.actions = self
+        #if DEBUG
+        // A UI test says which view of a session it wants, or that it wants to be asked (README.md: UI test)
+        if let look = ProcessInfo.processInfo.environment["KLIFT_SESSION_LOOK"] {
+            if look == "ask" { me.sessionLook = nil } else if let look = SessionLook(rawValue: look) { me.sessionLook = look }
+        }
+        #endif
         readSignIn() // at once, so a signed-in user never sees the sign-in screen flash by
     }
 
