@@ -4,5 +4,11 @@
 <dict>
 	<key>com.apple.developer.healthkit</key>
 	<true/>
+	<key>keychain-access-groups</key>
+	<array>
+		<!-- The first is where the tokens go: the app's own. The widgets only have the second -->
+		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+		<string>$(AppIdentifierPrefix)$(KLIFT_GLANCE_GROUP)</string>
+	</array>
 </dict>
 </plist>

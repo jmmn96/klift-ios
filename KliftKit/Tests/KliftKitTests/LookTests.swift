@@ -50,6 +50,33 @@ import Testing
         #expect(contrast(red, 0xffffff) >= 4.5)
     }
 
+    // MARK: Your colour (klift ADR 0067)
+
+    private let rubber = 0x15171b, mat = 0x24272d, chalk = 0xececE8
+
+    /// A shape needs 3:1, and so do large letters. On chalk a light colour gets a dark edge instead.
+    @Test(arguments: YourColour.allCases) func yourColourCanBeSeen(colour: YourColour) {
+        let hex = Int(colour.hex)
+        #expect(contrast(hex, rubber) >= 3)
+        #expect(contrast(hex, mat) >= 2.7)
+        #expect(contrast(hex, chalk) >= 3 || colour.isLight)
+        #expect(contrast(hex, colour.isLight ? rubber : 0xffffff) >= 4.5, "text on \(colour)")
+    }
+
+    @Test func yourColourIsNeverRed() {
+        for colour in YourColour.allCases {
+            let (red, green, blue) = (colour.hex >> 16 & 255, colour.hex >> 8 & 255, colour.hex & 255)
+            #expect(!(red > 180 && green < 90 && blue < 90))
+        }
+    }
+
+    @Test func yourLetter() throws {
+        #expect(Me(name: " álex ").letter == "Á")
+        #expect(Me(name: "  ").letter == nil)
+        let kept = try JSONDecoder().decode(Me.self, from: Data(#"{"name": "Alex", "colour": "a new one"}"#.utf8))
+        #expect(kept == Me(name: "Alex"))
+    }
+
     // MARK: The shared helpers. A screen that goes around them brings back the old red
 
     @Test func screensUseTheHelpers() throws {

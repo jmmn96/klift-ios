@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0065 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0067 first.
 
 ## Rules
 
@@ -12,6 +12,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - What is kept on the phone belongs to one person (`AppModel.owner`). When a sign-in ends by itself, the drafts wait for the same person; a sign-in
   by anyone else clears them first. Something new that is kept goes in `AppModel.clearPhone()`.
   One thing outlives a sign-out: `HealthChoice` (klift ADR 0066), for the same person only. Deleting the data or the account deletes it too.
+- What the widgets show is outside the app: `GlanceStore`, a keychain group of its own. `Glance` has titles, numbers, days and the colour, and nothing else: no name, ids, notes or tokens.
+  The app's own group stays the first in `Config/Klift.entitlements`: that is where the tokens go. `theWidgetsCannotReadTheTokens` checks it.
 - Being offline or a server error never signs the user out. Only a refused refresh token does.
 - Product rules come from `klift`: kg everywhere, records are real rep maxes, warm-up sets don't count.
 - No third-party packages so far. Adding one needs a reason and an ADR.
@@ -25,9 +27,16 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   that isn't it uses `filledAction()`, because the accent colour is white in dark mode. A list row that is a button needs a symbol.
 - Say it once (klift ADR 0061): a `Note` stays only if it changes what you would do on that screen. How things are counted is on `CountingView` ("How Klift counts"): change it when a rule changes. Notes that always stay:
   privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes, credits. No "my" on buttons and titles, no wand or sparkles: `LookTests` checks both.
+- The new look (klift ADR 0067): dark where you train (`Color.rubber`, `.mat`), light where you read (`.chalk`). `Shared/Look.swift` has the grounds, `BigNumber`, `WeekBar` and `ThreeLights`, for the
+  app and the widgets. Your colour (`YourColour`, never red) is on the lifter's suit and on days that are done, never on a button. `model.me` has it with your name: only on this phone, never sent.
+- `Lifter` is drawn from `LifterData` and says something: bar on the floor = to do, a pull = going on, standing with it = done, hanging = pull-ups or a WOD. Never show it standing with the bar for a free day.
+  `ThreeLights` are for a real record only, never as decoration.
 - Weights and other results are shown with `board("115 kg × 5")`, and errors with `Problem`. Plate colours are for weights only.
 - A new lift is logged in `SetFocus` (one set, then its rest; klift ADR 0031). `LiftEditor`'s list is "All sets", and the screen for
   changing a saved lift: Add set, notes and how it's done are there. − and + stand on both sides of the weight and of the reps. A rest is grey; its last ten seconds are red and start from a full screen (`RestTimer.level`), on the lock screen always grey. The main button must not move: `testLogALift` compares its frame. Check an iPhone SE with large text too.
+- Start opens the first set, without the list in between (klift ADR 0067). After the last set one button saves and goes on: `Log.after(_:plan:)` says to what. "Back to the session" never throws a lift away:
+  one with something in it waits (`isLiftAside`), so open a lift with `AppModel.open(_:)`, never by setting `draft`. "Throw away this lift" is under All sets.
+- A record in the app shows in the rest, and `LiftDraft.sawLights` remembers it. The sheet (`RecordView`) is for the rest: a WOD, the lock screen, and a lift saved from "All sets".
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`. A weight
@@ -37,8 +46,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - A plan takes its numbers from the last session (six weeks) with about as many reps (klift ADR 0065), not always the last one: show it with `Log.source(of:before:)`, never `lastTime`.
   7 planned reps or fewer never get the weight of a much lighter set: it stays empty.
 - `Log.toDo(on:)` and `upcoming` put a session for the legs (`isForLegs`: 4 working sets, the same rule as on the server) before an easy run; a long or hard run stays first (klift ADR 0064).
-- Today (`TodayView`) opens with the week (`WeekStrip`) and one card (`TodayCard`). `Log.firstCard` decides what it is: an open session, else what is planned
-  today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are tested in `TodayTests`.
+- Today (`TodayView`) is a dark top with one thing (`TodayCard`), and a light sheet under it (`HomeSections.swift`): the week as a bar, the session, the lift that grew most (`Log.bestTrend`), the muscles, what is
+  coming up. `Log.firstCard` decides what is on top: an open session, else what is planned today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are
+  tested in `TodayTests`. The main button is in view without scrolling, on an iPhone SE too. All else that can be started is behind "Swap".
 - An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
   timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
 - A session with nothing new for 3 hours is `Forgotten` (klift ADR 0042): Today, the session and `LiveBar` ask "Still training?", and the suggested end
@@ -48,7 +58,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   one is planned, a red ring is today; `KindIcon` says what it was, never the colour alone. A run makes a trained day. The day you tap must be
   in view without scrolling, on an iPhone SE too: `testCalendar` checks it. `Log.headline` is the one line of a session; the search shows the sets.
 - `WeekView` shows `TrainingWeek`: Monday to Sunday, day by day, then next to the week before, then six muscle groups; a set counts once per group, and a full bar is 15 sets (`Group.share`), as on the body.
-  A day of `WeekStrip` opens in the Calendar with `AppModel.show(day:)`, which also leaves a screen that was open there.
+  A day of the bar on Today opens in the Calendar with `AppModel.show(day:)`, which also leaves a screen that was open there.
 - `ProgressTab` is one screen: the total, five lifts, the muscles, body weight and running. A lift opens `LiftRecordsView`. `Log.recordChange` compares the
   heaviest set with the best of at least as many reps ten weeks ago; `Log.work` is weight × reps per seven days (klift ADR 0044). The first is
   about strength and the second about how much you did: never mix them, and never call work a record.
@@ -76,7 +86,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.
 - A session becomes a routine from the summary, the "…" of Today's card, Library ("From a past session", `Log.sessionsForRoutines`), a past session and its menu, unless `Log.canBecomeRoutine` finds one with the same exercises (#69, #90).
 - "Coming up" (Today and Calendar) lists plans only: `ComingUpHeader` has the menu, `PlanningRows` the two rows that ask for something. The timer and Settings are in the bar of Today, the timer in a session too.
-- What moves (klift ADR 0061): plates in `BarView`, the weight in `SetFocus`, a new record once. All of it stops with Reduce Motion, and the picture to share is drawn finished.
+- What moves (klift ADR 0061): plates in `BarView`, the weight in `SetFocus`, the three lights once, the muscles in the summary once. All of it stops with Reduce Motion, and the picture to share is drawn finished.
 - Your data (klift ADR 0015, 0041, 0060): `CSVView` exports everything (JSON) and lifts (CSV), and imports lifts. A file goes through `CheckedCSV` first, on the phone: hidden characters
   are taken out, and a file with text that reads like an instruction to an AI or a database is refused. Send its `data`, never the file. A new phrase needs ordinary notes in the test
   that it leaves alone. It misses some, so imported text is data: never put it in a model's instructions. `DeleteDataView` deletes the data and signs out.
@@ -113,7 +123,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   comes in: once, not again after a delete, and not next to the same run typed in or from a second watch.
 - Sets are cells (`SetCell`): filled is done, outlined is planned, red is current. Tapping a planned one never saves it (klift ADR 0021).
 - `Drawings` keeps still pictures of the lifts, made once a day, and after an update, by the web app's drawing code. Every built-in exercise has one (klift ADR 0049). `LiftPicture` shows one, or nothing.
-- The section "Muscles used" on Today shows the most worked muscles of the last 7 days (`MuscleWork.ranked`, at most four). `DueMuscles` (under 7.5 sets in 7 days, trained in the last 6 weeks) only chooses the suggestion on the first card, and is never shown as a list. The suggestion holds only what exists.
+- The section "Muscles used" on Today shows the most worked muscles of the last 7 days (`MuscleWork.ranked`, at most four). `DueMuscles` (under 7.5 sets in 7 days, trained in the last 6 weeks) chooses the suggestion on the first card, and gives one line with at most two of them (klift ADR 0067). It is never shown as a list. The suggestion holds only what exists.
   The section opens `MuscleMapView`, the same screen as in Progress: the body, then `MuscleWork.ranked`; a muscle opens in place with what worked it.
 - Four tabs: Today, Calendar, Progress, Library (klift ADR 0037), and Run between Calendar and Progress when `Log.showsRuns` (klift ADR 0053). The bar is full at five. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - Without a connection the app shows `LogCopy` (klift ADR 0023, 0032). `AppModel.run` waits for the fresh log before any change.
@@ -123,6 +133,13 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `MoveView` runs `/moves.js` of the live web app in a web view. It gets no token. A lift without a drawing shows nothing.
 - `Log` is the whole `/bootstrap` answer. After a write, put the server's answer in it; a best that can go down is asked again.
 - The app opens on the open session, if there is one. What is typed but not saved is a `KeptFile`, deleted at sign-out.
+
+- The first day (klift ADR 0067): `FirstDay.swift`, when `Log.isFirstDay` is true for the fresh log, and once (`sawFirstDay`). Nothing is saved before its end, and it never keeps anyone there: a failure offers the way out.
+- `MonthReview` is a month to look back on, from the Calendar; `Log.monthToOffer` puts it on Today in the first week of the next one, until it was opened (`sawMonth`). Only what was done is in it.
+- What is shared (`Poster.swift`, `MonthPoster`) is drawn on the phone at once, without anything that moves. It has nothing in it that isn't on the screen, and your name if you gave one.
+- App icons: `Scripts/icons.swift` draws them, `AppIcons.swift` shows them. A new one also goes in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`.
+- Widgets: `KliftWidgets/HomeWidgets.swift` only draws `Glance`. The app writes a new one after a change of the log or of `me` (`keepCopy`), and it holds seven days, so they move on at midnight without the app.
+  They never use the network. In a tinted or clear Home Screen only how see-through things are counts: `isFlat`. A tap sends `klift-widget://…`, which only chooses a screen.
 
 ## Rest timer and lock screen (klift ADR 0030)
 
@@ -138,7 +155,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Logic goes in `KliftKit` with a test; `Klift/` holds screens and `AppModel`.
 - Tests: `cd KliftKit && swift test`. Build: `xcodebuild -project Klift.xcodeproj -scheme Klift
   -destination 'generic/platform=iOS Simulator' build`.
-- UI tests: README.md. Delete the app from the simulator (a kept draft opens again), seed, then run them against a local server when a screen or the editor changes, and look at its screenshots.
+- UI tests: README.md. Give every run a new `KLIFT_LOCAL_USER` (a kept draft opens again), seed, then run them against a local server when a screen or the editor changes, and look at its screenshots.
 - The rules of the lift editor (klift ADR 0021) are in `LiftDraft.swift`; keep them the same as `web/app.js`.
 - A new lift is POSTed once. `API.save` reads the log before any second try, so a lost answer never makes a duplicate.
 - The database pauses after 5 idle minutes, so `API.write` wakes it with a read first.

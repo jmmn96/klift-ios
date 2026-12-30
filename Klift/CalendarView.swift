@@ -64,10 +64,13 @@ struct CalendarView: View {
                 if log.hasSchedule, day.day >= calendarDay(.now) { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
             }
         } else {
+            if month <= 0, shown.trainedDays > 0 { Section { NavigationLink("Look back on \(monthName(shown.month))", value: Route.month(month)) } }
             if month == 0, log.hasSchedule || log.gymWeek != nil { comingUp(log) }
             weeks(shown, log)
         }
     }
+
+    private func monthName(_ month: String) -> String { calendarDate(month + "-01")?.formatted(.dateTime.month(.wide)) ?? "" }
 
     /// The row of a day without anything.
     private static let nothing = UUID()
