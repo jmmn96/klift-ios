@@ -209,6 +209,7 @@ private struct StretchDonePage: View {
             }
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // or the answers above don't fit
         .disabled(model.isBusy)
         .padding(.horizontal, 20).padding(.vertical, 10)
         .background(Color.rubber)

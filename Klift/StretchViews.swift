@@ -376,7 +376,7 @@ private struct StretchFields: View {
     private func field(_ name: String, _ text: Binding<String>, _ last: Double?) -> some View {
         LabeledContent {
             HStack(spacing: 6) {
-                TextField("cm", text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().focused($typing, equals: name).accessibilityLabel("\(name), cm")
+                TextField("–", text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().focused($typing, equals: name).accessibilityLabel("\(name), cm")
                     .toolbar { if typing == name { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { typing = nil } } } }
                 Text("cm").foregroundStyle(Color.quiet).accessibilityHidden(true)
             }
@@ -406,8 +406,9 @@ struct StretchMeasureView: View {
                     StretchFields(draft: $draft, last: model.log?.checks(of: goal).last)
                     if goal == .toeTouch {
                         ViewThatFits {
-                            HStack { chips }
-                            VStack(alignment: .leading) { chips }
+                            HStack { chips(0..<4) }
+                            VStack(alignment: .leading) { HStack { chips(0..<2) }; HStack { chips(2..<4) } }
+                            VStack(alignment: .leading) { chips(0..<4) }
                         }
                         .buttonStyle(.bordered)
                     }
@@ -427,8 +428,8 @@ struct StretchMeasureView: View {
         .onAppear { model.problem = nil }
     }
 
-    private var chips: some View {
-        ForEach([("Knees", "45"), ("Mid-shin", "25"), ("Ankles", "10"), ("Floor", "0")], id: \.0) { name, cm in
+    private func chips(_ range: Range<Int>) -> some View {
+        ForEach([("Knees", "45"), ("Mid-shin", "25"), ("Ankles", "10"), ("Floor", "0")][range], id: \.0) { name, cm in
             Button { draft.cm = cm } label: { Text("\(name) \(cm)").font(.subheadline).lineLimit(1).fixedSize() }
         }
     }

@@ -64,9 +64,9 @@ const FLOOR = { py: 4, hd: 0 };
 const POSES = {
   calf: () => side({ hx: -14, hy: 79, torso: 72, nx: -62, heel: 0, fx: 16, fheel: 0, px: 41, py: 122, hd: 84, qx: 41, qy: 128, side: 1, flex: .7, head: 6 }, () => [wall(45)]),
   strap: () => side({ sx: -50, sy: 12.5, torso: 180, head: -80, ta: 76, sa: 76, fo: 160, tb: -2, sb: -2, fb: 84, px: -16, py: 50, hd: 60, side: -1 }, () => [], j => [strap(add(j.hand, 60, 4), add(add(j.ball, 160, 5), 70, 3.6), add(add(j.ball, -20, 9), 70, 3.6))]),
-  soft_fold: () => side({ hx: -21, hy: 75, torso: -28, nx: 0, heel: 0, head: 134, px: 33, py: 14, hd: -86, side: -1, flex: .4 }),
+  soft_fold: () => side({ hx: -21, hy: 75, torso: -28, nx: 0, heel: 0, head: 84, px: 33, py: 14, hd: -86, side: -1, flex: .4 }),
   heel_up: () => side({ hx: -8, hy: 93, torso: 38, ax: 64, ay: 49, fo: 72, fx: -8, fheel: 0, px: 46, py: 78, hd: -40, head: 44, side: -1, flex: .5 }, () => [box(48, 40, 46, 40)]),
-  fold: () => side({ hx: -13, hy: 93.5, torso: -47, nx: 0, heel: 0, head: 150, px: 24, py: 6, hd: -20, side: -1, flex: .4 }),
+  fold: () => side({ hx: -13, hy: 93.5, torso: -47, nx: 0, heel: 0, head: 100, px: 24, py: 6, hd: -20, side: -1, flex: .4 }),
   down_dog: () => side({ hx: -16, hy: 83, torso: -46, nx: -61, heel: 6, head: 138, px: 58, ...FLOOR, flex: .4 }),
   seated_fold: () => side({ hx: 0, hy: 12, torso: 30, ta: -1, sa: -2, fo: 86, px: 84, py: 20, hd: 40, head: 58, side: -1, flex: .5 }),
   lunge: () => side({ hx: 2, hy: 41, torso: 94, ta: 233, sa: 180, fo: 182, fx: 42, fheel: 0, px: 32, py: 56, hd: -10, head: 0, flex: .8 }),
@@ -79,7 +79,7 @@ const POSES = {
   side_lunge: () => face({ hip: [24, 46], top: [18, 90], knee: [[-20, 26], [50, 45]], ankle: [[-61, 9], [46, 8]], toes: [[0, 90], [0, 90]], elbow: [[-9, 68], [44, 66]], hand: [[8, 58], [28, 57]] }),
   straddle: () => face({ hip: [0, 13], top: [0, 48], knee: [38, 13], ankle: [78, 10], toes: [0, 90], elbow: [27, 27], hand: [15, 11], headAt: [0, 66] }),
   middle_split: () => face({ hip: [0, 17], top: [0, 63], knee: [43, 13], ankle: [84, 9], toes: [0, 90], elbow: [23, 37], hand: [16, 11] }),
-  child: () => side({ hx: -27, hy: 29, torso: -9, ta: -28, sa: 180, fo: 182, head: 97, px: 76, ...FLOOR, side: -1, flex: .4 }),
+  child: () => side({ hx: -27, hy: 29, torso: -9, ta: -28, sa: 180, fo: 182, head: 60, px: 76, ...FLOOR, side: -1, flex: .4 }),
   chest: () => side({ hx: 1, hy: 94.6, torso: 90, nx: 2, heel: 0, fx: 2, fheel: 0, px: -48, py: 142, hd: 176, side: -1, flex: .4, elbow2: -84, fore2: -76, head: -4 }, () => [wall(-60)]),
   quad: () => side({ hx: 1, hy: 94.6, torso: 90, ta: -94, sa: 116, fo: 205, fx: 0, fheel: 0, px: -24, py: 94, hd: 200, side: -1, flex: .8, qx: 42, qy: 132, head: 0 }, () => [wall(46)]),
 };
