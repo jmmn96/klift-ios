@@ -166,6 +166,31 @@ public struct SessionSheet: Codable, Equatable, Sendable {
         return (lifts[(i + 1)...] + lifts[..<i]).first { !$0.isComplete }?.id
     }
 
+    // MARK: One set at a time (klift ADR 0072)
+
+    /// The lift to open with: the one you are at while it has sets to do, else where the next set is. All done: the one you were at.
+    public var opening: UUID? {
+        let at = touched.flatMap(lift)
+        if let at, !at.isComplete { return at.id }
+        return current?.lift.id ?? at?.id ?? lifts.last?.id
+    }
+
+    /// The lift on screen. The view holds on to one, so that a finished lift stays until you go on; one that is gone is let go.
+    public func shown(_ held: UUID?) -> Lift? { held.flatMap(lift) ?? opening.flatMap(lift) }
+
+    /// What comes after a finished lift: a lift with sets to do, then a WOD of the plan.
+    public func next(after id: UUID?, wods: [Int] = []) -> NextUp {
+        if let lift = id.flatMap(unfinished(after:)) ?? lifts.first(where: { $0.id != id && !$0.isComplete })?.id { return .lift(lift) }
+        return wods.first.map(NextUp.wod) ?? .finish
+    }
+
+    /// The whole session at a glance: the lifts, then the WODs, those with a result first. `results` and `wods` are their names.
+    public func marks(results: [String] = [], wods: [String] = []) -> [SessionMark] {
+        lifts.map { SessionMark(id: $0.id.uuidString, name: $0.draft.exercise?.name ?? "", lift: $0.id, sets: $0.draft.sets.map(\.isDone)) }
+            + results.enumerated().map { SessionMark(id: "result \($0.offset)", name: $0.element, lift: nil, sets: [true]) }
+            + wods.enumerated().map { SessionMark(id: "wod \($0.offset)", name: $0.element, lift: nil, sets: [false]) }
+    }
+
     /// The lifts the server should get now: done, or left for another one, or on the server already. `queued` are on their way.
     public func toSend(all: Bool = false, queued: Set<UUID> = []) -> [Lift] {
         lifts.filter { lift in
@@ -190,6 +215,20 @@ public struct SessionSheet: Codable, Equatable, Sendable {
         guard let lift = current?.lift, let exercise = lift.draft.exercise else { return nil }
         return lift.draft.status(rest: rest(exercise))
     }
+}
+
+public enum NextUp: Equatable, Sendable {
+    case lift(UUID), wod(Int), finish
+}
+
+/// One lift or WOD at the top of the one-set view, with a line for each set.
+public struct SessionMark: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    /// The lift it opens. Nil for a WOD.
+    public let lift: UUID?
+    /// One for each set: is it done?
+    public let sets: [Bool]
 }
 
 extension DraftSet {

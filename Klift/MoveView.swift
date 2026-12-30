@@ -17,7 +17,11 @@ struct MoveView: View {
             Drawing(name: exercise.name, web: model.web, hasDrawing: $hasDrawing)
                 .frame(height: height)
                 .opacity(hasDrawing == true ? 1 : 0)
-                .overlay { if hasDrawing == nil { ProgressView().tint(.white) } }
+                .overlay { // the still picture until it moves: at the gym that can take a while
+                    if hasDrawing == nil {
+                        if let still = Drawings.shared.pictures[exercise.name] { Image(uiImage: still).resizable().scaledToFit().accessibilityHidden(true) } else { ProgressView().tint(.white) }
+                    }
+                }
                 .accessibilityElement()
                 .accessibilityLabel("\(exercise.name): a moving drawing of the lift")
         }

@@ -179,6 +179,27 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         }
     }
 
+    /// One rep more or less, or five seconds. Like −/+ on the weight, it does not count as doing the set.
+    public mutating func nudgeReps(_ id: UUID, by steps: Int) {
+        let reps = exercise?.timed == true ? steps * Self.secondsStep : steps
+        change(id) { $0.reps = String(max(1, Int((parseNumber($0.reps) ?? 0).rounded()) + reps)) }
+    }
+
+    /// How hard a set was. The same value again takes it away. It does not count as doing the set.
+    public mutating func rate(_ id: UUID, rpe: Double) {
+        change(id) { $0.rpe = parseNumber($0.rpe) == rpe ? "" : plain(rpe) }
+    }
+
+    public static let secondsStep = 5
+
+    /// What a set still needs before it can be ticked. The list has a field for it; one set at a time says it instead.
+    public func missing(_ id: UUID) -> String? {
+        guard let exercise, let set = sets.first(where: { $0.id == id }) else { return nil }
+        if (parseNumber(set.reps) ?? 0) < 0.5 { return "Add the \(exercise.countName) first" }
+        if set.isSuggested, set.weight.isEmpty, exercise.step != nil { return "Add the weight first" }
+        return nil
+    }
+
     public mutating func toggleDone(_ id: UUID) { change(id) { $0.isDone.toggle() } }
     /// The first set that is not ticked, with its number.
     public var next: (number: Int, set: DraftSet)? {

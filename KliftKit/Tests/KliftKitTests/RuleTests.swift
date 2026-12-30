@@ -208,6 +208,14 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
     }
 }
 
+@Suite struct BarChangeTests {
+    @Test func saysWhatToChangeOnTheBar() {
+        #expect(weightChange(from: 100, to: 102.5, isBarbell: true) == "1.25 kg more on each side")
+        #expect(weightChange(from: 24, to: 20, isBarbell: false) == "4 kg less")
+        #expect(weightChange(from: 100, to: 100, isBarbell: true) == "Same weight")
+    }
+}
+
 @Suite struct DayTests {
     @Test func theWeekStartsOnMonday() {
         #expect(thisWeek(noon).first == "2026-12-21" && thisWeek(noon).last == "2026-12-27")

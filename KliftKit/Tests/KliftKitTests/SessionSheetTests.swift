@@ -195,4 +195,71 @@ extension SessionSheet {
         let sets = try FirstSet(new.exercises[0], weightKg: 102.5, reps: 5, day: "2026-12-18").lift(in: UUID(uuidString: id)!).setsToSave()
         #expect(sets == [LiftSet(weightKg: 102.5, reps: 5, rpe: nil, side: nil, isWarmup: false)])
     }
+
+    // MARK: One set at a time (klift ADR 0072)
+
+    @Test func theMarksAreTheWholeSession() throws {
+        var mine = sheet(try training())
+        mine.tick(0, 0)
+        let marks = mine.marks(results: ["Fran"], wods: ["Cindy"])
+        #expect(marks.map(\.name) == ["Back squat", "Pull-up", "Fran", "Cindy"])
+        #expect(marks.map(\.sets) == [[true, false, false], [false, false], [true], [false]])
+        #expect(marks.map(\.lift) == [mine.lifts[0].id, mine.lifts[1].id, nil, nil] && Set(marks.map(\.id)).count == 4)
+    }
+
+    @Test func theLiftOnScreen() throws {
+        var mine = sheet(try training())
+        let squat = mine.lifts[0].id, pull = mine.lifts[1].id
+        #expect(mine.opening == squat && mine.shown(nil)?.id == squat)
+        // The one you are at, while it has sets to do
+        mine.tick(1, 0)
+        #expect(mine.opening == pull)
+        // Done: the next set is in another lift, and a lift that is held stays
+        mine.tick(1, 1)
+        #expect(mine.opening == squat && mine.shown(pull)?.id == pull)
+        // A lift that is gone is let go
+        mine.remove(pull)
+        #expect(mine.shown(pull)?.id == squat)
+        // All done: the one you were at
+        mine = sheet(try training())
+        for set in 0..<2 { mine.tick(1, set) }
+        for set in 0..<3 { mine.tick(0, set) }
+        #expect(mine.current == nil && mine.opening == mine.lifts[0].id)
+        mine.remove(mine.lifts[0].id)
+        #expect(mine.opening == mine.lifts[0].id)
+        mine.remove(mine.lifts[0].id)
+        #expect(mine.opening == nil && mine.shown(nil) == nil && mine.marks().isEmpty)
+    }
+
+    @Test func whatComesAfterALift() throws {
+        var mine = sheet(try training())
+        let squat = mine.lifts[0].id, pull = mine.lifts[1].id
+        #expect(mine.next(after: squat, wods: [7]) == .lift(pull))
+        // Round to one that was skipped
+        for set in 0..<2 { mine.tick(1, set) }
+        #expect(mine.next(after: pull, wods: [7]) == .lift(squat))
+        for set in 0..<3 { mine.tick(0, set) }
+        #expect(mine.next(after: squat, wods: [7]) == .wod(7) && mine.next(after: squat) == .finish)
+        #expect(mine.next(after: nil, wods: [7]) == .wod(7))
+    }
+
+    @Test func repsAndEffortDoNotCountAsDoing() throws {
+        var mine = sheet(try training())
+        let lift = mine.lifts[0].id, set = mine.lifts[0].draft.sets[0].id
+        mine.edit(lift) { $0.nudgeReps(set, by: 1); $0.rate(set, rpe: 8.5) }
+        #expect(mine.lifts[0].draft.sets[0].reps == "6" && mine.lifts[0].draft.sets[0].rpe == "8.5" && mine.lifts[0].draft.countToSave == 0)
+        mine.edit(lift) { $0.rate(set, rpe: 8.5); $0.nudgeReps(set, by: -20) }
+        #expect(mine.lifts[0].draft.sets[0].rpe.isEmpty && mine.lifts[0].draft.sets[0].reps == "1")
+    }
+
+    @Test func saysWhatASetStillNeeds() throws {
+        let mine = sheet(try training(), [.lift(exercise: 1, lines: [PlannedSets(sets: 1, reps: 5, weightKg: nil, isWarmup: false)])])
+        var draft = mine.lifts[0].draft
+        let set = draft.sets[0].id
+        #expect(draft.missing(set) == "Add the weight first")
+        draft.type("100", in: .weight, of: set)
+        #expect(draft.missing(set) == nil)
+        draft.type("", in: .reps, of: set)
+        #expect(draft.missing(set) == "Add the reps first")
+    }
 }
