@@ -49,6 +49,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Today (`TodayView`) is a dark top with one thing (`TodayCard`), and a light sheet under it (`HomeSections.swift`): the week as a bar, the session, the lift that grew most (`Log.bestTrend`), the muscles, what is
   coming up. `Log.firstCard` decides what is on top: an open session, else what is planned today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are
   tested in `TodayTests`. The main button is in view without scrolling, on an iPhone SE too. All else that can be started is behind "Swap".
+  A planned CrossFit day has two ways in: the red "Log WOD", and "Log session" for a class with strength first (#121). The plan is done when there is a WOD, not a lift.
 - An open session is `LiveSession`: always dark, no tab bar, one red button for the next step. Elsewhere `LiveBar` leads back; a running rest
   timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
 - A session with nothing new for 3 hours is `Forgotten` (klift ADR 0042): Today, the session and `LiveBar` ask "Still training?", and the suggested end
