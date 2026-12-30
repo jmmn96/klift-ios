@@ -3,5 +3,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.jmmn96.klift
 MARKETING_VERSION = 0.1
 CURRENT_PROJECT_VERSION = 1
 KLIFT_API_HOST = klift.invalid
+// The keychain group that the app shares with its widgets
+KLIFT_GLANCE_GROUP = com.jmmn96.klift.glance
 
 #include? "Local.xcconfig"

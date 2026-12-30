@@ -6,7 +6,12 @@ import WidgetKit
 
 @main
 struct KliftWidgets: WidgetBundle {
-    var body: some Widget { GymActivity() }
+    var body: some Widget {
+        TodayWidget()
+        WeekWidget()
+        RaceWidget()
+        GymActivity()
+    }
 }
 
 /// The lift being logged and the rest, on the lock screen and in the Dynamic Island.

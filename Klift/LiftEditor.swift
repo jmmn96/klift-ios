@@ -19,7 +19,7 @@ struct LiftEditor: View {
             Group {
                 if let draft = model.draft, let exercise = draft.exercise, !isPicking {
                     if draft.entryId == nil, !showsAllSets {
-                        SetFocus(draft: draft, exercise: exercise) { isPicking = true }
+                        SetFocus(draft: draft, exercise: exercise) { isPicking = true }.id(lift(draft)) // the next lift starts as a new screen
                     } else {
                         form(draft, exercise)
                     }
@@ -31,19 +31,25 @@ struct LiftEditor: View {
                 }
             }
             .toolbar {
-                if let draft = model.draft, draft.exercise != nil, draft.entryId == nil, !isPicking {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(showsAllSets ? "One set" : "All sets") { showsAllSets.toggle() }
+                if let session = liveSession, !isPicking {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Back to the session", systemImage: "chevron.down") { model.leaveLift() }.labelStyle(.iconOnly).disabled(model.isBusy)
+                    }
+                    ToolbarItem(placement: .principal) {
+                        if let started = session.startedAt, !showsAllSets { SessionClock(started: started).font(.system(.title2, weight: .semibold).width(.condensed)).frame(minWidth: 90).multilineTextAlignment(.center).foregroundStyle(.white) }
+                    }
+                } else {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            if isPicking { isPicking = false } else if model.draft?.isDirty == true { isDiscarding = true } else { model.draft = nil }
+                        }
+                        .disabled(model.isBusy)
+                        .modifier(ThrowAway(isAsking: $isDiscarding))
                     }
                 }
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        if isPicking { isPicking = false } else if model.draft?.isDirty == true { isDiscarding = true } else { model.draft = nil }
-                    }
-                    .disabled(model.isBusy)
-                    .confirmationDialog("Throw away this lift?", isPresented: $isDiscarding, titleVisibility: .visible) {
-                        Button("Throw away", role: .destructive) { model.draft = nil }
-                        Button("Keep editing", role: .cancel) {}
+                if let draft = model.draft, draft.exercise != nil, draft.entryId == nil, !isPicking {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if showsAllSets { Button("One set") { showsAllSets = false } } else { Button("All sets", systemImage: "list.bullet") { showsAllSets = true }.labelStyle(.iconOnly) }
                     }
                 }
             }
@@ -51,6 +57,14 @@ struct LiftEditor: View {
         .onAppear { model.problem = nil }
         .sheet(isPresented: $showsDetails) { if let draft = model.draft, let exercise = draft.exercise { LiftDetailsSheet(exercise: exercise, session: draft.sessionId) } }
     }
+
+    /// A new lift in the session that is going on: then you can look at the session and come back.
+    private var liveSession: TrainingSession? {
+        guard let draft = model.draft, draft.entryId == nil, draft.exercise != nil, let session = model.openSession, session.id == draft.sessionId else { return nil }
+        return session
+    }
+
+    private func lift(_ draft: LiftDraft) -> Int { model.log?.entries(in: draft.sessionId).count ?? 0 }
 
     private func form(_ draft: LiftDraft, _ exercise: Exercise) -> some View {
         ScrollViewReader { scroll in
@@ -101,6 +115,7 @@ struct LiftEditor: View {
                 }
             }
             if draft.entryId == nil { Section { Button("How it's done, and your records", systemImage: "figure.strengthtraining.traditional") { showsDetails = true } } }
+            if liveSession != nil, draft.isDirty { Section { Button("Throw away this lift", role: .destructive) { isDiscarding = true }.modifier(ThrowAway(isAsking: $isDiscarding)) } }
             if draft.entryId != nil {
                 Section {
                     Button("Delete lift", role: .destructive) { isDeleting = true }
@@ -276,5 +291,17 @@ struct LiftEditor: View {
 
     private func text(_ id: UUID, _ field: DraftSet.Field) -> String {
         model.draft?.sets.first { $0.id == id }?[field] ?? ""
+    }
+}
+
+private struct ThrowAway: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var isAsking: Bool
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Throw away this lift?", isPresented: $isAsking, titleVisibility: .visible) {
+            Button("Throw away", role: .destructive) { model.draft = nil }
+            Button("Keep editing", role: .cancel) {}
+        }
     }
 }

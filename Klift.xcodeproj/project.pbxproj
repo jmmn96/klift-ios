@@ -337,6 +337,7 @@
 			baseConfigurationReferenceAnchor = A10000000000000000000005 /* Config */;
 			baseConfigurationReferenceRelativePath = Klift.xcconfig;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "IconChalk IconRed IconBlue IconYellow IconSteel";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/Klift.entitlements;
@@ -364,6 +365,7 @@
 			baseConfigurationReferenceAnchor = A10000000000000000000005 /* Config */;
 			baseConfigurationReferenceRelativePath = Klift.xcconfig;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "IconChalk IconRed IconBlue IconYellow IconSteel";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/Klift.entitlements;
@@ -416,6 +418,7 @@
 			baseConfigurationReferenceRelativePath = Klift.xcconfig;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
@@ -439,6 +442,7 @@
 			baseConfigurationReferenceRelativePath = Klift.xcconfig;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";

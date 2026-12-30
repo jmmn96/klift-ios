@@ -1,32 +1,38 @@
 import KliftKit
 import SwiftUI
 
-/// What you did, right after you finish (klift ADR 0037).
+/// What you did, right after you finish (klift ADR 0037, 0067): the muscles light up, then the records, each with a poster to share.
 struct SummaryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var textSize
-    @AppStorage("bar") private var bar = 20.0
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 50.0
+    @State private var isLit = false
+    @State private var isShort = false
     let summary: SessionSummary
     /// Opens the routine editor once this screen is gone.
     let onRoutine: () -> Void
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(summary.session.name) done").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                    Text(summary.session.when).foregroundStyle(Color.quiet)
+            VStack(alignment: .leading, spacing: isShort ? 14 : 20) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(summary.session.name) done").font(.system(size: isShort ? titleSize * 0.8 : titleSize, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                    if !worked.isEmpty { Text(worked).foregroundStyle(Color.quiet) }
                     if model.isWaiting { Text("Not saved yet. Klift keeps trying.").foregroundStyle(Color.quiet) }
                 }
-                figures
-                ForEach(Array(summary.records.enumerated()), id: \.element.id) { index, record in
-                    RecordBlock(record: record, bar: bar, showsBar: index == 0)
+                if let type = model.log?.settings.bodyType, !summary.groups.isEmpty, !textSize.isAccessibilitySize {
+                    HStack(spacing: 28) { ForEach([true, false], id: \.self) { BodyMap(isMale: type == "male", isFront: $0, work: summary.work) { _ in } } }
+                        .frame(height: isShort ? 190 : summary.records.count > 1 ? 230 : 290).frame(maxWidth: .infinity)
+                        .saturation(isLit ? 1 : 0).opacity(isLit ? 1 : 0.6) // what was worked turns red
+                        .allowsHitTesting(false).accessibilityHidden(true)
                 }
-                worked
+                figures
+                ForEach(summary.records) { RecordRow(record: $0) }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 32)
+            .padding(.top, isShort ? 16 : 28)
             .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -47,67 +53,55 @@ struct SummaryView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.rubber.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
-        .sensoryFeedback(.success, trigger: summary.id, condition: { _, _ in true })
-    }
-
-    private var figures: some View {
-        let items = [(summary.session.minutes.map(duration), "time"), (summary.sets > 0 ? "\(summary.sets)" : nil, summary.sets == 1 ? "working set" : "working sets"),
-                     (summary.lifts > 0 ? "\(summary.lifts)" : nil, summary.lifts == 1 ? "lift" : "lifts"), (summary.wods > 0 ? "\(summary.wods)" : nil, summary.wods == 1 ? "WOD" : "WODs")]
-        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return layout {
-            ForEach(items.filter { $0.0 != nil }, id: \.1) { value, name in
-                VStack(alignment: .leading, spacing: 0) {
-                    board(value ?? "", .largeTitle).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(name).font(.subheadline).foregroundStyle(Color.quiet)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-            }
+        .onGeometryChange(for: Bool.self) { $0.size.height < 700 } action: { isShort = $0 }
+        .sensoryFeedback(.success, trigger: isLit)
+        .task {
+            if !reducesMotion { try? await Task.sleep(for: .seconds(0.45)) } // the page comes up first
+            withAnimation(reducesMotion ? nil : .easeOut(duration: 0.9)) { isLit = true }
         }
     }
 
-    @ViewBuilder private var worked: some View {
-        let names = summary.groups.map { $0.name.lowercased() }.formatted(.list(type: .and)), day = "Training day \(summary.dayOfWeek) this week"
-        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 20))
-        layout {
-            if let type = model.log?.settings.bodyType, !summary.groups.isEmpty {
-                HStack(spacing: 10) { ForEach([true, false], id: \.self) { BodyMap(isMale: type == "male", isFront: $0, work: summary.work) { _ in } } }
-                    .frame(height: 170).allowsHitTesting(false).accessibilityHidden(true)
+    /// "Back, hamstrings and biceps"
+    private var worked: String {
+        let names = summary.groups.map { $0.name.lowercased() }.formatted(.list(type: .and))
+        return names.prefix(1).uppercased() + names.dropFirst()
+    }
+
+    private var figures: some View {
+        let day = NumberFormatter.localizedString(from: summary.dayOfWeek as NSNumber, number: .ordinal)
+        let items = [(summary.session.minutes.map(duration), "time"), (summary.sets > 0 ? "\(summary.sets)" : nil, summary.sets == 1 ? "set" : "sets"),
+                     (summary.wods > 0 ? "\(summary.wods)" : nil, summary.wods == 1 ? "WOD" : "WODs"), (summary.dayOfWeek > 0 ? day : nil, "day this week")]
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return VStack(alignment: .leading, spacing: isShort ? 12 : 18) {
+            layout {
+                ForEach(items.filter { $0.0 != nil }, id: \.1) { value, name in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(value ?? "").font(.system(size: isShort ? 36 : 46, weight: .semibold).width(.condensed)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                        Text(name).font(.subheadline).foregroundStyle(Color.quiet)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                if !names.isEmpty { Text(names.prefix(1).uppercased() + names.dropFirst()).font(.headline) }
-                Text(day).font(.subheadline).foregroundStyle(Color.quiet)
-            }
+            Rectangle().fill(.white).frame(height: 2)
         }
     }
 }
 
-private struct RecordBlock: View {
+private struct RecordRow: View {
     let record: Celebration
-    let bar: Double
-    let showsBar: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("New record: \(record.title)").font(.headline)
-                Spacer(minLength: 8)
-                if !record.gain.isEmpty { board(record.gain) }
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                ThreeLights(size: 16)
+                Text("\(record.title) \(record.big) \(record.unit)".trimmingCharacters(in: .whitespaces)).font(.system(.title, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(["A new best", record.since].filter { !$0.isEmpty }.joined(separator: ". ")).font(.subheadline).foregroundStyle(Color.quiet)
             }
-            if showsBar, let weight = record.barWeight, let load = PlateLoad(total: weight, bar: bar) { BarView(plates: load.plates) }
-            HStack {
-                board("\(record.big) \(record.unit)".trimmingCharacters(in: .whitespaces), .largeTitle)
-                Spacer(minLength: 8)
-                if let image = recordPicture(record, bar: bar) {
-                    ShareLink(item: image, preview: SharePreview("\(record.title): \(record.big) \(record.unit)", image: image)) {
-                        Image(systemName: "square.and.arrow.up").font(.headline).foregroundStyle(.white).frame(width: 48, height: 48).background(.white.opacity(0.14), in: .circle)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Share \(record.title)")
-                }
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("New record: \(record.title), \(record.big) \(record.unit)")
+            ShareRecord(record: record) { Image(systemName: "square.and.arrow.up").font(.headline).foregroundStyle(.white).frame(width: 52, height: 52).background(.white.opacity(0.14), in: .circle) }.buttonStyle(.plain)
         }
-        .padding(20)
-        .background(.white.opacity(0.08), in: .rect(cornerRadius: 28))
     }
 }

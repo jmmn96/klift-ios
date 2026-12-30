@@ -57,7 +57,7 @@ struct CalendarSpot: Equatable {
 }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case counting, session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
+enum Route: Hashable { case counting, month(Int), session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
 
 /// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037), and one for running for who runs with Klift (klift ADR 0053). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -73,10 +73,12 @@ struct RootView: View {
         Group {
             if model.log == nil {
                 LoadingView()
+            } else if model.isFirstDay {
+                FirstDayView()
             } else {
                 TabView(selection: $model.tab) {
                     Tab("Today", systemImage: "figure.strengthtraining.traditional", value: AppTab.today) {
-                        NavigationStack(path: $model.todayPath) { TodayView().routes(hasTools: true) }.modifier(RestInset())
+                        NavigationStack(path: $model.todayPath) { TodayView().routes() }.modifier(RestInset())
                     }
                     Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack(path: $model.calendarPath) { CalendarView().routes() }.modifier(RestInset()) }
                     if model.log?.showsRuns == true {
@@ -91,7 +93,7 @@ struct RootView: View {
             }
         }
         .foregroundStyle(Color.primary) // headings of lists too; a note under a list goes in `Note`
-        .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }) { LiftEditor() }
+        .fullScreenCover(isPresented: Binding { model.draft != nil && !model.isLiftAside } set: { if !$0 { model.leaveLift() } }, onDismiss: model.goOn) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         // Here and not on its row: iOS 26 makes a screen on a row again when a menu on it opens, which closes the menu and loses what you typed
         .sheet(item: $model.changingPlan) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }
@@ -107,6 +109,7 @@ struct RootView: View {
         .modifier(Celebrations())
         .task(id: model.log == nil || model.isCopy) { if let log = model.log, !model.isCopy { Drawings.shared.update(log.exercises, from: model.web) } }
         .task { if model.log == nil { await model.load() } }
+        .onOpenURL { model.open(widget: $0) }
         .onChange(of: model.log == nil ? nil : RaceAlerts.shared.opened, initial: true) { _, id in if let id { model.openRace(id) } }
     }
 }
@@ -150,26 +153,14 @@ private struct LoadingView: View {
 
 private struct Routes: ViewModifier {
     @Environment(AppModel.self) private var model
-    let hasTools: Bool
-    @State private var isShowingSettings = false
-    @State private var isShowingTimer = false
 
     func body(content: Content) -> some View {
         content
-            .toolbar {
-                if hasTools {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button("Timer", systemImage: "timer") { isShowingTimer = true }
-                        Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
-                    }
-                }
-            }
-            .sheet(isPresented: $isShowingSettings) { SettingsView() }
-            .sheet(isPresented: $isShowingTimer) { TimerView() }
             .refreshable { await model.load() }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .counting: CountingView()
+                case .month(let number): MonthView(number: number)
                 case .session(let id): SessionView(id: id)
                 case .exercise(let id): ExerciseView(id: id)
                 case .records(let id): LiftRecordsView(id: id)
@@ -194,6 +185,6 @@ private struct Routes: ViewModifier {
 }
 
 extension View {
-    /// What every tab's first screen has: pull to refresh and the screens it can open. Only Today has the timer and the settings.
-    func routes(hasTools: Bool = false) -> some View { modifier(Routes(hasTools: hasTools)) }
+    /// What every tab's first screen has: pull to refresh and the screens it can open.
+    func routes() -> some View { modifier(Routes()) }
 }

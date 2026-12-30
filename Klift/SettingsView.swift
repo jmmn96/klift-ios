@@ -6,10 +6,16 @@ struct SettingsView: View {
     @AppStorage("bar") private var bar = 20.0
     @State private var isSigningOut = false
     @State private var isChangingHelp = false
+    @FocusState private var isTyping: Bool
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    YourColours().padding(.vertical, 4)
+                    YourName(isTyping: $isTyping).padding(.vertical, 4)
+                } header: { Text("You") } footer: { Note { Text("Your lifter and the days you trained have your colour. Both stay on this iPhone, and signing out deletes them.") } }
+                Section("App icon") { AppIcons() }
                 Section {
                     Picker("Bar weight", selection: $bar) { ForEach([20.0, 15, 10], id: \.self) { Text("\(Int($0)) kg").tag($0) } }
                 }

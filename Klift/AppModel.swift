@@ -2,6 +2,7 @@ import AuthenticationServices
 import KliftKit
 import SwiftUI
 import UIKit
+import WidgetKit
 
 @Observable
 final class AppModel: LiftActions {
@@ -34,6 +35,14 @@ final class AppModel: LiftActions {
     var checkedIn = (try? KeptFile<CheckedIn>("checked-in").load()) ?? CheckedIn() {
         didSet { if checkedIn != oldValue { try? checkedInFile.save(checkedIn) } }
     }
+    /// Your colour and what Klift calls you. Only on this phone: never send them (klift ADR 0067).
+    var me = (try? KeptFile<Me>("me").load()) ?? Me() {
+        didSet {
+            guard me != oldValue else { return }
+            try? meFile.save(me)
+            keepCopy() // the widgets have your colour
+        }
+    }
     /// A new record to show, once the screen it was saved from has closed.
     var celebration: Celebration?
     /// Shown once, right after a session is finished.
@@ -59,10 +68,16 @@ final class AppModel: LiftActions {
     /// The set to open the editor on, when one was tapped.
     var firstSet: Int?
 
+    /// You went back to the session with sets of a lift done but not saved: it waits there (klift ADR 0067).
+    var isLiftAside = false
+    /// What follows a saved lift that can't open before its screen is gone.
+    private var following: AfterLift?
+
     /// The lift in the editor. Every change is kept on the phone, so closing the app loses nothing.
     var draft: LiftDraft? {
         didSet {
             guard draft != oldValue else { return }
+            if draft == nil { isLiftAside = false }
             try? drafts.save(draft)
             RestClock.shared.show(status(of: draft))
         }
@@ -144,6 +159,7 @@ final class AppModel: LiftActions {
     private let raceFile = KeptFile<RaceList>("races")
     private let healthFile = KeptFile<HealthChoice>("health-choice")
     private let checkedInFile = KeptFile<CheckedIn>("checked-in")
+    private let meFile = KeptFile<Me>("me")
     private let reminderFile = KeptFile<[RaceReminder]>("race-reminders")
 
     init() {
@@ -195,6 +211,7 @@ final class AppModel: LiftActions {
                 owner = user
             }
             isSignedIn = saved != nil
+            if saved == nil { try? clearWidgets() } // the Keychain outlives an app that was deleted
         } catch let error as KeychainError where error.isLocked {} catch { isSignedIn = false }
     }
 
@@ -270,6 +287,7 @@ final class AppModel: LiftActions {
 
     /// Everything that belongs to one person. Something new that is kept on the phone goes here too.
     private func clearPhone() throws {
+        me = Me() // first: a change of it starts a new copy, which must not come after this
         stopWaiting()
         try drafts.save(nil)
         try plans.save(nil)
@@ -282,8 +300,10 @@ final class AppModel: LiftActions {
         try reminderFile.save(nil)
         checkedIn = CheckedIn()
         try checkedInFile.save(nil)
+        try meFile.save(nil)
         try healthFile.save(nil)
         try copies.clear()
+        try clearWidgets()
         (raceReminders, raceList, racesAskedOn) = ([], nil, nil)
         RaceAlerts.shared.clear()
         (unsent, isWaiting, wentOn, plan) = ([], false, [:], nil)
@@ -291,7 +311,7 @@ final class AppModel: LiftActions {
         wodReading?.cancel()
         (readingWod, unreadableWod) = (nil, nil)
         (readsHealth, readsSleep, hasAnsweredHealth, healthNote) = (false, false, false, nil)
-        for key in ["readsHealth", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["readsHealth", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport", "sawFirstDay", "sawMonth"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
         RestClock.shared.show(nil)
     }
@@ -308,9 +328,10 @@ final class AppModel: LiftActions {
         (log, todayPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .today, false, false, nil)
         (calendar, calendarPath, run, runPath) = (CalendarSpot(), [], RunSpot(), [])
         try? copies.clear()
+        try? clearWidgets()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
-        (summary, changingPlan, isMakingRoutine) = (nil, nil, false)
+        (summary, changingPlan, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, false, false, nil)
         (moving, moved) = ([:], nil)
     }
 
@@ -348,6 +369,7 @@ final class AppModel: LiftActions {
             try Task.checkCancellation() // signed out meanwhile
             self.isCopy = false // first: the copy on the phone is written when the log changes, but never from a copy
             if self.log == nil { _ = try self.open(fresh, isCopy: false) } else { self.log = fresh }
+            if fresh.isFirstDay, !UserDefaults.standard.bool(forKey: "sawFirstDay") { self.isFirstDay = true }
         }
         refreshing = task
         defer { (refreshing, isRefreshing) = (nil, false) }
@@ -387,9 +409,29 @@ final class AppModel: LiftActions {
     private func keepCopy() {
         copying?.cancel()
         guard let log, !isCopy else { return }
-        copying = Task.detached { [copies] in
+        copying = Task.detached { [copies, me, wentOn] in
             try? await Task.sleep(for: .seconds(0.8))
             if !Task.isCancelled { try? copies.save(log) }
+            let glance = Glance(log, me: me, now: .now, wentOn: wentOn)
+            guard let store = GlanceStore(), (try? store.load()) != glance, !Task.isCancelled else { return } // the check is last: a sign-out empties it
+            try? store.save(glance)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    /// Nothing of you stays on the Home Screen after signing out.
+    private func clearWidgets() throws {
+        try GlanceStore()?.save(nil)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// A widget was tapped. It only says which screen to show.
+    func open(widget url: URL) {
+        guard url.scheme == "klift-widget", log != nil, !isFirstDay else { return }
+        switch url.host() {
+        case "week": (tab, todayPath) = (.today, [.week(0)])
+        case "race" where log?.showsRuns == true: (tab, runPath, run.part) = (.run, [], .races)
+        default: (tab, todayPath) = (.today, openSession.map { [.session($0.id)] } ?? [])
         }
     }
 
@@ -405,6 +447,9 @@ final class AppModel: LiftActions {
         now = Self.clock
         wentOn = [session.id: now]
     }
+
+    /// The screen of the open session shows: it has the rest itself.
+    var isOnSession: Bool { tab == .today && openSession.map { todayPath.last == .session($0.id) } == true }
 
     /// A session is open, and this is neither its screen nor the first one, which has a card for it.
     var isAwayFromSession: Bool { openSession != nil && !(tab == .today && (todayPath.isEmpty || todayPath.last == openSession.map { .session($0.id) })) }
@@ -426,21 +471,57 @@ final class AppModel: LiftActions {
     @discardableResult
     func startSession(title: String, on day: String? = nil, plan items: [PlanItem] = []) async -> Bool {
         await run {
-            let known = Set(self.log?.sessions.map(\.id) ?? [])
-            let session: TrainingSession
-            do {
-                session = try await self.api.startSession(title: title, on: day)
-            } catch KliftError.notConfirmed {
-                // It may have been made all the same: look before anyone makes a second one.
-                let fresh = try await self.freshLog()
-                self.log = fresh
-                guard let made = fresh.latestSessions.first(where: { !known.contains($0.id) }) else { throw KliftError.notConfirmed }
-                session = made
-            }
+            let session = try await self.make(title, on: day)
             self.log?.put(session)
             if !items.isEmpty { self.plan = Plan(sessionId: session.id, items: items) }
             self.show(session.id)
+            // Straight to the first set. A WOD first: its result is for when it is done, so the session shows
+            if let first = self.steps(of: session.id).first, case .lift = first.item, session.isOpen(at: Self.clock) { self.begin(first, in: session) }
         }
+    }
+
+    private func make(_ title: String, on day: String?) async throws -> TrainingSession {
+        let known = Set(log?.sessions.map(\.id) ?? [])
+        do {
+            return try await api.startSession(title: title, on: day)
+        } catch KliftError.notConfirmed {
+            // It may have been made all the same: look before anyone makes a second one.
+            let fresh = try await freshLog()
+            log = fresh
+            guard let made = fresh.latestSessions.first(where: { !known.contains($0.id) }) else { throw KliftError.notConfirmed }
+            return made
+        }
+    }
+
+    // MARK: The first day (klift ADR 0067)
+
+    /// Asked once, and only with the fresh log: a copy could be of before you logged something.
+    private(set) var isFirstDay = false
+    private var firstLift: LiftDraft?
+
+    func leaveFirstDay() {
+        UserDefaults.standard.set(true, forKey: "sawFirstDay")
+        (isFirstDay, firstLift, problem) = (false, nil, nil)
+    }
+
+    /// Saves the answers. After a failure it goes on where it was: what arrived is not sent again.
+    func finishFirstDay(level: HelpLevel?, set: FirstSet?) async {
+        let isDone = await run {
+            if let level, self.log?.profile == nil {
+                let saved = try await self.api.save(TrainingProfile(level: level))
+                self.log?.profile = saved
+            }
+            guard let set else { return }
+            if self.firstLift == nil {
+                let session = try await self.make("", on: set.day)
+                self.log?.put(session)
+                self.firstLift = set.lift(in: session.id)
+            }
+            guard let lift = self.firstLift, let log = self.log else { return }
+            let entry = try await self.api.save(lift, in: log) { marked in await MainActor.run { self.firstLift = marked } }
+            self.log?.add(entry)
+        }
+        if isDone { leaveFirstDay() }
     }
 
     func repeatSession(_ session: TrainingSession) async {
@@ -470,12 +551,14 @@ final class AppModel: LiftActions {
 
     /// Done at once on this phone, and sent when the server answers (klift ADR 0042).
     func finish(_ session: TrainingSession, at end: Date = .now) {
+        if hasLiftAside(in: session.id) { return isLiftAside = false } // its sets would be left out: save or throw them away first
         change(Unsent(finishing: session, at: end))
         summary = log.flatMap { SessionSummary(session.id, in: $0) }
     }
 
     func delete(_ session: TrainingSession) {
         guard let log else { return }
+        if draft?.sessionId == session.id { draft = nil }
         change(Unsent(deleting: session, in: log))
         if plan?.sessionId == session.id { plan = nil }
     }
@@ -667,9 +750,38 @@ final class AppModel: LiftActions {
         self.draft = draft
     }
 
-    func saveLift() async {
+    /// Sets of a lift are done here, not saved, and out of sight.
+    func hasLiftAside(in session: UUID) -> Bool { isLiftAside && draft?.sessionId == session }
+
+    /// Back to the session. A lift with something in it waits, one without is gone.
+    func leaveLift() { if draft?.isDirty == true { isLiftAside = true } else { draft = nil } }
+
+    /// Opens a lift, or the one that was still waiting: that one is never thrown away by opening another.
+    func open(_ new: LiftDraft) {
+        if draft?.isDirty == true { isLiftAside = false } else { (isLiftAside, draft) = (false, new) }
+    }
+
+    /// What follows the lift being logged.
+    var afterLift: AfterLift { draft.flatMap { log?.after($0, plan: plan) } ?? .back }
+    var marks: [SessionMark] { draft.flatMap { log?.marks(for: $0, plan: plan) } ?? [] }
+
+    /// Once the screen of the lift is gone: two at once don't show.
+    func goOn() {
+        guard let session = openSession, let following else { return }
+        self.following = nil
+        switch following {
+        case .next(let step): begin(step, in: session)
+        case .finish: finish(session)
+        case .back: break
+        }
+    }
+
+    /// `goesOn`: then the next lift of the plan opens, or after the last one the session is finished.
+    func saveLift(goesOn: Bool = false) async {
+        following = nil
         await run {
             guard let draft = self.draft, let log = self.log else { return }
+            let after = goesOn ? log.after(draft, plan: self.plan) : .back
             let entry = try await self.api.save(draft, in: log) { marked in
                 try await MainActor.run {
                     try self.drafts.save(marked)
@@ -677,13 +789,18 @@ final class AppModel: LiftActions {
                 }
             }
             if draft.entryId == nil {
-                self.celebration = Celebration(entry, before: self.log?.bests[entry.exercise.id])
+                if draft.sawLights != true { self.celebration = Celebration(entry, before: self.log?.bests[entry.exercise.id]) }
                 self.log?.add(entry)
             } else {
                 self.log?.put(entry)
                 await self.refreshBests([draft.exerciseBefore, entry.exercise.id])
             }
-            self.draft = nil
+            if case .next(let step) = after, let session = self.log?.session(draft.sessionId), let next = self.lift(of: step, in: session) {
+                self.draft = next // the screen stays, with the next lift on it
+            } else {
+                self.following = after == .back ? nil : after
+                self.draft = nil
+            }
         }
     }
 

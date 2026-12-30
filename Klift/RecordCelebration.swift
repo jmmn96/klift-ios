@@ -1,15 +1,16 @@
 import KliftKit
 import SwiftUI
 
-/// Shows a new record when the screen it was saved from has closed. One saved from the lock screen waits for the app.
+/// Shows a new record that had no three white lights yet: of a WOD, or of a lift saved from the lock screen or from "All sets" (klift ADR 0067). It waits
+/// until the screen it was saved from has closed.
 struct Celebrations: ViewModifier {
     @Environment(AppModel.self) private var model
     @State private var shown: Celebration?
 
     func body(content: Content) -> some View {
         content
-            .task(id: model.celebration) {
-                guard let new = model.celebration else { return }
+            .task(id: [model.celebration?.id.uuidString, model.draft == nil || model.isLiftAside ? "free" : nil]) {
+                guard let new = model.celebration, model.draft == nil || model.isLiftAside else { return }
                 try? await Task.sleep(for: .seconds(0.7)) // the editor slides away first
                 guard !Task.isCancelled else { return }
                 (shown, model.celebration) = (new, nil)
@@ -30,13 +31,7 @@ private struct RecordView: View {
         VStack(spacing: 20) {
             HStack {
                 Spacer()
-                if let image = recordPicture(record, bar: bar) {
-                    ShareLink(item: image, preview: SharePreview("\(record.title): \(record.big) \(record.unit)", image: image)) {
-                        Image(systemName: "square.and.arrow.up").font(.title3).frame(width: 44, height: 44).background(.white.opacity(0.16), in: .circle)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Share image")
-                }
+                ShareRecord(record: record) { Image(systemName: "square.and.arrow.up").font(.title3).frame(width: 44, height: 44).background(.white.opacity(0.16), in: .circle) }.buttonStyle(.plain)
             }
             Spacer(minLength: 0)
             RecordCard(record: record, bar: bar, loaded: loaded, isCounted: isCounted)
@@ -65,24 +60,16 @@ private struct RecordView: View {
     }
 }
 
-/// Drawn on the phone. It holds what the record card shows, and leaves the phone only through the share sheet.
-func recordPicture(_ record: Celebration, bar: Double) -> Image? {
-    let card = RecordCard(record: record, bar: bar).padding(40).frame(width: 360, height: 450).background(Color.rubber).foregroundStyle(.white).environment(\.colorScheme, .dark)
-    let renderer = ImageRenderer(content: card)
-    renderer.scale = 3
-    return renderer.uiImage.map(Image.init(uiImage:))
-}
-
 private struct RecordCard: View {
     let record: Celebration
     let bar: Double
-    /// The picture to share is always the finished one.
-    var loaded: Int?
-    var isCounted = true
+    let loaded: Int
+    let isCounted: Bool
 
     var body: some View {
         VStack(spacing: 10) {
-            Text("New record").font(.headline).foregroundStyle(.white.opacity(0.7))
+            ThreeLights(size: 38)
+            Text("New record").font(.headline).foregroundStyle(.white.opacity(0.7)).padding(.top, 6)
             Text(record.title).font(.title.weight(.semibold)).multilineTextAlignment(.center)
             if let weight = record.barWeight, let load = PlateLoad(total: weight, bar: bar) { BarView(plates: load.plates, loaded: loaded) }
             HStack(alignment: .firstTextBaseline, spacing: 8) {

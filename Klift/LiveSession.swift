@@ -39,7 +39,7 @@ struct LiveSession: View {
             if forgotten == nil {
                 Section {
                     HStack(spacing: 10) {
-                        if !model.isAdding(to: session) { Button("Add lift", systemImage: "plus") { model.draft = LiftDraft(sessionId: session.id) } }
+                        if !model.isAdding(to: session), !model.hasLiftAside(in: session.id) { Button("Add lift", systemImage: "plus") { model.open(LiftDraft(sessionId: session.id)) } }
                         Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }
                     }
                     .buttonStyle(QuietButton())
@@ -78,7 +78,8 @@ struct LiveSession: View {
     }
 
     private func header(_ steps: [Plan.Step]) -> some View {
-        let progress = log.progress(of: session, steps: steps)
+        var progress = log.progress(of: session, steps: steps)
+        if model.hasLiftAside(in: session.id) { progress.done += model.draft?.sets.count { $0.isDone && !$0.isWarmup } ?? 0 }
         return HStack(alignment: .lastTextBaseline) {
             VStack(alignment: .leading, spacing: 0) {
                 if let started = session.startedAt {
@@ -100,10 +101,12 @@ struct LiveSession: View {
 
     /// The next step of the plan. After the last one, finishing. Without a plan, one more lift: finishing is in the bar at the top.
     @ViewBuilder private func main(_ steps: [Plan.Step]) -> some View {
-        if let step = steps.first, let name = name(step) {
+        if model.hasLiftAside(in: session.id), let draft = model.draft, let name = draft.exercise?.name {
+            button("Back to \(name)", "Back to \(name), \(counted(draft.countToSave, "set")) not saved yet") { model.isLiftAside = false }
+        } else if let step = steps.first, let name = name(step) {
             button("Next: \(name)", "Log \(name)") { model.begin(step, in: session) }
         } else if model.isAdding(to: session) {
-            button("Add lift", "Add lift") { model.draft = LiftDraft(sessionId: session.id) }
+            button("Add lift", "Add lift") { model.open(LiftDraft(sessionId: session.id)) }
         } else {
             button("Finish session", "Finish session") { onFinish(.now) }
         }
@@ -128,20 +131,27 @@ extension AppModel {
     func isAdding(to session: TrainingSession) -> Bool { plan?.sessionId != session.id || plan?.items.isEmpty != false }
 
     /// The plan is done, or there is none.
-    func canFinishInBar(_ session: TrainingSession) -> Bool { forgotten(session) == nil && (isAdding(to: session) || !steps(of: session.id).isEmpty) }
+    func canFinishInBar(_ session: TrainingSession) -> Bool { !hasLiftAside(in: session.id) && forgotten(session) == nil && (isAdding(to: session) || !steps(of: session.id).isEmpty) }
 
     /// Opens logging for a step of the plan, on the set that was tapped. That does not mark it as done.
     func begin(_ step: Plan.Step, in session: TrainingSession, at set: Int? = nil) {
         switch step.item {
-        case .lift(let id, let lines):
-            guard let exercise = log?.exercise(id) else { return }
-            draft = LiftDraft(sessionId: session.id)
-            pick(exercise, planned: lines)
-            firstSet = set
+        case .lift:
+            guard let lift = lift(of: step, in: session) else { return }
+            if draft?.isDirty != true { firstSet = set }
+            open(lift)
         case .wod(let id):
             guard let wod = log?.wod(id) else { return }
             wodDraft = WodDraft(session: session, today: calendarDay(.now), wod: wod)
         }
+    }
+}
+
+extension AppModel {
+    /// A planned lift with its sets filled in.
+    func lift(of step: Plan.Step, in session: TrainingSession) -> LiftDraft? {
+        guard case .lift(let id, let lines) = step.item, let log, let exercise = log.exercise(id) else { return nil }
+        return log.planned(exercise, lines: lines, in: session)
     }
 }
 
@@ -156,7 +166,7 @@ struct DoneLift: View {
         }
     }
 
-    private func change() { if let session = entry.sessionId { model.draft = LiftDraft(editing: entry, in: session) } }
+    private func change() { if let session = entry.sessionId { model.open(LiftDraft(editing: entry, in: session)) } }
 }
 
 struct DoneWod: View {
