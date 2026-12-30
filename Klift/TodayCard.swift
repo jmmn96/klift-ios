@@ -67,7 +67,8 @@ struct TodayCard: View {
             heading(plan.body.name, ["Planned for today", notes].filter { !$0.isEmpty }.joined(separator: ". "))
             if plan.body.kind == .crossfit {
                 stage(number: nil, unit: "", notes: [], pose: .hang)
-                buttons("Log the WOD", "Log the WOD", plan) { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
+                // A class often starts with strength: that needs a session, and the WOD can go in it too (#121)
+                buttons("Log WOD", "Log WOD", plan, orSession: plan.body.name) { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
             } else if plan.body.kind == .other {
                 Image(systemName: plan.body.symbol).font(.system(size: figureSize * 0.7)).foregroundStyle(model.me.colour.color).accessibilityHidden(true)
                     .frame(maxWidth: .infinity).frame(height: figureSize * 1.2)
@@ -229,12 +230,19 @@ struct TodayCard: View {
         }
     }
 
-    private func buttons(_ title: String, _ label: String, _ plan: PlannedWorkout? = nil, _ action: @escaping () async -> Void) -> some View {
-        HStack(spacing: 10) {
-            Button { Task { await action() } } label: { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 42) }
-                .mainAction().buttonBorderShape(.capsule)
-                .accessibilityLabel(label)
-            more(plan, isRound: isLarge)
+    /// `orSession`: the name of a session you can start instead, next to the red button. With large text it goes under it. "Swap" is too wide next to two buttons.
+    private func buttons(_ title: String, _ label: String, _ plan: PlannedWorkout? = nil, orSession session: String? = nil, _ action: @escaping () async -> Void) -> some View {
+        let main = Button { Task { await action() } } label: { Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 42) }
+            .mainAction().buttonBorderShape(.capsule)
+            .accessibilityLabel(label)
+        let isStacked = session != nil && isLarge
+        return VStack(spacing: 10) {
+            if isStacked { main }
+            HStack(spacing: 10) {
+                if !isStacked { main }
+                if let session { Button("Log session") { Task { await model.startSession(title: session) } }.buttonStyle(QuietButton(height: 56)) }
+                more(plan, isRound: isLarge || session != nil)
+            }
         }
         .padding(.horizontal, 20).padding(.top, 16)
     }
