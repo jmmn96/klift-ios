@@ -16,7 +16,7 @@ struct MuscleView: View {
                 Section {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(plain((sets * 10).rounded() / 10)).font(.system(size: 64, weight: .semibold).width(.condensed)).monospacedDigit()
+                            Text(setCount(sets)).font(.system(size: 64, weight: .semibold).width(.condensed)).monospacedDigit()
                             Text("of \(Int(work.target)) sets in the last 7 days").foregroundStyle(Color.quiet)
                         }
                         .accessibilityElement(children: .combine)
@@ -35,7 +35,7 @@ struct MuscleView: View {
                     .padding(.vertical, 8)
                 }
                 Section("What worked it") {
-                    ForEach(work.sources[muscle] ?? []) { InfoRow(title: $0.name, detail: [$0.kind.label, $0.isPrimary ? nil : "Counted half"].compactMap(\.self).joined(separator: " · "), value: plain(($0.sets * 10).rounded() / 10)) }
+                    ForEach(work.sources[muscle] ?? []) { SourceRow(source: $0, detail: [$0.kind.label, $0.isPrimary ? nil : "Counted half"].compactMap(\.self).joined(separator: " · ")) }
                     if work.sources[muscle] == nil { Text("Nothing in the last 7 days").foregroundStyle(Color.quiet) }
                 }
                 Section("Exercises for it") {
@@ -51,3 +51,22 @@ struct MuscleView: View {
         }
     }
 }
+
+/// A lift, WOD or run that worked a muscle, with its sets. A lift opens its exercise; a WOD or a run has no page.
+struct SourceRow: View {
+    let source: MuscleWork.Source
+    let detail: String
+
+    var body: some View {
+        if let id = source.exerciseId {
+            NavigationLink(value: Route.exercise(id)) { row }
+        } else {
+            row
+        }
+    }
+
+    private var row: InfoRow { InfoRow(title: source.name, detail: detail, value: setCount(source.sets)) }
+}
+
+/// Sets with one decimal at most.
+func setCount(_ value: Double) -> String { plain((value * 10).rounded() / 10) }
