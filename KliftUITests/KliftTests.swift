@@ -4,6 +4,7 @@ import XCTest
 /// Taps through the app against a Klift server on this Mac (README.md: UI test). Skipped without one.
 final class KliftTests: XCTestCase {
     @MainActor private lazy var app = XCUIApplication()
+    private var isStarted = false
 
     @MainActor
     private func launch(showing first: XCUIElement? = nil) throws {
@@ -13,6 +14,11 @@ final class KliftTests: XCTestCase {
         // A new name for every test finds nothing of the test before it
         if app.launchEnvironment["KLIFT_LOCAL_USER"] == nil { app.launchEnvironment["KLIFT_LOCAL_USER"] = ProcessInfo.processInfo.environment["KLIFT_LOCAL_USER"] }
         app.launch()
+        if !isStarted { // iOS may have started it already, for a lift on the lock screen of the test before: then it doesn't get these settings
+            app.terminate()
+            app.launch()
+            isStarted = true
+        }
         XCTAssert((first ?? app.tabBars.buttons["Today"]).waitForExistence(timeout: 20))
     }
 
@@ -99,8 +105,8 @@ final class KliftTests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         openTab("Today")
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        openSettings()
+        XCTAssert(app.buttons["Export and import"].waitForExistence(timeout: 5) || app.swipeUpUntil(app.buttons["Export and import"]))
         shot("i settings")
         app.buttons["Export and import"].tap()
         XCTAssert(app.buttons["Export lifts"].waitForExistence(timeout: 5))
@@ -213,6 +219,7 @@ final class KliftTests: XCTestCase {
     /// On Today too, and other exercises for the same muscles (klift #136)
     @MainActor
     func testOtherExercises() throws {
+        app.launchArguments = ["-makerOneSided", "NO"] // the switch stays on this phone, and another test turns it on
         try launch()
         let make = app.buttons["Suggest a routine"]
         XCTAssert(button(startingWith: "Start ").waitForExistence(timeout: 5))
@@ -377,7 +384,7 @@ final class KliftTests: XCTestCase {
         var failed: [String] = [], faint: [String] = [], hidden: [String] = [], unknown: [String] = []
         func check(_ screen: String) throws {
             // iOS fades rows out as they slide under the see-through tab bar, from about 60 points above it
-            let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : .infinity
+            let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : app.frame.maxY // half a line below the edge can't be read either way
             // The same at the top, on a screen that was scrolled. Not for what belongs to the bar itself
             let top = app.navigationBars.firstMatch
             func slidesUnderTheTop(_ element: XCUIElement?) -> Bool {
@@ -420,8 +427,8 @@ final class KliftTests: XCTestCase {
         try check("One lift, below")
         app.navigationBars.buttons.firstMatch.tap()
         openTab("Today")
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        openSettings()
+        XCTAssert(app.buttons["Export and import"].waitForExistence(timeout: 5) || app.swipeUpUntil(app.buttons["Export and import"]))
         try check("Settings")
         app.buttons["Done"].firstMatch.tap()
         openTab("Today")
@@ -988,7 +995,7 @@ final class KliftTests: XCTestCase {
             app.launchEnvironment["KLIFT_LOCAL_USER"] = user
             app.launch()
             XCTAssert(app.navigationBars.buttons["Settings"].waitForExistence(timeout: 20))
-            app.navigationBars.buttons["Settings"].tap()
+            openSettings()
             XCTAssert(app.buttons["Pink"].waitForExistence(timeout: 5))
         }
         app.launchEnvironment["KLIFT_LOCAL_USER"] = "cat"
@@ -1217,24 +1224,24 @@ final class KliftTests: XCTestCase {
         }
         XCTAssert(ask.waitForNonExistence(timeout: 15))
 
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
         let runs = app.switches["Read runs from Apple Health"], night = app.switches["Use sleep in the check-in"]
-        XCTAssert(runs.waitForExistence(timeout: 5))
+        scrollTo(night)
         XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
         try signOut()
 
         open(as: me)
         XCTAssertFalse(ask.exists)
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(runs.waitForExistence(timeout: 5))
+        openSettings()
+        scrollTo(night)
         XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
         shot("3 the same person")
         try signOut()
 
         open(as: "someone-else")
         XCTAssert(ask.waitForExistence(timeout: 10))
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(runs.waitForExistence(timeout: 5))
+        openSettings()
+        scrollTo(night)
         XCTAssertEqual([runs.value as? String, night.value as? String], ["0", "0"])
         shot("4 someone else")
         app.navigationBars["Settings"].buttons["Done"].tap()
@@ -1266,8 +1273,8 @@ final class KliftTests: XCTestCase {
         start.tap() // it waits for the fresh log
         sleep(1)
         XCTAssertFalse(start.isEnabled)
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        openSettings()
+        XCTAssert(app.buttons["Export and import"].waitForExistence(timeout: 5) || app.swipeUpUntil(app.buttons["Export and import"]))
         scrollTo(app.buttons["Sign out"])
         app.buttons["Sign out"].tap()
         sleep(1)
@@ -1285,7 +1292,7 @@ final class KliftTests: XCTestCase {
     @MainActor
     func testDeleteAccountNeedsASignIn() async throws {
         try launch()
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
         scrollTo(app.buttons["Delete account"])
         shot("1 settings")
         app.buttons["Delete account"].tap()
@@ -1309,7 +1316,7 @@ final class KliftTests: XCTestCase {
     @MainActor
     func testDeleteEverything() async throws {
         func open() {
-            app.navigationBars.buttons["Settings"].tap()
+            openSettings()
             scrollTo(app.buttons["Delete all data"])
             app.buttons["Delete all data"].tap()
         }
@@ -1326,7 +1333,7 @@ final class KliftTests: XCTestCase {
         }
         try launch()
         sleep(3) // the copy is written a moment after the log came in
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
         scrollTo(app.buttons["Export and import"])
         shot("1 settings")
         app.buttons["Export and import"].tap()
@@ -1388,7 +1395,7 @@ final class KliftTests: XCTestCase {
         }
         try launch()
         let before = try await send("GET", "bootstrap")
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
         scrollTo(app.buttons["Export and import"])
         app.buttons["Export and import"].tap()
         XCTAssert(app.buttons["Export lifts"].waitForExistence(timeout: 5))
@@ -1573,8 +1580,7 @@ final class KliftTests: XCTestCase {
         // Another month, and a screen deeper: the next tap still ends on the day
         app.swipeDown() // with large text the month has moved up for the day, under the bar at the top
         app.buttons["Earlier month"].tap()
-        scrollTo(button(startingWith: "Details of the week"))
-        button(startingWith: "Details of the week").tap()
+        openTheWeek()
         XCTAssert(app.navigationBars["Your week"].waitForExistence(timeout: 5))
         openTab("Today")
         button(startingWith: name(other)).tap()
@@ -1676,8 +1682,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(button(containing: "done: Test day").exists)
         shot("3 earlier month")
         scrollTo(button(startingWith: "Test day"))
-        scrollTo(button(startingWith: "Details of the week"))
-        button(startingWith: "Details of the week").tap()
+        openTheWeek()
         XCTAssert(app.navigationBars["Your week"].waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'weeks ago'")).firstMatch.exists)
         shot("4 week")
@@ -1751,7 +1756,8 @@ final class KliftTests: XCTestCase {
 
         // Which day, for the run plan: more than one a day, and a question Klift can't answer itself
         openTab("Today")
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
+        scrollTo(button(startingWith: "Training"))
         button(startingWith: "Training").tap()
         button(startingWith: "Klift plans your runs").tap()
         choose(["Lifting", "Yoga"], on: "Tuesday")
@@ -1779,7 +1785,8 @@ final class KliftTests: XCTestCase {
             shot("A help card")
             app.buttons["Set up"].tap()
         } else {
-            app.navigationBars.buttons["Settings"].tap()
+            openSettings()
+            scrollTo(button(startingWith: "Training"))
             button(startingWith: "Training").tap()
         }
         XCTAssert(button(startingWith: "Weights only").waitForExistence(timeout: 5))
@@ -2038,8 +2045,8 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.navigationBars["How are you today?"].waitForNonExistence(timeout: 10))
         // The first card has the changed run
         scrollUpTo(app.buttons["Log this run"])
-        XCTAssert(app.staticTexts["Easy run"].waitForExistence(timeout: 5))
-        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '7' AND label CONTAINS 'km'")).firstMatch.exists)
+        XCTAssert(any(containing: "Easy run").waitForExistence(timeout: 5))
+        XCTAssert(any(containing: "7 km").exists)
         XCTAssertFalse(app.buttons["How are you today?"].exists) // answered (#111)
         shot("4 changed")
         // Also after the app was closed. "…" can still open it
@@ -2083,7 +2090,8 @@ final class KliftTests: XCTestCase {
     func testLogARun() throws {
         try launch()
         if app.buttons["Set up"].waitForExistence(timeout: 3) { app.buttons["Set up"].tap() } else {
-            app.navigationBars.buttons["Settings"].tap()
+            openSettings()
+            scrollTo(button(startingWith: "Training"))
             button(startingWith: "Training").tap()
         }
         XCTAssert(button(startingWith: "Weights and runs").waitForExistence(timeout: 5))
@@ -2091,7 +2099,7 @@ final class KliftTests: XCTestCase {
         app.navigationBars["Training"].buttons["Save"].tap()
         XCTAssert(app.navigationBars["Training"].waitForNonExistence(timeout: 10))
         if app.navigationBars["Settings"].exists {
-            XCTAssert(app.switches["Read runs from Apple Health"].waitForExistence(timeout: 10))
+            scrollTo(app.switches["Read runs from Apple Health"])
             shot("L settings")
             app.navigationBars["Settings"].buttons["Done"].tap()
         }
@@ -2297,7 +2305,7 @@ final class KliftTests: XCTestCase {
         if app.buttons["Back to the session"].exists { backToSession() } // a set covers the tabs
         let tab = app.tabBars.buttons[name], collapsed = app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch
         if !tab.exists, !collapsed.exists {
-            let isInSession = app.buttons.matching(NSPredicate(format: "label IN {'Finish session', 'Add lift'}")).firstMatch.waitForExistence(timeout: 2)
+            let isInSession = app.buttons.matching(NSPredicate(format: "label IN {'Finish session', 'Add lift'} OR label BEGINSWITH 'Back to '")).firstMatch.waitForExistence(timeout: 2)
             if isInSession { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
             // iOS 27 doesn't tell XCTest about the one icon, so tap where it is
             if !tab.waitForExistence(timeout: 2), !collapsed.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.94)).tap() }
@@ -2305,6 +2313,24 @@ final class KliftTests: XCTestCase {
         if !tab.exists, collapsed.exists { collapsed.tap() }
         XCTAssert(tab.waitForExistence(timeout: 5))
         tab.tap()
+    }
+
+    /// From the Calendar.
+    @MainActor
+    private func openTheWeek() {
+        let details = button(startingWith: "Details of the week")
+        scrollTo(details)
+        if details.frame.maxY > app.frame.maxY - 100 { app.swipeUp(velocity: .slow) } // the tab bar lies over it
+        details.tap()
+    }
+
+    /// Its button is at the top of Today, which stays where you scrolled it to.
+    @MainActor
+    private func openSettings() {
+        let settings = app.navigationBars.buttons["Settings"]
+        if !settings.waitForExistence(timeout: 5) { scrollUpTo(settings) }
+        settings.tap()
+        XCTAssert(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
     @MainActor

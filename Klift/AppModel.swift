@@ -297,6 +297,7 @@ final class AppModel: LiftActions {
 
     /// Everything that belongs to one person. Something new that is kept on the phone goes here too.
     private func clearPhone() throws {
+        me = Me() // first: a change of it starts a new copy, which must not come after this
         stopWaiting()
         try drafts.save(nil)
         try plans.save(nil)
@@ -311,7 +312,6 @@ final class AppModel: LiftActions {
         try reminderFile.save(nil)
         checkedIn = CheckedIn()
         try checkedInFile.save(nil)
-        me = Me()
         try meFile.save(nil)
         try healthFile.save(nil)
         try copies.clear()
@@ -431,7 +431,7 @@ final class AppModel: LiftActions {
             try? await Task.sleep(for: .seconds(0.8))
             if !Task.isCancelled { try? copies.save(log) }
             let glance = Glance(log, me: me, now: .now, wentOn: wentOn)
-            guard !Task.isCancelled, let store = GlanceStore(), (try? store.load()) != glance else { return }
+            guard let store = GlanceStore(), (try? store.load()) != glance, !Task.isCancelled else { return } // the check is last: a sign-out empties it
             try? store.save(glance)
             WidgetCenter.shared.reloadAllTimelines()
         }

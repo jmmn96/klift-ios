@@ -171,7 +171,8 @@ struct TodayCard: View {
     /// The first lift with its weight, and the lifter with the bar still on the floor.
     @ViewBuilder private func lift(_ name: String, _ items: [PlanItem], minutes: Int?, _ notes: String = "") -> some View {
         let lines = log.preview(items, now: model.now), main = lines.main, names = lines.names
-        heading(name, [names.isEmpty ? "" : names + ".", minutes.map { "\(duration($0)) last time." } ?? "", notes].filter { !$0.isEmpty }.joined(separator: " "))
+        let rest = [minutes.map { "\(duration($0)) last time." } ?? "", notes].filter { !$0.isEmpty }
+        heading(name, names.isEmpty || rest.isEmpty ? names + rest.joined(separator: " ") : names + ". " + rest.joined(separator: " "))
         if let main, let exercise = main.exercise {
             let step = main.step.map { "\($0.words) \(main.lastDay.map { "than \(agoText($0, now: model.now))" } ?? "than last time")" }
             stage(number: main.weight > 0 ? plain(main.weight) : String(main.reps), unit: main.weight > 0 ? "kg × \(exercise.times(main.reps))" : exercise.countName,
