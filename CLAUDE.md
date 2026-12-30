@@ -27,16 +27,20 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   that isn't it uses `filledAction()`, because the accent colour is white in dark mode. A list row that is a button needs a symbol.
 - Say it once (klift ADR 0061): a `Note` stays only if it changes what you would do on that screen. How things are counted is on `CountingView` ("How Klift counts"): change it when a rule changes. Notes that always stay:
   privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes. No "my" on buttons and titles, no wand or sparkles: `LookTests` checks both.
-- The new look (klift ADR 0067): dark is the platform on Today, the bar and the rest on the lock screen (`Color.rubber`, `.mat`); the session and what you read are light (klift ADR 0069). `Shared/Look.swift` has the grounds, `BigNumber`, `WeekBar` and `ThreeLights`, for the
+- The new look (klift ADR 0067): dark is the platform on Today, the bar and the rest on the lock screen (`Color.rubber`, `.mat`); the list of a session and what you read are light (klift ADR 0069), and one set at a time is dark (klift ADR 0072). `Shared/Look.swift` has the grounds, `BigNumber`, `WeekBar` and `ThreeLights`, for the
   app and the widgets. Your colour (`YourColour`, never red) is on the lifter's suit and on days that are done, never on a button. `model.me` has it with your name: only on this phone, never sent.
 - `Lifter` is drawn from `LifterData` and says something: bar on the floor = to do, a pull = going on, standing with it = done, hanging = pull-ups or a WOD. Never show it standing with the bar for a free day.
   `ThreeLights` are for a real record only, never as decoration.
 - Weights and other results are shown with `board("115 kg × 5")`, and errors with `Problem`. Plate colours are for weights only.
-- An open session is one list (klift ADR 0069): `LiveSession` has a section per lift and a `SetRow` per set, ticked in any order. Rows never move on a tick; when a lift gets complete the next unfinished one comes to the top. A lift's name or picture opens how it is done.
+- An open session has two views, and you choose (klift ADR 0072): the list (`LiveSession`) and one set at a time (`OneAtATime`). The choice is `Me.sessionLook`: asked once (`SessionLookQuestion`), then in Settings and the "…" of a session;
+  `SessionView` is the one place that picks. Both read `SessionSheet` and change it through the same calls of `AppModel`. `OneAtATime` has no saving, draft or queue of its own and never waits or is disabled by `isBusy`
+  (that froze the app before): don't give it one. A forgotten session always shows as the list does it. What is new on one must work on the other; `LiftMenu` and `LiftSheets` are shared.
+  In the one-set view the main button never moves and a tap right after the screen changed is not taken; a finished lift shows the next one with its own drawing, never the `Lifter`.
+- The list (klift ADR 0069): `LiveSession` has a section per lift and a `SetRow` per set, ticked in any order. Rows never move on a tick; when a lift gets complete the next unfinished one comes to the top. A lift's name or picture opens how it is done.
   Each lift is a view of its own (`LiftSection`): typing in one must not redraw the others. `LiftEditor` is only for a lift of a session that is over, with the same `SetRow`.
 - The list is `SessionSheet` (KliftKit), kept in a `KeptFile`: what is ticked or typed is there before the server has it. Change it through `AppModel` (`edit`, `toggleDone`, `removeLift`), which also queues and follows the lock screen.
   `AppModel.queueLifts` sends what is done, left for another lift, or saved already; finishing sends the rest. Nothing on the session screen waits for the server or is disabled by `isBusy`, except Add WOD and Edit session.
-- A record shows at its set (`SessionSheet.Lift.record`). The sheet (`RecordView`) is for the rest: a WOD, and a lift of a session that is over.
+- A record shows at its set (`SessionSheet.Lift.record`), and in the one-set view in the rest and when the lift is done. The sheet (`RecordView`) is for the rest: a WOD, and a lift of a session that is over.
 - WOD results, routines and new exercises: `WodDraft` (checks of `app/scoring.py`), `RoutineDraft` (`web/routine.js`),
   `NewExercise`. Drafts are `KeptFile`s and open again on launch. All saves go through `API.save`, which never makes a duplicate.
 - A plan's sets come from `[PlannedSets].sets(for:lastTime:)`, the same rules as `planSets` in `web/routine.js`. A weight
@@ -89,7 +93,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Search by muscle (klift #123): `MuscleSearch.swift` has the words and the order, the same as `web/find.js`: change both. A name always goes before a muscle.
 - A session becomes a routine from the summary, the "…" of Today's card, Library ("From a past session", `Log.sessionsForRoutines`), a past session and its menu, unless `Log.canBecomeRoutine` finds one with the same exercises (#69, #90).
 - "Coming up" (Today and Calendar) lists plans only: `ComingUpHeader` has the menu, `PlanningRows` the two rows that ask for something. The timer and Settings are in the bar of Today, the timer in a session too.
-- What moves (klift ADR 0061): plates in `BarView`, the list to the next lift, the three lights once, the muscles in the summary once. All of it stops with Reduce Motion, and the picture to share is drawn finished.
+- What moves (klift ADR 0061): plates in `BarView`, the weight in `OneAtATime`, the list to the next lift, the three lights once, the muscles in the summary once. All of it stops with Reduce Motion, and the picture to share is drawn finished.
 - Your data (klift ADR 0015, 0041, 0060): `CSVView` exports everything (JSON) and lifts (CSV), and imports lifts. A file goes through `CheckedCSV` first, on the phone: hidden characters
   are taken out, and a file with text that reads like an instruction to an AI or a database is refused. Send its `data`, never the file. A new phrase needs ordinary notes in the test
   that it leaves alone. It misses some, so imported text is data: never put it in a model's instructions. `DeleteDataView` deletes the data and signs out.
