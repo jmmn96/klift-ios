@@ -99,8 +99,8 @@ final class KliftTests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         openTab("Today")
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        openSettings()
+        XCTAssert(app.buttons["Export and import"].waitForExistence(timeout: 5) || app.swipeUpUntil(app.buttons["Export and import"]))
         shot("i settings")
         app.buttons["Export and import"].tap()
         XCTAssert(app.buttons["Export lifts"].waitForExistence(timeout: 5))
@@ -213,6 +213,7 @@ final class KliftTests: XCTestCase {
     /// On Today too, and other exercises for the same muscles (klift #136)
     @MainActor
     func testOtherExercises() throws {
+        app.launchArguments = ["-makerOneSided", "NO"] // the switch stays on this phone, and another test turns it on
         try launch()
         let make = app.buttons["Suggest a routine"]
         XCTAssert(button(startingWith: "Start ").waitForExistence(timeout: 5))
@@ -420,8 +421,8 @@ final class KliftTests: XCTestCase {
         try check("One lift, below")
         app.navigationBars.buttons.firstMatch.tap()
         openTab("Today")
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        openSettings()
+        XCTAssert(app.buttons["Export and import"].waitForExistence(timeout: 5) || app.swipeUpUntil(app.buttons["Export and import"]))
         try check("Settings")
         app.buttons["Done"].firstMatch.tap()
         openTab("Today")
@@ -988,7 +989,7 @@ final class KliftTests: XCTestCase {
             app.launchEnvironment["KLIFT_LOCAL_USER"] = user
             app.launch()
             XCTAssert(app.navigationBars.buttons["Settings"].waitForExistence(timeout: 20))
-            app.navigationBars.buttons["Settings"].tap()
+            openSettings()
             XCTAssert(app.buttons["Pink"].waitForExistence(timeout: 5))
         }
         app.launchEnvironment["KLIFT_LOCAL_USER"] = "cat"
@@ -1217,24 +1218,24 @@ final class KliftTests: XCTestCase {
         }
         XCTAssert(ask.waitForNonExistence(timeout: 15))
 
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
         let runs = app.switches["Read runs from Apple Health"], night = app.switches["Use sleep in the check-in"]
-        XCTAssert(runs.waitForExistence(timeout: 5))
+        scrollTo(night)
         XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
         try signOut()
 
         open(as: me)
         XCTAssertFalse(ask.exists)
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(runs.waitForExistence(timeout: 5))
+        openSettings()
+        scrollTo(night)
         XCTAssertEqual([runs.value as? String, night.value as? String], ["1", "1"])
         shot("3 the same person")
         try signOut()
 
         open(as: "someone-else")
         XCTAssert(ask.waitForExistence(timeout: 10))
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(runs.waitForExistence(timeout: 5))
+        openSettings()
+        scrollTo(night)
         XCTAssertEqual([runs.value as? String, night.value as? String], ["0", "0"])
         shot("4 someone else")
         app.navigationBars["Settings"].buttons["Done"].tap()
@@ -1266,8 +1267,8 @@ final class KliftTests: XCTestCase {
         start.tap() // it waits for the fresh log
         sleep(1)
         XCTAssertFalse(start.isEnabled)
-        app.navigationBars.buttons["Settings"].tap()
-        XCTAssert(app.buttons["Sign out"].waitForExistence(timeout: 5))
+        openSettings()
+        XCTAssert(app.buttons["Export and import"].waitForExistence(timeout: 5) || app.swipeUpUntil(app.buttons["Export and import"]))
         scrollTo(app.buttons["Sign out"])
         app.buttons["Sign out"].tap()
         sleep(1)
@@ -1285,7 +1286,7 @@ final class KliftTests: XCTestCase {
     @MainActor
     func testDeleteAccountNeedsASignIn() async throws {
         try launch()
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
         scrollTo(app.buttons["Delete account"])
         shot("1 settings")
         app.buttons["Delete account"].tap()
@@ -1309,7 +1310,7 @@ final class KliftTests: XCTestCase {
     @MainActor
     func testDeleteEverything() async throws {
         func open() {
-            app.navigationBars.buttons["Settings"].tap()
+            openSettings()
             scrollTo(app.buttons["Delete all data"])
             app.buttons["Delete all data"].tap()
         }
@@ -1326,7 +1327,7 @@ final class KliftTests: XCTestCase {
         }
         try launch()
         sleep(3) // the copy is written a moment after the log came in
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
         scrollTo(app.buttons["Export and import"])
         shot("1 settings")
         app.buttons["Export and import"].tap()
@@ -1388,7 +1389,7 @@ final class KliftTests: XCTestCase {
         }
         try launch()
         let before = try await send("GET", "bootstrap")
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
         scrollTo(app.buttons["Export and import"])
         app.buttons["Export and import"].tap()
         XCTAssert(app.buttons["Export lifts"].waitForExistence(timeout: 5))
@@ -1751,7 +1752,8 @@ final class KliftTests: XCTestCase {
 
         // Which day, for the run plan: more than one a day, and a question Klift can't answer itself
         openTab("Today")
-        app.navigationBars.buttons["Settings"].tap()
+        openSettings()
+        scrollTo(button(startingWith: "Training"))
         button(startingWith: "Training").tap()
         button(startingWith: "Klift plans your runs").tap()
         choose(["Lifting", "Yoga"], on: "Tuesday")
@@ -1779,7 +1781,8 @@ final class KliftTests: XCTestCase {
             shot("A help card")
             app.buttons["Set up"].tap()
         } else {
-            app.navigationBars.buttons["Settings"].tap()
+            openSettings()
+            scrollTo(button(startingWith: "Training"))
             button(startingWith: "Training").tap()
         }
         XCTAssert(button(startingWith: "Weights only").waitForExistence(timeout: 5))
@@ -2083,7 +2086,8 @@ final class KliftTests: XCTestCase {
     func testLogARun() throws {
         try launch()
         if app.buttons["Set up"].waitForExistence(timeout: 3) { app.buttons["Set up"].tap() } else {
-            app.navigationBars.buttons["Settings"].tap()
+            openSettings()
+            scrollTo(button(startingWith: "Training"))
             button(startingWith: "Training").tap()
         }
         XCTAssert(button(startingWith: "Weights and runs").waitForExistence(timeout: 5))
@@ -2297,7 +2301,7 @@ final class KliftTests: XCTestCase {
         if app.buttons["Back to the session"].exists { backToSession() } // a set covers the tabs
         let tab = app.tabBars.buttons[name], collapsed = app.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch
         if !tab.exists, !collapsed.exists {
-            let isInSession = app.buttons.matching(NSPredicate(format: "label IN {'Finish session', 'Add lift'}")).firstMatch.waitForExistence(timeout: 2)
+            let isInSession = app.buttons.matching(NSPredicate(format: "label IN {'Finish', 'Finish session', 'Add lift'}")).firstMatch.waitForExistence(timeout: 2)
             if isInSession { app.navigationBars.buttons.firstMatch.tap() } // an open session has no tab bar
             // iOS 27 doesn't tell XCTest about the one icon, so tap where it is
             if !tab.waitForExistence(timeout: 2), !collapsed.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.94)).tap() }
@@ -2305,6 +2309,15 @@ final class KliftTests: XCTestCase {
         if !tab.exists, collapsed.exists { collapsed.tap() }
         XCTAssert(tab.waitForExistence(timeout: 5))
         tab.tap()
+    }
+
+    /// Its button is at the top of Today, which stays where you scrolled it to.
+    @MainActor
+    private func openSettings() {
+        let settings = app.navigationBars.buttons["Settings"]
+        if !settings.waitForExistence(timeout: 5) { scrollUpTo(settings) }
+        settings.tap()
+        XCTAssert(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
     @MainActor
