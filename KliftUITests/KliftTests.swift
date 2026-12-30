@@ -332,7 +332,7 @@ final class KliftTests: XCTestCase {
         app.buttons["Start something else"].tap()
         XCTAssert(app.buttons["Empty session"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Save as routine"].exists)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap() // closes the menu; higher up is the status bar
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.4)).tap() // closes the menu: left of it, as it reaches up to the status bar
         XCTAssert(app.buttons["Empty session"].waitForNonExistence(timeout: 5))
         sleep(1)
 
@@ -391,9 +391,11 @@ final class KliftTests: XCTestCase {
             // iOS fades rows out as they slide under the see-through tab bar, from about 60 points above it
             let bar = app.tabBars.firstMatch, end = bar.exists && bar.isHittable ? bar.frame.minY - 64 : app.frame.maxY // half a line below the edge can't be read either way
             // The same at the top, on a screen that was scrolled. Not for what belongs to the bar itself
-            let top = app.navigationBars.firstMatch
+            // Settings is a sheet with a bar of its own, and rows fade under it as they do under the tab bar
+            let settings = app.navigationBars["Settings"], isSheet = settings.exists
+            let top = isSheet ? settings : app.navigationBars.firstMatch
             func slidesUnderTheTop(_ element: XCUIElement?) -> Bool {
-                guard let element, element.frame.minY < top.frame.maxY else { return false }
+                guard let element, element.frame.minY < top.frame.maxY + (isSheet ? 44 : 0) else { return false }
                 return !top.descendants(matching: .any).matching(NSPredicate(format: "label == %@", element.label)).firstMatch.exists
             }
             try app.performAccessibilityAudit(for: .contrast) { issue in
@@ -433,6 +435,7 @@ final class KliftTests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         openTab("Today")
         openSettings()
+        try check("Settings, top") // before it is scrolled: what would fade under its bar later is checked here
         XCTAssert(app.buttons["Export and import"].waitForExistence(timeout: 5) || app.swipeUpUntil(app.buttons["Export and import"]))
         try check("Settings")
         app.buttons["Done"].firstMatch.tap()
