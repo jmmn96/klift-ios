@@ -32,7 +32,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `Lifter` is drawn from `LifterData` and says something: bar on the floor = to do, a pull = going on, standing with it = done, hanging = pull-ups or a WOD. Never show it standing with the bar for a free day.
   `ThreeLights` are for a real record only, never as decoration.
 - Weights and other results are shown with `board("115 kg × 5")`, and errors with `Problem`. Plate colours are for weights only.
-- An open session is one list (klift ADR 0069): `LiveSession` has a section per lift and a `SetRow` per set, ticked in any order. Rows never move on a tick; when a lift gets complete the next unfinished one comes to the top.
+- An open session is one list (klift ADR 0069): `LiveSession` has a section per lift and a `SetRow` per set, ticked in any order. Rows never move on a tick; when a lift gets complete the next unfinished one comes to the top. A lift's name or picture opens how it is done.
   Each lift is a view of its own (`LiftSection`): typing in one must not redraw the others. `LiftEditor` is only for a lift of a session that is over, with the same `SetRow`.
 - The list is `SessionSheet` (KliftKit), kept in a `KeptFile`: what is ticked or typed is there before the server has it. Change it through `AppModel` (`edit`, `toggleDone`, `removeLift`), which also queues and follows the lock screen.
   `AppModel.queueLifts` sends what is done, left for another lift, or saved already; finishing sends the rest. Nothing on the session screen waits for the server or is disabled by `isBusy`, except Add WOD and Edit session.

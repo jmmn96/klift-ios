@@ -491,7 +491,21 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.staticTexts["0 of 4 sets done"].waitForExistence(timeout: 10) || app.otherElements["0 of 4 sets done"].exists)
         XCTAssert(app.staticTexts["+2.5 kg from last time"].exists) // the next step is there already (klift ADR 0058)
         shot("3 open session")
-        for set in 1...3 {
+        // The name shows how it is done, and nothing ticked or typed is lost (#131)
+        scrollTo(tick("Deadlift", 1))
+        tick("Deadlift", 1).tap()
+        skipRest()
+        fill("Set 3 weight in kg", "150", isFilled: true)
+        let name = app.buttons["Deadlift"]
+        scrollTo(name)
+        name.tap()
+        XCTAssert(app.navigationBars["Deadlift"].waitForExistence(timeout: 5))
+        shot("3a how it is done")
+        app.navigationBars["Deadlift"].buttons["Done"].tap()
+        XCTAssert(app.navigationBars["Deadlift"].waitForNonExistence(timeout: 5))
+        XCTAssert(tick("Deadlift", 1).isSelected)
+        XCTAssertEqual(app.textFields["Set 3 weight in kg"].firstMatch.value as? String, "150")
+        for set in 2...3 {
             scrollTo(tick("Deadlift", set))
             tick("Deadlift", set).tap()
             XCTAssert(tick("Deadlift", set).isSelected)

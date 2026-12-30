@@ -190,21 +190,14 @@ private struct LiftSection: View {
 
     private func heading(_ exercise: Exercise) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Group {
-                if Drawings.shared.pictures[exercise.name] != nil, !exercise.custom {
-                    LiftPicture(exercise: exercise)
-                } else {
-                    Image(systemName: "dumbbell").foregroundStyle(Color.quiet).frame(width: 44, height: 44).accessibilityHidden(true)
-                }
-            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(exercise.name).font(.headline).accessibilityAddTraits(.isHeader)
-                Text(lastTime(exercise)).font(.footnote).foregroundStyle(Color.quiet).lineLimit(2)
+                about(exercise)
                 // Keeps its line once it is done: nothing moves when a set is ticked
                 if let step = draft.suggestedStep {
                     let isShown = draft.stepToShow != nil
                     StepNote(step: step) { model.edit(lift.id) { $0.useLastTime() } }
                         .font(.footnote)
+                        .padding(.leading, 54) // in line with the name, after the picture
                         .opacity(isShown ? 1 : 0).disabled(!isShown).accessibilityHidden(!isShown)
                 }
             }
@@ -225,10 +218,40 @@ private struct LiftSection: View {
         }
     }
 
+    /// The picture, the name and last time: a tap shows how it is done.
+    private func about(_ exercise: Exercise) -> some View {
+        Button {
+            focus.wrappedValue = nil // what is typed is in the lift already
+            extra = .details
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                if Drawings.shared.pictures[exercise.name] != nil, !exercise.custom {
+                    LiftPicture(exercise: exercise)
+                } else {
+                    Image(systemName: "dumbbell").foregroundStyle(Color.quiet).frame(width: 44, height: 44).accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    // In one text, so the arrow stays with the last word of a long name
+                    Text("\(exercise.name)\u{00A0}\(Text(Image(systemName: "chevron.right")).font(.footnote).foregroundStyle(Color.quiet))")
+                        .font(.headline).foregroundStyle(Color.primary)
+                    Text(lastTime(exercise)).font(.footnote).foregroundStyle(Color.quiet).lineLimit(2)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.borderless) // or a tap on the row presses every button in it
+        .accessibilityLabel(exercise.name)
+        .accessibilityValue(lastTime(exercise))
+        .accessibilityHint("Shows how it's done")
+        .accessibilityAddTraits(.isHeader)
+    }
+
     private func menu(_ exercise: Exercise) -> some View {
         Menu {
             Button("Change exercise", systemImage: "arrow.left.arrow.right") { extra = .exercise }
-            Button("How it's done, and your records", systemImage: "figure.strengthtraining.traditional") { extra = .details }
             Button("Note", systemImage: "note.text") { extra = .note }
             if let settings = model.log?.settings {
                 Picker("Rest after each set", systemImage: "timer", selection: Binding { settings.exerciseRest[exercise.id] } set: { rest in Task { await model.setRest(rest, of: exercise.id) } }) {

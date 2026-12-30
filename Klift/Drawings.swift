@@ -101,7 +101,7 @@ struct LiftPicture: View {
 
     var body: some View {
         if let picture = Drawings.shared.pictures[exercise.name], !exercise.custom {
-            Image(uiImage: picture).resizable().scaledToFit().padding(3)
+            Image(uiImage: picture).renderingMode(.original).resizable().scaledToFit().padding(3)
                 .frame(width: size, height: size)
                 .background(Color.rubber, in: .rect(cornerRadius: size / 4))
                 .accessibilityHidden(true)
