@@ -48,7 +48,7 @@ struct WeekView: View {
     /// The days with something in them, as in the Calendar, then the rest days in one line.
     private func days(_ week: TrainingWeek, _ log: Log) -> some View {
         let today = calendarDay(.now), toRun = week.days.flatMap(\.planned).compactMap(\.body.distanceM).reduce(0, +)
-        let full = week.days.filter { $0.isTrained || !$0.planned.isEmpty }, rest = week.days.filter { !$0.isTrained && $0.planned.isEmpty && $0.day < today }
+        let full = week.days.filter { $0.hasLog || !$0.planned.isEmpty }, rest = week.days.filter { !$0.hasLog && $0.planned.isEmpty && $0.day < today }
         let names = rest.compactMap { calendarDate($0.day)?.formatted(.dateTime.weekday(.wide)) }
         return Section {
             ForEach(full) { TrainingRows(day: $0, log: log, showsDay: true) }
@@ -73,6 +73,7 @@ struct WeekView: View {
             ("WODs", "\(week.wods)", "\(before.wods)", week.wods + before.wods > 0),
             ("Running", kilometres(week.runM), kilometres(before.runM), week.runM + before.runM > 0),
             ("Other activities", "\(week.activities)", "\(before.activities)", week.activities + before.activities > 0),
+            ("Stretching", "\(week.stretches)", "\(before.stretches)", week.stretches + before.stretches > 0),
             ("Time", week.minutes > 0 ? duration(week.minutes) : "–", before.minutes > 0 ? duration(before.minutes) : "–", week.minutes + before.minutes > 0),
         ]
         return Section {

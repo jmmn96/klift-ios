@@ -36,9 +36,10 @@ extension Log {
         week.days.map { day in
             if day.isTrained {
                 let gym = day.sessions.reduce(0) { $0 + minutes(of: $1) }
-                return WeekPlate(day: day.day, state: .done, minutes: gym + day.runs.reduce(0) { $0 + $1.durationS } / 60 + day.activities.reduce(0) { $0 + ($1.durationS ?? 45 * 60) } / 60)
+                return WeekPlate(day: day.day, state: .done, minutes: gym + day.runs.reduce(0) { $0 + $1.durationS } / 60 + day.activities.filter(\.isTraining).reduce(0) { $0 + ($1.durationS ?? 45 * 60) } / 60)
             }
-            return WeekPlate(day: day.day, state: day.planned.isEmpty ? .rest : .planned, minutes: day.planned.reduce(0) { $0 + minutes(of: $1) })
+            let planned = day.planned.filter { !$0.body.isStretching } // a plate is for training
+            return WeekPlate(day: day.day, state: planned.isEmpty ? .rest : .planned, minutes: planned.reduce(0) { $0 + minutes(of: $1) })
         }
     }
 

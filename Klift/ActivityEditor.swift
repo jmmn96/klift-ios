@@ -35,11 +35,11 @@ struct ActivityEditor: View {
         Form {
             if let problem = model.problem { Problem(problem) }
             Section {
-                Picker("Activity", selection: Binding { draft.kind } set: { model.activityDraft?.kind = $0 }) { ForEach(ActivityKind.allCases) { Text($0.name).tag($0) } }
+                Picker("Activity", selection: Binding { draft.kind } set: { model.activityDraft?.kind = $0 }) { ForEach(ActivityKind.offered(model.log, chosen: draft.kind)) { Text($0.name).tag($0) } }
                 if draft.kind == .other { TextField("Name, such as Climbing", text: text(\.title)) }
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.activityDraft?.day = calendarDay($0) }, in: ...Date.now, displayedComponents: .date)
             } footer: {
-                Note { Text("Counts as a trained day, not for muscles or records.") }
+                Note { Text(draft.kind == .stretching ? "Not a trained day, and not for muscles or records." : "Counts as a trained day, not for muscles or records.") }
             }
             Section("Optional") {
                 LabeledContent("Time") {
@@ -78,11 +78,15 @@ extension ActivityKind {
         case .hyrox: "figure.highintensity.intervaltraining"
         case .pilates: "figure.pilates"
         case .yoga: "figure.yoga"
+        case .stretching: "figure.flexibility"
         case .cycling: "figure.outdoor.cycle"
         case .swimming: "figure.pool.swim"
         case .other: "figure.mixed.cardio"
         }
     }
+
+    /// Stretching only with a server that knows it, or when it is chosen already.
+    static func offered(_ log: Log?, chosen: ActivityKind) -> [ActivityKind] { allCases.filter { $0 != .stretching || log?.knowsStretching == true || chosen == .stretching } }
 }
 
 /// An activity in a list. A tap opens it.
@@ -93,7 +97,10 @@ struct ActivityRow: View {
     var day = ""
 
     var body: some View {
-        let details = [activity.durationS.map { duration($0 / 60) } ?? "", activity.rpe.map { "RPE \(plain($0))" } ?? "", activity.notes].filter { !$0.isEmpty }.joined(separator: " · ")
+        let stretch = activity.kind == .stretching ? activity.stretch : nil
+        // A stretching session is shorter than you think: what was begun counts as a minute
+        let minutes = activity.durationS.map { activity.kind == .stretching ? ($0 + 59) / 60 : $0 / 60 }
+        let details = [stretch?.goal?.name ?? "", minutes.map(duration) ?? "", stretch.map { "\($0.holdS) s holds" } ?? "", activity.rpe.map { "RPE \(plain($0))" } ?? "", activity.notes].filter { !$0.isEmpty }.joined(separator: " · ")
         Button { model.activityDraft = ActivityDraft(editing: activity) } label: {
             HStack(spacing: 12) {
                 KindIcon(symbol: activity.kind.symbol, isDone: true)

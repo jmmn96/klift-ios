@@ -73,6 +73,7 @@ struct TodayView: View {
             return .init(name: suggestion.name, detail: log.preview(log.plan(of: suggestion), now: model.now).main?.top ?? "", title: "Start") { await model.start(suggestion) }
         case .planned(let plan):
             if plan.body.kind == .run { return .init(name: plan.body.name, detail: "", title: "Log") { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now), races: model.raceList) } }
+            if plan.body.isStretching { return .init(name: plan.body.name, detail: "", title: "Start") { model.startStretching(log.stretchToStart(now: .now)) } }
             guard plan.body.kind == .gym, let routine = log.routines.first(where: { $0.id == plan.body.routineId }) else { return nil }
             return .init(name: plan.body.name, detail: log.preview(log.plan(of: routine), now: model.now).main?.top ?? "", title: "Start") { await model.start(routine) }
         default: return nil
@@ -111,7 +112,7 @@ struct TodayView: View {
                 if log.profile == nil || (hasNotAsked && log.profile?.level == .lifts), !model.isCopy { HelpCard { isAskingHelp = true }.sheetCard() }
                 if log.showsRuns, !model.isCopy { HealthCard().sheetCard() }
             }
-            alsoToday(log)
+            alsoToday(log, due)
             HomeSession(log: log, due: due)
             if let trend = log.bestTrend(now: model.now) { HomeTrend(trend: trend) }
             HomeMuscles(log: log, due: due)
@@ -127,15 +128,15 @@ struct TodayView: View {
     }
 
     /// What is planned for today besides the first card. While a session is going on, the gym plan is what you are doing.
-    @ViewBuilder private func alsoToday(_ log: Log) -> some View {
-        let toDo = log.toDoToday(now: model.now), open = model.openSession
-        let plans = open.map { model.forgotten($0) == nil ? toDo.filter { $0.body.kind == .run } : toDo } ?? Array(toDo.dropFirst())
+    @ViewBuilder private func alsoToday(_ log: Log, _ due: DueMuscles) -> some View {
+        let plans = log.alsoToday(due, now: model.now, wentOn: model.wentOn)
         if !plans.isEmpty {
             HomeSection("Also today") {
                 ForEach(plans) { plan in
                     VStack(alignment: .leading, spacing: 4) {
                         PlannedRow(workout: plan, log: log, onCheckIn: { checking = plan })
                         if plan.body.kind == .run, !model.checkedIn.has(plan) { CheckInButton { checking = plan }.buttonStyle(.bordered).padding(.bottom, 8) }
+                        if plan.body.isStretching { Button("Start") { model.startStretching(log.stretchToStart(now: .now)) }.buttonStyle(.bordered).disabled(model.isBusy).accessibilityLabel("Start stretching").padding(.bottom, 8) }
                     }
                     .homeRow()
                 }

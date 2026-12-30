@@ -20,6 +20,7 @@ struct PlannedRow: View {
             Menu {
                 if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now), races: model.raceList) } }
                 else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
+                else if plan.isStretching { if plan.plannedOn == calendarDay(.now) { Button("Start", systemImage: "play") { model.startStretching(log.stretchToStart(now: .now)) } } }
                 else if plan.kind == .other { Button("Log it", systemImage: "square.and.pencil") { model.activityDraft = ActivityDraft(doing: workout, today: calendarDay(.now)) } }
                 PlanOptions(workout: workout, onCheckIn: onCheckIn) { model.changingPlan = workout }
             } label: {
@@ -135,8 +136,10 @@ struct PlanEditor: View {
                         Note { if plan.weeklyOn != nil { Text("Only for this date. The other weeks stay as they are.") } }
                     }
                 }
-                if plan.kind == .other {
-                    Picker("Activity", selection: Binding { ActivityKind(named: plan.title) } set: { plan.title = $0 == .other ? "" : $0.name }) { ForEach(ActivityKind.allCases) { Text($0.name).tag($0) } }
+                if plan.kind == .other, plan.weeklyOn != nil, plan.isStretching {
+                    Section {} footer: { Note { Text("Only for this date. The other weeks stay as they are.") } }
+                } else if plan.kind == .other {
+                    Picker("Activity", selection: Binding { ActivityKind(named: plan.title) } set: { plan.title = $0 == .other ? "" : $0.name }) { ForEach(ActivityKind.offered(model.log, chosen: ActivityKind(named: plan.title))) { Text($0.name).tag($0) } }
                     if ActivityKind(named: plan.title) == .other { TextField("Name, such as Climbing", text: $plan.title) }
                 }
                 Section("Optional") {

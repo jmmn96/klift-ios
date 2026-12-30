@@ -27,7 +27,7 @@ struct TodayCard: View {
                 figure(.pull).frame(maxWidth: .infinity, alignment: .trailing)
                 Floor()
                 ForgottenButtons(session: session, forgotten: forgotten, isEmpty: isEmpty, onFinish: { model.finish(session, at: $0) }, onEdit: onEnd, onDelete: { isDeleting = true }).padding(.horizontal, 20).padding(.top, 16)
-            case .planned(let plan): if plan.body.kind == .run { run(plan) } else { gym(plan) }
+            case .planned(let plan): if plan.body.kind == .run { run(plan) } else if plan.body.isStretching { stretching(plan) } else { gym(plan) }
             case .suggestion(let suggestion):
                 lift(suggestion.name, log.plan(of: suggestion), minutes: log.lastMinutes(named: suggestion.name))
                 buttons("Start", "Start \(suggestion.name)") { await model.start(suggestion) }
@@ -99,6 +99,27 @@ struct TodayCard: View {
         Floor()
         buttons("Log this run", "Log this run", plan) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now), races: model.raceList) }
         if !model.checkedIn.has(plan) { CheckInButton { onCheckIn(plan) }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect).padding(.top, 4) }
+    }
+
+    /// How long, and the last stretch of the session on the floor.
+    @ViewBuilder private func stretching(_ plan: PlannedWorkout) -> some View {
+        let session = log.stretchToStart(now: model.now)
+        heading("Stretching", [session.name, plan.body.notes].filter { !$0.isEmpty }.joined(separator: ". "))
+        HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .lastTextBaseline, spacing: 10) {
+                BigNumber(String(session.minutes), size: numberSize).alignmentGuide(.lastTextBaseline) { $0[.bottom] }.fixedSize()
+                Text("min").font(.system(size: isShort ? 30 : 44, weight: .semibold).width(.condensed))
+            }
+            .padding(.bottom, isShort ? 12 : 22)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(session.minutes) minutes")
+            Spacer(minLength: 0)
+            if !isLarge, let last = session.stretches.last { StretchPicture(last.id, suit: model.me.colour.color).frame(maxWidth: 190, maxHeight: figureSize) }
+        }
+        .padding(.horizontal, 20).padding(.top, numberGap)
+        .overlay(alignment: .bottom) { Floor().offset(y: 6) }
+        .padding(.bottom, 6)
+        buttons("Start", "Start stretching", plan) { model.startStretching(session) }
     }
 
     @ViewBuilder private func done(_ sessions: [TrainingSession], _ runs: [Run], _ others: [Activity]) -> some View {
@@ -233,6 +254,7 @@ struct TodayCard: View {
             }
             Button("Log only a WOD", systemImage: "stopwatch") { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }
             Button("Log an activity", systemImage: "figure.mixed.cardio") { model.activityDraft = ActivityDraft(today: calendarDay(.now)) }
+            if log.knowsStretching { Button("Stretch", systemImage: "figure.flexibility") { model.todayPath.append(.stretching) } }
             Button("Add a past session", systemImage: "calendar", action: onPastSession)
         } label: {
             Group {

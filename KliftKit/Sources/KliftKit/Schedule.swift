@@ -115,7 +115,7 @@ public struct PlannedBody: Codable, Equatable, Sendable {
             (body.paceFastS, body.paceSlowS) = (nil, nil)
         }
         if kind != .gym { body.routineId = nil }
-        if kind != .gym, kind != .crossfit { body.weeklyOn = nil }
+        if kind != .gym, kind != .crossfit, !body.isStretching { body.weeklyOn = nil }
         if let distanceM = body.distanceM, !(1...500_000).contains(distanceM) { throw DraftProblem(message: "Check the distance") }
         return body
     }
@@ -249,7 +249,13 @@ extension Log {
 
     /// Still to do on that day, with what repeats every week.
     public func toDo(on day: String) -> [PlannedWorkout] {
-        legsFirst((planned + weekly(on: day)).filter { $0.body.plannedOn == day && $0.body.status == "planned" && !isDone($0) && isShown($0) })
+        inOrder((planned + weekly(on: day)).filter { $0.body.plannedOn == day && $0.body.status == "planned" && !isDone($0) && isShown($0) })
+    }
+
+    /// The order of one day: stretching goes after everything else, so that it isn't done before lifting.
+    func inOrder(_ day: [PlannedWorkout]) -> [PlannedWorkout] {
+        let day = legsFirst(day)
+        return day.filter { !$0.body.isStretching } + day.filter(\.body.isStretching)
     }
 
     /// Lifting for the legs goes before an easy run on the same day: they get stronger that way, and the run doesn't suffer. A long or hard run needs
@@ -281,7 +287,7 @@ extension Log {
 
     /// The first day after today with something on it.
     public func nextPlanned(now: Date) -> (day: String, workouts: [PlannedWorkout])? {
-        let today = calendarDay(now), weekly = hasGymWeek ? (1..<Self.weeksAhead * 7).map { calendarDay(now, addingDays: $0) } : []
+        let today = calendarDay(now), weekly = repeatsWeekly ? (1..<Self.weeksAhead * 7).map { calendarDay(now, addingDays: $0) } : []
         for day in Set(planned.map(\.body.plannedOn).filter { $0 > today } + weekly).sorted() {
             let workouts = toDo(on: day)
             if !workouts.isEmpty { return (day, workouts) }

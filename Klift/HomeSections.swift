@@ -257,7 +257,7 @@ struct ComingUpRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Menu {
                 if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now), races: model.raceList) } }
-                else if plan.kind == .other { Button("Log it", systemImage: "square.and.pencil") { model.activityDraft = ActivityDraft(doing: workout, today: calendarDay(.now)) } }
+                else if plan.kind == .other, !plan.isStretching { Button("Log it", systemImage: "square.and.pencil") { model.activityDraft = ActivityDraft(doing: workout, today: calendarDay(.now)) } }
                 PlanOptions(workout: workout) { model.changingPlan = workout }
             } label: {
                 Image(systemName: "ellipsis").fontWeight(.semibold).foregroundStyle(Color.quiet).frame(width: 44, height: 44).contentShape(.rect)
