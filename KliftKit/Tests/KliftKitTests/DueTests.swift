@@ -73,15 +73,4 @@ import Testing
     @Test func namesThemInASentence() {
         #expect([[.chest], [.chest, .triceps], [.chest, .sideDelts, .triceps], []].map(list) == ["Chest", "Chest and triceps", "Chest, side delts and triceps", ""])
     }
-
-    @Test func repsAndEffortDoNotCountAsDoing() throws {
-        var draft = try squatDraft()
-        let id = draft.sets[1].id
-        draft.nudgeReps(id, by: 1)
-        draft.rate(id, rpe: 8.5)
-        #expect(draft.sets[1].reps == "6" && draft.sets[1].rpe == "8.5" && draft.sets[2].reps == "5" && draft.countToSave == 0)
-        draft.rate(id, rpe: 8.5)
-        draft.nudgeReps(id, by: -20)
-        #expect(draft.sets[1].rpe.isEmpty && draft.sets[1].reps == "1")
-    }
 }

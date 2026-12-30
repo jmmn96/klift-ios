@@ -29,12 +29,6 @@ public struct RestTimer: Codable, Hashable, Sendable {
         }
     }
 
-    /// The last ten seconds: get ready. Only then the rest is red (klift ADR 0061).
-    public func isEnding(at now: Date) -> Bool { !isOver && left(at: now) <= 10 }
-
-    /// How full the screen is, 1 to 0. The last ten seconds start again from full: what is left of two minutes by then can't be seen.
-    public func level(at now: Date) -> Double { min(1, left(at: now) / (isEnding(at: now) ? 10 : max(1, total))) }
-
     public var isOver: Bool { if case .over = phase { true } else { false } }
     public var isPaused: Bool { if case .paused = phase { true } else { false } }
     public var end: Date? { if case .running(let until) = phase { until } else { nil } }

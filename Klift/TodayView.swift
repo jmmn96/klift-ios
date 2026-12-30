@@ -67,7 +67,7 @@ struct TodayView: View {
     /// The main button again, for when the top is scrolled away. Nil when there is nothing to start.
     private var start: TodayBar.Start? {
         guard let log = model.log else { return nil }
-        switch log.firstCard(DueMuscles(log, now: model.now), now: model.now, wentOn: model.wentOn) {
+        switch log.firstCard(DueMuscles(log, now: model.now), now: model.now, wentOn: model.wentOn, touched: model.touched) {
         case .open(let session): return .init(name: session.name, detail: "", title: "Continue") { model.show(session.id) }
         case .suggestion(let suggestion):
             return .init(name: suggestion.name, detail: log.preview(log.plan(of: suggestion), now: model.now).main?.top ?? "", title: "Start") { await model.start(suggestion) }

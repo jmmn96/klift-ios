@@ -122,10 +122,10 @@ struct HomeSession: View {
     }
 
     /// Nothing planned and nothing to suggest: then a routine is what helps.
-    private var isAsking: Bool { if case .empty = log.firstCard(due, now: model.now, wentOn: model.wentOn) { true } else { false } }
+    private var isAsking: Bool { if case .empty = log.firstCard(due, now: model.now, wentOn: model.wentOn, touched: model.touched) { true } else { false } }
 
     private var session: (name: String, lines: [PreviewLine]) {
-        switch log.firstCard(due, now: model.now, wentOn: model.wentOn) {
+        switch log.firstCard(due, now: model.now, wentOn: model.wentOn, touched: model.touched) {
         case .suggestion(let suggestion): return (suggestion.name, log.preview(log.plan(of: suggestion), now: model.now))
         case .planned(let plan):
             guard plan.body.kind == .gym, let routine = log.routines.first(where: { $0.id == plan.body.routineId }) else { return ("", []) }
@@ -231,7 +231,7 @@ extension HomeMuscles {
         let named = Array(due.muscles.prefix(2))
         guard !named.isEmpty, model.openSession == nil else { return nil }
         let names = named.map { $0.name.lowercased() }.formatted(.list(type: .and)), line = names.prefix(1).uppercased() + names.dropFirst() + (named.count == 1 && !names.hasSuffix("s") ? " is due." : " are due.")
-        guard case .suggestion(let suggestion) = log.firstCard(due, now: model.now, wentOn: model.wentOn), Set(named).isSubset(of: suggestion.works) else { return line }
+        guard case .suggestion(let suggestion) = log.firstCard(due, now: model.now, wentOn: model.wentOn, touched: model.touched), Set(named).isSubset(of: suggestion.works) else { return line }
         return line + " \(suggestion.name) works \(named.count == 1 ? "them" : "both")."
     }
 }

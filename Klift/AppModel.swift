@@ -10,12 +10,15 @@ final class AppModel: LiftActions {
     private(set) var isSignedIn: Bool?
     private(set) var isBusy = false
     private(set) var log: Log? {
-        didSet { keepCopy() }
+        didSet {
+            keepCopy()
+            tidySheet()
+        }
     }
     /// The log shown is the copy on this phone: the fresh one is not in yet, or can't be reached (klift ADR 0023).
     private(set) var isCopy = false
     private(set) var isRefreshing = false
-    /// Sessions finished or deleted here that the server doesn't have yet (klift ADR 0042). The log shows them as done.
+    /// Sessions finished or deleted here, and lifts, that the server doesn't have yet (klift ADR 0042, 0069). The log shows them as done.
     private(set) var unsent: [Unsent] = [] {
         didSet { if unsent != oldValue { try? unsentFile.save(unsent.isEmpty ? nil : unsent) } }
     }
@@ -65,22 +68,25 @@ final class AppModel: LiftActions {
     private var hasReadReminders = false
     var problem: String?
 
-    /// The set to open the editor on, when one was tapped.
-    var firstSet: Int?
-
-    /// You went back to the session with sets of a lift done but not saved: it waits there (klift ADR 0067).
-    var isLiftAside = false
-    /// What follows a saved lift that can't open before its screen is gone.
-    private var following: AfterLift?
-
-    /// The lift in the editor. Every change is kept on the phone, so closing the app loses nothing.
-    var draft: LiftDraft? {
+    /// The lifts of the open session, as one list (klift ADR 0069). Kept on the phone: what is typed or ticked and not sent yet is here.
+    private(set) var sheet: SessionSheet? {
         didSet {
-            guard draft != oldValue else { return }
-            if draft == nil { isLiftAside = false }
-            try? drafts.save(draft)
-            RestClock.shared.show(status(of: draft))
+            guard sheet != oldValue else { return }
+            try? sheets.save(sheet)
+            showOnLockScreen()
         }
+    }
+    /// The lift that kept the session from being finished: the list scrolls there.
+    var flagged: UUID?
+
+    /// The lift in the editor: one of a session that is over. Every change is kept on the phone, so closing the app loses nothing.
+    var draft: LiftDraft? {
+        didSet { if draft != oldValue { try? drafts.save(draft) } }
+    }
+
+    /// Refused by the server after its session was closed: they open in the editor, one at a time, so nothing is lost.
+    private var refused: [LiftDraft] = [] {
+        didSet { if refused != oldValue { try? refusedFile.save(refused.isEmpty ? nil : refused) } }
     }
 
     /// The WOD result and the routine being written. Kept like the lift.
@@ -161,6 +167,18 @@ final class AppModel: LiftActions {
     private let unsentFile = KeptFile<[Unsent]>("unsent")
     private var sending: Task<Void, any Error>?
     private var retrying: Task<Void, Never>?
+    private let sheets = KeptFile<SessionSheet>("session-sheet")
+    private let refusedFile = KeptFile<[LiftDraft]>("refused-lifts")
+    /// The lift that is on its way to the server.
+    private var sendingLift: UUID?
+    /// The lift the server refused last: when it arrives after all, the problem is over.
+    private var refusedLift: UUID?
+    /// What arrived while the log was being fetched: that answer may not have it yet.
+    private var landed: [Landed] = []
+    private var fetching = 0
+    /// Waits for you to stop typing in a lift that is saved already.
+    private var typing: Task<Void, Never>?
+    private var isTidying = false
     private let wodDrafts = KeptFile<WodDraft>("wod-draft")
     private let routineDrafts = KeptFile<RoutineDraft>("routine-draft")
     private let runDrafts = KeptFile<RunDraft>("run-draft")
@@ -202,6 +220,7 @@ final class AppModel: LiftActions {
     func cameToFront() {
         readSignIn()
         now = Self.clock
+        tidySheet() // the session may have closed by itself meanwhile
         if log != nil { keepSending() }
         readReminders()
         if isSignedIn == true, !raceReminders.isEmpty { Task { await loadRaces() } }
@@ -300,6 +319,9 @@ final class AppModel: LiftActions {
         me = Me() // first: a change of it starts a new copy, which must not come after this
         stopWaiting()
         try drafts.save(nil)
+        try sheets.save(nil)
+        try refusedFile.save(nil)
+        (sheet, refused, landed, flagged, refusedLift) = (nil, [], [], nil, nil)
         try plans.save(nil)
         try wodDrafts.save(nil)
         try routineDrafts.save(nil)
@@ -333,11 +355,13 @@ final class AppModel: LiftActions {
         copying?.cancel()
         retrying?.cancel()
         sending?.cancel()
+        typing?.cancel()
     }
 
     private func showSignIn() {
         stopWaiting()
         (log, todayPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .today, false, false, nil)
+        (sheet, refused, landed, flagged, refusedLift) = (nil, [], [], nil, nil)
         (calendar, calendarPath, run, runPath) = (CalendarSpot(), [], RunSpot(), [])
         try? copies.clear()
         try? clearWidgets()
@@ -352,7 +376,7 @@ final class AppModel: LiftActions {
 
     /// Shows the copy on this phone at once, if there is one, and gets the fresh log.
     func load() async {
-        if log == nil, let copy = copies.load(), (try? open(copy, isCopy: true)) == true { isCopy = true }
+        if log == nil, let copy = copies.load() { _ = try? open(copy, isCopy: true) }
         if log == nil {
             await run(needsFresh: false) { try await self.refresh() }
         } else if !isBusy {
@@ -363,14 +387,33 @@ final class AppModel: LiftActions {
                 show(error)
             }
         }
-        if log != nil { keepSending() }
+        if log != nil {
+            queueLifts()
+            presentRefused()
+            keepSending()
+        }
         await readHealth()
     }
 
     /// The server's log, with what it doesn't have yet. What was waiting when it was asked for may arrive while the answer is on its way.
     private func freshLog() async throws -> Log {
-        let waiting = unsent, fresh = try await api.log()
-        return fresh.with(waiting + unsent)
+        let waiting = unsent
+        fetching += 1
+        defer {
+            fetching -= 1
+            if fetching == 0 { landed = [] }
+        }
+        let from = landed.count
+        var fresh = try await api.log()
+        for arrival in landed.dropFirst(from) {
+            switch arrival {
+            case .saved(let entry, true): fresh.add(entry)
+            case .saved(let entry, false): fresh.put(entry)
+            case .removed(let id): fresh.removeEntry(id)
+            }
+        }
+        // A lift only as it waits now: an older version of it, or one removed since, would come back
+        return fresh.with(waiting.filter { old in old.isSession && !unsent.contains { $0.id == old.id } } + unsent)
     }
 
     /// Everyone who needs the fresh log at the same moment waits for one answer.
@@ -395,23 +438,34 @@ final class AppModel: LiftActions {
         let (wod, routine, run, activity) = (try wodDrafts.load(), try routineDrafts.load(), try runDrafts.load(), try activityDrafts.load())
         let (kept, plan, waiting) = (try drafts.load(), try plans.load(), try unsentFile.load() ?? []) // before anything is shown: a try again reads them too
         let stretch = try stretchClocks.load()
-        if isCopy, [kept?.sessionId, plan?.sessionId, wod?.sessionId].compactMap(\.self).contains(where: { log.session($0) == nil }) { return false }
+        let (sheet, refused) = (try sheets.load(), try refusedFile.load() ?? [])
+        if isCopy, [kept?.sessionId, plan?.sessionId, wod?.sessionId, sheet?.sessionId].compactMap(\.self).contains(where: { log.session($0) == nil }) { return false }
         let log = log.with(waiting)
         (unsent, isWaiting) = (waiting, !waiting.isEmpty)
-        self.log = log
+        // All before the log: it is what the sheet follows, and a copy may not take anything out of it
+        (self.isCopy, self.refused, self.sheet) = (isCopy, refused, sheet)
         self.plan = plan.flatMap { log.session($0.sessionId) == nil ? nil : $0 }
+        self.log = log
         if let kept {
-            if log.session(kept.sessionId) != nil {
-                todayPath = [.session(kept.sessionId)]
-                draft = kept
-            } else {
+            if log.session(kept.sessionId) == nil {
                 try drafts.save(nil)
+            } else {
+                todayPath = [.session(kept.sessionId)]
+                // An older version logged a lift in a screen of its own: it is part of the list now
+                if kept.entryId == nil, var sheet = self.sheet, sheet.sessionId == kept.sessionId {
+                    sheet.adopt(kept, in: log)
+                    try sheets.save(sheet) // before the draft goes
+                    self.sheet = sheet
+                    try drafts.save(nil)
+                } else {
+                    draft = kept
+                }
             }
         } else if let open = openSession {
             todayPath = [.session(open.id)]
         }
+        showOnLockScreen()
         if draft == nil {
-            RestClock.shared.show(nil)
             // one sheet at a time: the others stay kept, and open the next time
             (wodDraft, routineDraft) = (wod, wod == nil ? routine : nil)
             if wod == nil, routine == nil { (runDraft, activityDraft) = (run, run == nil ? activity : nil) }
@@ -427,10 +481,12 @@ final class AppModel: LiftActions {
     private func keepCopy() {
         copying?.cancel()
         guard let log, !isCopy else { return }
-        copying = Task.detached { [copies, me, wentOn] in
+        var seen = wentOn
+        for (session, date) in touched { seen[session] = max(seen[session] ?? date, date) }
+        copying = Task.detached { [copies, me, seen] in
             try? await Task.sleep(for: .seconds(0.8))
             if !Task.isCancelled { try? copies.save(log) }
-            let glance = Glance(log, me: me, now: .now, wentOn: wentOn)
+            let glance = Glance(log, me: me, now: .now, wentOn: seen)
             guard let store = GlanceStore(), (try? store.load()) != glance, !Task.isCancelled else { return } // the check is last: a sign-out empties it
             try? store.save(glance)
             WidgetCenter.shared.reloadAllTimelines()
@@ -459,7 +515,10 @@ final class AppModel: LiftActions {
     var openSession: TrainingSession? { log?.latestSessions.first { $0.isOpen(at: now) } }
 
     /// The open session went quiet: ask if it is over.
-    func forgotten(_ session: TrainingSession) -> Forgotten? { log?.forgotten(session, now: now, wentOn: wentOn[session.id]) }
+    func forgotten(_ session: TrainingSession) -> Forgotten? { log?.forgotten(session, now: now, wentOn: wentOn[session.id], touched: touched[session.id]) }
+
+    /// When a set was last ticked or typed in on this phone, by session.
+    var touched: [UUID: Date] { sheet.flatMap { sheet in sheet.touchedAt.map { [sheet.sessionId: $0] } } ?? [:] }
 
     func goOn(with session: TrainingSession) {
         now = Self.clock
@@ -490,11 +549,11 @@ final class AppModel: LiftActions {
     func startSession(title: String, on day: String? = nil, plan items: [PlanItem] = []) async -> Bool {
         await run {
             let session = try await self.make(title, on: day)
-            self.log?.put(session)
             if !items.isEmpty { self.plan = Plan(sessionId: session.id, items: items) }
+            self.log?.put(session)
+            // Again, with the plan: the look for a session that was not confirmed may have made it without
+            if let log = self.log, self.sheet?.sessionId == session.id { self.sheet = SessionSheet(session, items: items, in: log, unsent: self.unsent) }
             self.show(session.id)
-            // Straight to the first set. A WOD first: its result is for when it is done, so the session shows
-            if let first = self.steps(of: session.id).first, case .lift = first.item, session.isOpen(at: Self.clock) { self.begin(first, in: session) }
         }
     }
 
@@ -567,16 +626,35 @@ final class AppModel: LiftActions {
 
     func skip(_ step: Plan.Step) { plan?.skip(step) }
 
-    /// Done at once on this phone, and sent when the server answers (klift ADR 0042).
-    func finish(_ session: TrainingSession, at end: Date = .now) {
-        if hasLiftAside(in: session.id) { return isLiftAside = false } // its sets would be left out: save or throw them away first
+    /// Done at once on this phone, and sent when the server answers (klift ADR 0042). False when a lift has to be put right first.
+    @discardableResult
+    func finish(_ session: TrainingSession, at end: Date = .now) -> Bool {
+        if let sheet, sheet.sessionId == session.id {
+            if let lift = sheet.firstProblem, let message = lift.draft.problem {
+                (flagged, problem) = (lift.id, "\(lift.draft.exercise?.name ?? "A lift"): \(message)")
+                show(session.id)
+                return false
+            }
+            queueLifts(all: true) // before the end: they arrive first
+            self.sheet = nil
+        }
         change(Unsent(finishing: session, at: end))
         summary = log.flatMap { SessionSummary(session.id, in: $0) }
+        return true
     }
 
     func delete(_ session: TrainingSession) {
         guard let log else { return }
         if draft?.sessionId == session.id { draft = nil }
+        refused.removeAll { $0.sessionId == session.id }
+        // Its lifts go with it. A new one that is on its way, or may have arrived, is looked for and removed first
+        var queue = unsent
+        for item in unsent {
+            guard let lift = item.draft, lift.sessionId == session.id else { continue }
+            if lift.entryId == nil { queue.remove(lift, isSending: sendingLift == item.id) } else { queue.removeAll { $0.id == item.id && !$0.isSession } }
+        }
+        unsent = queue
+        if sheet?.sessionId == session.id { sheet = nil }
         change(Unsent(deleting: session, in: log))
         if plan?.sessionId == session.id { plan = nil }
     }
@@ -625,28 +703,107 @@ final class AppModel: LiftActions {
     private func send() async throws {
         if let sending { return try await sending.value }
         let task = Task {
-            while let item = self.unsent.first {
+            defer { self.sending = nil }
+            while let first = self.unsent.first {
+                // A lift needs the fresh log: it says what was there before the first try
+                if !first.isSession, self.isCopy || self.refreshing != nil { try await self.refresh() }
+                try Task.checkCancellation()
+                guard let item = self.unsent.first else { break }
+                self.sendingLift = item.isSession ? nil : item.id
+                defer { self.sendingLift = nil }
                 do {
-                    let answer = try await self.api.send(item)
-                    self.arrived(item)
-                    if self.unsent.contains(where: { $0.id == item.id }) { continue } // finished, and deleted meanwhile
-                    switch answer {
-                    case .finished(let session): self.log?.put(session)
-                    case .gone: self.log?.removeSession(item.id)
-                    case .kept: break
+                    let answer = try await self.api.send(item, in: self.log) { marked in
+                        try await MainActor.run {
+                            try Task.checkCancellation()
+                            self.unsent.mark(marked)
+                            try self.unsentFile.save(self.unsent) // before the try
+                        }
                     }
-                    if item.isDelete { await self.lookAgain() } // a best can go down
-                    if case .kept = answer { self.problem = "\(item.name) is not deleted: another device logged something in it. Look at it first." }
-                } catch let error as KliftError where error.isFinal {
-                    self.arrived(item)
-                    await self.lookAgain()
-                    self.problem = "\(item.name) is not \(item.isDelete ? "deleted" : "finished"): \(error.localizedDescription)"
+                    try Task.checkCancellation() // signed out meanwhile
+                    await self.took(answer, of: item)
+                } catch let error as KliftError where error.isFinal && !Task.isCancelled {
+                    await self.gaveUp(item, error)
+                } catch let error as DraftProblem where !Task.isCancelled {
+                    await self.gaveUp(item, error)
                 }
             }
         }
         sending = task
-        defer { sending = nil }
         try await task.value
+    }
+
+    private func took(_ answer: Unsent.Answer, of item: Unsent) async {
+        switch answer {
+        case .finished(let session):
+            arrived(item)
+            if !unsent.contains(where: { $0.id == item.id }) { log?.put(session) } // else: deleted meanwhile
+        case .gone:
+            arrived(item)
+            log?.removeSession(item.id)
+            if item.isDelete { await lookAgain() } // a best can go down
+        case .kept:
+            arrived(item)
+            await lookAgain()
+            problem = "\(item.name) is not deleted: another device logged something in it. Look at it first."
+        case .lift(let entry):
+            await took(entry, of: item)
+        case .removed(let entry):
+            unsent.removeAll { $0.id == item.id && !$0.isSession && $0.draft == nil }
+            if unsent.isEmpty { isWaiting = false }
+            guard let entry else { return }
+            if fetching > 0 { landed.append(.removed(entry)) }
+            log?.removeEntry(entry)
+            await lookAgain()
+        }
+    }
+
+    /// The server has a lift. The sheet first: should the app close in between, the lift that still waits is found, not sent twice.
+    private func took(_ entry: Entry, of item: Unsent) async {
+        guard let sent = item.draft else { return }
+        let isNew = sent.entryId == nil
+        sheet?.saved(item.id, as: entry)
+        if draft?.liftId == item.id { draft?.saved(as: entry) }
+        let arrival = unsent.arrived(item, as: entry)
+        if unsent.isEmpty { isWaiting = false }
+        if refusedLift == item.id { (refusedLift, problem) = (nil, nil) }
+        // In one change of the log: in between, the sheet would miss the lift
+        if var next = log {
+            next.removeEntry(item.id) // as it showed while it waited
+            if arrival == .removed {
+                next.removeEntry(entry.id)
+            } else {
+                if isNew { next.add(entry) } else { next.put(entry) }
+                if fetching > 0 { landed.append(.saved(entry, isNew: isNew)) }
+                next = next.with(unsent.filter { !$0.isSession })
+            }
+            log = next
+        }
+        if !isNew { await refreshBests([sent.exerciseBefore, entry.exercise.id]) }
+    }
+
+    /// The server said no, for good.
+    private func gaveUp(_ item: Unsent, _ error: any Error) async {
+        if item.isSession {
+            arrived(item)
+            await lookAgain()
+            problem = "\(item.name) is not \(item.isDelete ? "deleted" : "finished"): \(error.localizedDescription)"
+        } else if var lift = item.draft {
+            guard unsent.refused(item) else { return } // changed meanwhile: that is tried
+            if unsent.isEmpty { isWaiting = false }
+            if lift.entryId == nil { log?.removeEntry(item.id) }
+            // With its session still open it is in the list. Else it opens in the editor
+            if sheet?.sessionId != lift.sessionId {
+                if error as? KliftError == .server(404) { lift.asNew() }
+                refused.append(lift)
+            }
+            await lookAgain()
+            (refusedLift, problem) = (item.id, "\(item.name) is not saved: \(error.localizedDescription)")
+            presentRefused()
+        } else {
+            unsent.removeAll { $0 == item }
+            await lookAgain()
+            problem = "\(item.name) is not removed: \(error.localizedDescription)"
+        }
     }
 
     /// Asks for the log once more. An answer that is on its way was asked for before this change: that one goes first, and doesn't count.
@@ -684,62 +841,195 @@ final class AppModel: LiftActions {
         }
     }
 
-    // MARK: Rest
+    // MARK: The open session (klift ADR 0069)
+
+    /// The sheet follows the log: a new one for the open session, and one that is over is sent off.
+    private func tidySheet() {
+        guard !isTidying, let log else { return }
+        isTidying = true
+        defer { isTidying = false }
+        // Nothing is taken away on the word of the copy on this phone
+        if var next = sheet, !isCopy {
+            if log.session(next.sessionId) == nil {
+                sheet = nil
+            } else if next.sessionId != openSession?.id {
+                closeSheet()
+            } else {
+                next.match(log, unsent: unsent)
+                sheet = next
+            }
+        }
+        if sheet == nil, let session = openSession {
+            sheet = SessionSheet(session, items: plan?.sessionId == session.id ? plan?.items ?? [] : [], in: self.log ?? log, unsent: unsent)
+        }
+    }
+
+    /// Its session ended by itself or on another device: everything that was done is sent.
+    private func closeSheet() {
+        guard let closing = sheet, let log else { return }
+        var queue = unsent
+        for lift in closing.toSend(all: true, queued: Set(queue.map(\.id))) { queue.queue(lift.draft, savedAt: Self.clock) }
+        refused += closing.lifts.filter { $0.draft.problem != nil }.map(\.draft)
+        let isMore = queue != unsent
+        unsent = queue // kept before the sheet goes
+        sheet = nil
+        if isMore {
+            self.log = log.with(queue.filter { !$0.isSession })
+            keepSending()
+        }
+        presentRefused()
+    }
+
+    /// Puts the lifts that are ready in the queue. Nothing waits for the server.
+    func queueLifts(all: Bool = false) {
+        guard let sheet, var next = log, next.session(sheet.sessionId) != nil else { return }
+        var queue = unsent
+        let queued = Set(queue.filter { !$0.isSession }.map(\.id))
+        for lift in sheet.toSend(all: all, queued: queued) { queue.queue(lift.draft, savedAt: Self.clock) }
+        // Every tick taken away before it arrived: it doesn't go
+        for lift in sheet.lifts where queued.contains(lift.id) && lift.draft.entryId == nil && !lift.draft.needsSending && lift.draft.problem == nil {
+            queue.remove(lift.draft, isSending: sendingLift == lift.id)
+            next.removeEntry(lift.id)
+        }
+        guard queue != unsent else { return }
+        unsent = queue
+        log = next.with(queue.filter { !$0.isSession })
+        keepSending()
+    }
+
+    /// A lift that is saved already, or on its way, is sent again a moment after the last change.
+    private func queueSoon(_ lift: UUID) {
+        guard sheet?.lift(lift)?.draft.entryId != nil || unsent.contains(where: { $0.id == lift }) else { return }
+        typing?.cancel()
+        typing = Task {
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { queueLifts() }
+        }
+    }
+
+    /// The app leaves the screen: it may not come back.
+    func leftScreen() {
+        typing?.cancel()
+        queueLifts()
+    }
+
+    /// Typing and the other changes to one lift of the list.
+    func edit(_ lift: UUID, _ change: (inout LiftDraft) -> Void) {
+        sheet?.edit(lift, now: Self.clock, change)
+        fixed(lift)
+        queueSoon(lift)
+    }
+
+    private func fixed(_ lift: UUID) {
+        if flagged == lift, sheet?.lift(lift)?.draft.problem == nil { (flagged, problem) = (nil, nil) }
+    }
 
     /// Ticks a set, or takes the tick away. A tick starts the rest (klift ADR 0019).
-    func toggleDone(_ set: DraftSet, number: Int) {
-        change { $0.toggleDone(set.id) }
-        if !set.isDone { startRest(after: set, number: number) }
+    func toggleDone(_ set: DraftSet, number: Int, of lift: UUID) {
+        guard let exercise = sheet?.lift(lift)?.draft.exercise else { return }
+        let seconds = rest(of: exercise)
+        sheet?.toggleDone(set.id, of: lift, in: log, now: Self.clock)
+        if !set.isDone { startRest(after: set, number: number, of: exercise, seconds: seconds) }
+        fixed(lift)
+        queueLifts()
     }
 
-    private func startRest(after set: DraftSet, number: Int) {
-        guard let lift = RestClock.shared.lift ?? status(of: draft) else { return }
-        RestClock.shared.start(set.isWarmup ? Settings.warmupRest : lift.rest, "\(set.isWarmup ? "Warm-up" : "Set \(number)") · \(lift.exercise)")
+    func addSet(to lift: UUID) {
+        sheet?.addSet(to: lift, now: Self.clock)
+        queueSoon(lift)
     }
 
-    private func status(of draft: LiftDraft?, problem: String? = nil) -> LiftStatus? {
-        guard let draft, let exercise = draft.exercise else { return nil }
+    @discardableResult
+    func addLift(_ exercise: Exercise) -> UUID? {
+        guard let log else { return nil }
+        return sheet?.add(exercise, in: log)
+    }
+
+    func change(_ exercise: Exercise, of lift: UUID) {
+        guard let log else { return }
+        sheet?.change(exercise, of: lift, in: log)
+        queueSoon(lift)
+    }
+
+    func removeLift(_ lift: UUID) {
+        guard var next = sheet, let gone = next.lift(lift) else { return }
+        next.remove(lift)
+        var queue = unsent
+        queue.remove(gone.draft, isSending: sendingLift == lift)
+        unsent = queue
+        sheet = next
+        // Or a sheet made again from the plan would bring it back
+        if let step = steps(of: next.sessionId).first(where: { if case .lift(gone.draft.exercise?.id, _) = $0.item { true } else { false } }), gone.draft.entryId == nil { skip(step) }
+        if var log {
+            log.removeEntry(lift)
+            if let entry = gone.draft.entryId { log.removeEntry(entry) }
+            self.log = log
+        }
+        flagged = flagged == lift ? nil : flagged
+        keepSending()
+    }
+
+    // MARK: Rest
+
+    private func rest(of exercise: Exercise) -> Int {
         // Without the log, as when the lock screen started the app, the time from before still holds.
-        let rest = log.map { $0.settings.exerciseRest[exercise.id] ?? $0.settings.restS } ?? RestClock.shared.lift?.rest ?? 120
-        var status = draft.status(rest: rest)
+        log.map { $0.settings.exerciseRest[exercise.id] ?? $0.settings.restS } ?? RestClock.shared.lift?.rest ?? 120
+    }
+
+    private func startRest(after set: DraftSet, number: Int, of exercise: Exercise, seconds: Int) {
+        RestClock.shared.start(set.isWarmup ? Settings.warmupRest : seconds, "\(set.isWarmup ? "Warm-up" : "Set \(number)") · \(exercise.name)")
+    }
+
+    private func status(of sheet: SessionSheet?, problem: String? = nil) -> LiftStatus? {
+        // Not for a session that went quiet: the app asks about that one first
+        if let session = sheet.flatMap({ log?.session($0.sessionId) }), forgotten(session) != nil { return nil }
+        var status = sheet?.status { rest(of: $0) }
         status?.problem = problem
         return status
     }
 
-    /// Changes the lift being logged. A button on the lock screen can start the app without loading the log:
+    private func showOnLockScreen() { RestClock.shared.show(status(of: sheet)) }
+
+    // MARK: From the lock screen
+
+    /// Changes the open session. A button on the lock screen can start the app without loading the log:
     /// then the change goes to the kept copy, which opens later.
-    private func change(_ edit: (inout LiftDraft) -> Void) {
-        if var open = draft {
+    private func changeSheet(_ edit: (inout SessionSheet) -> Void) {
+        if var open = sheet {
             edit(&open)
-            draft = open
-        } else if log == nil, var kept = try? drafts.load() {
+            sheet = open
+        } else if log == nil, var kept = try? sheets.load() {
             edit(&kept)
-            try? drafts.save(kept)
+            try? sheets.save(kept)
             RestClock.shared.show(status(of: kept))
         }
     }
 
-    // MARK: From the lock screen
-
     func doneNextSet() {
-        var done: (number: Int, set: DraftSet)?
-        change { draft in
-            done = draft.next
-            if let done { draft.toggleDone(done.set.id) }
+        var done: (set: DraftSet, number: Int, exercise: Exercise, seconds: Int)?
+        changeSheet { sheet in
+            guard let current = sheet.current, let exercise = current.lift.draft.exercise else { return }
+            done = (current.set, current.number, exercise, rest(of: exercise))
+            sheet.toggleDone(current.set.id, of: current.lift.id, in: log, now: Self.clock)
         }
-        if let done { startRest(after: done.set, number: done.number) }
+        if let done { startRest(after: done.set, number: done.number, of: done.exercise, seconds: done.seconds) }
+        queueLifts() // nothing without the log: it goes when the app opens
     }
 
     func nudgeNextSet(by kg: Double) {
         let bar = UserDefaults.standard.object(forKey: "bar") as? Double ?? 20
-        change { draft in if let next = draft.next { draft.nudge(next.set.id, by: kg, bar: bar) } }
+        changeSheet { sheet in
+            if let current = sheet.current { sheet.edit(current.lift.id, now: Self.clock) { $0.nudge(current.set.id, by: kg, bar: bar) } }
+        }
     }
 
+    /// From an activity of an older version, which had a Save button.
     func saveFromLockScreen() async {
         readSignIn()
         if log == nil { await load() }
-        if draft != nil { await saveLift() }
-        if let problem { RestClock.shared.show(status(of: (try? drafts.load()) ?? draft, problem: problem)) }
+        queueLifts(all: true)
+        try? await send()
+        if let problem = sheet?.firstProblem?.draft.problem ?? problem { RestClock.shared.show(status(of: sheet, problem: problem)) }
     }
 
     func setDefaultRest(_ seconds: Int) async {
@@ -753,7 +1043,7 @@ final class AppModel: LiftActions {
         await run {
             try await self.api.setRest(seconds, of: exercise)
             self.log?.settings.setRest(seconds, of: exercise)
-            RestClock.shared.show(self.status(of: self.draft))
+            self.showOnLockScreen()
         }
     }
 
@@ -762,74 +1052,79 @@ final class AppModel: LiftActions {
 
     // MARK: The lift in the editor
 
-    func pick(_ exercise: Exercise, planned: [PlannedSets] = []) {
+    /// A lift of a session that is over, to change it. One that still waits opens as it waits.
+    func open(_ entry: Entry) {
+        guard let session = entry.sessionId else { return }
+        problem = nil
+        draft = unsent.first { $0.draft != nil && ($0.id == entry.id || $0.draft?.entryId == entry.id) }?.draft ?? LiftDraft(editing: entry, in: session)
+    }
+
+    /// A new lift in a session that is over.
+    func addPastLift(to session: UUID) {
+        problem = nil
+        draft = LiftDraft(sessionId: session)
+    }
+
+    /// The next refused one, once the editor is free.
+    func presentRefused() {
+        guard draft == nil, !isCopy, let log else { return }
+        var waiting = refused.filter { log.session($0.sessionId) != nil }
+        if !waiting.isEmpty { draft = waiting.removeFirst() }
+        refused = waiting
+    }
+
+    /// Would Cancel lose anything?
+    var isDraftChanged: Bool {
+        guard let draft else { return false }
+        if draft.entryId == nil, let waiting = unsent.first(where: { $0.id == draft.liftId })?.draft {
+            return (draft.sets, draft.notes, draft.exercise) != (waiting.sets, waiting.notes, waiting.exercise)
+        }
+        return draft.isDirty
+    }
+
+    func pick(_ exercise: Exercise) {
         guard let log, var draft, let session = log.session(draft.sessionId) else { return }
-        log.pick(exercise, planned: planned, in: &draft, on: session.performedOn)
+        log.pick(exercise, in: &draft, on: session.performedOn)
         self.draft = draft
     }
 
-    /// Sets of a lift are done here, not saved, and out of sight.
-    func hasLiftAside(in session: UUID) -> Bool { isLiftAside && draft?.sessionId == session }
-
-    /// Back to the session. A lift with something in it waits, one without is gone.
-    func leaveLift() { if draft?.isDirty == true { isLiftAside = true } else { draft = nil } }
-
-    /// Opens a lift, or the one that was still waiting: that one is never thrown away by opening another.
-    func open(_ new: LiftDraft) {
-        if draft?.isDirty == true { isLiftAside = false } else { (isLiftAside, draft) = (false, new) }
+    /// The tick of a set in the editor.
+    func toggleDone(_ set: DraftSet, number: Int) {
+        draft?.toggleDone(set.id)
+        if !set.isDone, let exercise = draft?.exercise { startRest(after: set, number: number, of: exercise, seconds: rest(of: exercise)) }
     }
 
-    /// What follows the lift being logged.
-    var afterLift: AfterLift { draft.flatMap { log?.after($0, plan: plan) } ?? .back }
-    var marks: [SessionMark] { draft.flatMap { log?.marks(for: $0, plan: plan) } ?? [] }
-
-    /// Once the screen of the lift is gone: two at once don't show.
-    func goOn() {
-        guard let session = openSession, let following else { return }
-        self.following = nil
-        switch following {
-        case .next(let step): begin(step, in: session)
-        case .finish: finish(session)
-        case .back: break
-        }
+    /// Done at once on this phone, and sent when the server answers.
+    func saveLift() {
+        guard var lift = draft, let log else { return }
+        do { try lift.check() } catch { return show(error) }
+        problem = nil
+        if lift.entryId != nil, !lift.needsSending { return draft = nil }
+        let isNew = lift.entryId == nil && lift.liftId == nil
+        let id = lift.liftId ?? lift.entryId ?? UUID()
+        lift.liftId = id
+        var queue = unsent
+        queue.queue(lift, savedAt: Self.clock)
+        let next = log.with(queue.filter { !$0.isSession })
+        if isNew, let entry = next.entries.first(where: { $0.id == id }) { celebration = Celebration(entry, before: log.bests[entry.exercise.id]) }
+        unsent = queue
+        self.log = next
+        draft = nil
+        keepSending()
     }
 
-    /// `goesOn`: then the next lift of the plan opens, or after the last one the session is finished.
-    func saveLift(goesOn: Bool = false) async {
-        following = nil
-        await run {
-            guard let draft = self.draft, let log = self.log else { return }
-            let after = goesOn ? log.after(draft, plan: self.plan) : .back
-            let entry = try await self.api.save(draft, in: log) { marked in
-                try await MainActor.run {
-                    try self.drafts.save(marked)
-                    self.draft = marked
-                }
-            }
-            if draft.entryId == nil {
-                if draft.sawLights != true { self.celebration = Celebration(entry, before: self.log?.bests[entry.exercise.id]) }
-                self.log?.add(entry)
-            } else {
-                self.log?.put(entry)
-                await self.refreshBests([draft.exerciseBefore, entry.exercise.id])
-            }
-            if case .next(let step) = after, let session = self.log?.session(draft.sessionId), let next = self.lift(of: step, in: session) {
-                self.draft = next // the screen stays, with the next lift on it
-            } else {
-                self.following = after == .back ? nil : after
-                self.draft = nil
-            }
+    func deleteLift() {
+        guard let lift = draft, lift.entryId != nil || lift.liftId != nil else { return }
+        var queue = unsent
+        queue.remove(lift, isSending: sendingLift != nil && sendingLift == lift.liftId)
+        unsent = queue
+        if var log {
+            if let id = lift.liftId { log.removeEntry(id) }
+            if let id = lift.entryId { log.removeEntry(id) }
+            self.log = log
         }
-    }
-
-    func deleteLift() async {
-        await run {
-            guard let draft = self.draft, let id = draft.entryId else { return }
-            try await self.api.deleteEntry(id)
-            self.log?.removeEntry(id)
-            await self.refreshBests([draft.exerciseBefore])
-            self.draft = nil
-        }
+        draft = nil
+        keepSending()
     }
 
     // MARK: WODs, routines and your own exercises
@@ -1459,18 +1754,27 @@ final class AppModel: LiftActions {
         case KliftError.notSignedIn:
             // What is being written stays on the phone: it opens again after signing in.
             let (kept, wod, routine, run, activity, stretch) = (draft, wodDraft, routineDraft, runDraft, activityDraft, stretchClock)
+            let (list, waiting) = (sheet, refused)
             showSignIn()
+            if let list { try? sheets.save(list) }
+            if !waiting.isEmpty { try? refusedFile.save(waiting) }
             if let stretch { try? stretchClocks.save(stretch) }
             if let kept { try? drafts.save(kept) }
             if let wod { try? wodDrafts.save(wod) }
             if let routine { try? routineDrafts.save(routine) }
             if let run { try? runDrafts.save(run) }
             if let activity { try? activityDrafts.save(activity) }
-            RestClock.shared.show(status(of: kept, problem: "Open Klift to sign in"))
+            RestClock.shared.show(status(of: list, problem: "Open Klift to sign in"))
             problem = KliftError.notSignedIn.localizedDescription
         default: problem = error.localizedDescription
         }
     }
+}
+
+/// A change to a lift that arrived while the log was being fetched.
+private enum Landed {
+    case saved(Entry, isNew: Bool)
+    case removed(UUID)
 }
 
 struct MovedPlan: Equatable {

@@ -206,12 +206,6 @@ func result(_ n: Int, _ score: String, scale: String = "rx", type: String = "tim
         #expect([line(2, 8)].sets(for: split, lastTime: []).map(\.side) == [.left, .right, .left, .right])
         #expect([line(2, 8)].sets(for: split, lastTime: [lift(20, 8)]).map(\.side) == [nil, nil])
     }
-
-    @Test func saysWhatToChangeOnTheBar() {
-        #expect(weightChange(from: 100, to: 102.5, isBarbell: true) == "1.25 kg more on each side")
-        #expect(weightChange(from: 24, to: 20, isBarbell: false) == "4 kg less")
-        #expect(weightChange(from: 100, to: 100, isBarbell: true) == "Same weight")
-    }
 }
 
 @Suite struct DayTests {

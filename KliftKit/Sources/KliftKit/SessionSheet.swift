@@ -74,6 +74,26 @@ public struct SessionSheet: Codable, Equatable, Sendable {
 
     // MARK: What you do with it
 
+    /// The server has this lift now.
+    public mutating func saved(_ id: UUID, as entry: Entry) {
+        if let i = lifts.firstIndex(where: { $0.id == id }) { lifts[i].draft.saved(as: entry) }
+    }
+
+    /// The lift an older version of the app was logging in its own screen comes into the list.
+    public mutating func adopt(_ draft: LiftDraft, in log: Log) {
+        guard let exercise = draft.exercise, draft.entryId == nil else { return }
+        let lift = Lift(UUID(), draft)
+        // It was tried, and arrived: that entry is this lift. Else it takes the place of the same lift still to do
+        let arrived = log.landed(draft, excluding: [])
+        if let i = lifts.firstIndex(where: { arrived != nil && $0.draft.entryId == arrived?.id })
+            ?? lifts.firstIndex(where: { $0.draft.entryId == nil && $0.draft.exercise?.id == exercise.id && !$0.draft.sets.contains(where: \.isDone) }) {
+            lifts[i] = lift
+        } else {
+            lifts.append(lift)
+        }
+        touched = lift.id
+    }
+
     public mutating func edit(_ id: UUID, now: Date = .now, _ change: (inout LiftDraft) -> Void) {
         guard let i = lifts.firstIndex(where: { $0.id == id }) else { return }
         let before = lifts[i].draft
@@ -168,7 +188,7 @@ public struct SessionSheet: Codable, Equatable, Sendable {
     /// What the lock screen shows. Nil when every set is done.
     public func status(rest: (Exercise) -> Int) -> LiftStatus? {
         guard let lift = current?.lift, let exercise = lift.draft.exercise else { return nil }
-        return lift.draft.lockScreen(rest: rest(exercise))
+        return lift.draft.status(rest: rest(exercise))
     }
 }
 

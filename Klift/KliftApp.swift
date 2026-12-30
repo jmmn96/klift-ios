@@ -19,6 +19,7 @@ struct KliftApp: App {
         }
         .onChange(of: phase, initial: true) {
             if phase == .active { model.cameToFront() }
+            if phase != .active { model.leftScreen() }
             RestClock.shared.setOnScreen(phase == .active)
             if phase == .background, !model.raceReminders.isEmpty { RaceAlerts.askForCheck() }
         }
@@ -93,7 +94,7 @@ struct RootView: View {
             }
         }
         .foregroundStyle(Color.primary) // headings of lists too; a note under a list goes in `Note`
-        .fullScreenCover(isPresented: Binding { model.draft != nil && !model.isLiftAside } set: { if !$0 { model.leaveLift() } }, onDismiss: model.goOn) { LiftEditor() }
+        .fullScreenCover(isPresented: Binding { model.draft != nil } set: { if !$0 { model.draft = nil } }, onDismiss: model.presentRefused) { LiftEditor() }
         .sheet(isPresented: Binding { model.wodDraft != nil } set: { if !$0 { model.wodDraft = nil } }) { WodEditor() }
         // Here and not on its row: iOS 26 makes a screen on a row again when a menu on it opens, which closes the menu and loses what you typed
         .sheet(item: $model.changingPlan) { plan in PlanEditor(plan.body, title: "Change plan") { await model.save($0, id: plan.id) } }

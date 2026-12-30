@@ -71,6 +71,22 @@ extension SessionSheet {
         #expect(again.lifts.count == 2 && again.lifts[0].id == mine.lifts[0].id && again.lifts[0].draft.entryId == nil)
     }
 
+    @Test func takesInTheLiftOfAnOlderVersion() throws {
+        let log = try training()
+        var kept = log.planned(log.exercise(1)!, lines: [PlannedSets(sets: 3, reps: 5, weightKg: 100, isWarmup: false)], in: log.session(id)!)
+        kept.toggleDone(kept.sets[0].id)
+        var mine = sheet(log)
+        mine.adopt(kept, in: log)
+        #expect(mine.lifts.count == 2 && mine.progress.done == 1 && mine.current?.number == 2) // in the place of the planned one
+        // It was sent, and the answer got lost: one lift, not two
+        kept.before = []
+        let later = try training([squats])
+        var again = sheet(later, [])
+        again.adopt(kept, in: later)
+        again.match(later)
+        #expect(again.lifts.count == 1 && again.lifts[0].draft.entryId == nil)
+    }
+
     @Test func goesOnToTheNextSetAndBackToASkippedOne() throws {
         var mine = sheet(try training())
         let squatting = mine.lifts[0].id, pulling = mine.lifts[1].id

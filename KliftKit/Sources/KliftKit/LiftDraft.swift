@@ -105,6 +105,15 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         before = nil
     }
 
+    /// The server doesn't have it any more, such as one deleted on another device: saving it makes a new one.
+    public mutating func asNew() { (entryId, original, before) = (nil, nil, nil) }
+
+    /// Throws what keeps it from being saved.
+    public func check() throws {
+        guard exercise != nil else { throw DraftProblem(message: "Pick an exercise") }
+        _ = try setsToSave()
+    }
+
     /// Is there something to save that the server doesn't have? A suggestion that isn't ticked is no difference.
     public var needsSending: Bool {
         guard exercise != nil, let now = try? setsToSave() else { return false }
@@ -170,19 +179,6 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         }
     }
 
-    /// One rep more or less, or five seconds. Like −/+ on the weight, it does not count as doing the set.
-    public mutating func nudgeReps(_ id: UUID, by steps: Int) {
-        let reps = exercise?.timed == true ? steps * Self.secondsStep : steps
-        change(id) { $0.reps = String(max(1, Int((parseNumber($0.reps) ?? 0).rounded()) + reps)) }
-    }
-
-    /// How hard a set was. The same value again takes it away. It does not count as doing the set.
-    public mutating func rate(_ id: UUID, rpe: Double) {
-        change(id) { $0.rpe = parseNumber($0.rpe) == rpe ? "" : plain(rpe) }
-    }
-
-    public static let secondsStep = 5
-
     public mutating func toggleDone(_ id: UUID) { change(id) { $0.isDone.toggle() } }
     /// The first set that is not ticked, with its number.
     public var next: (number: Int, set: DraftSet)? {
@@ -190,10 +186,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     }
 
     /// Nil unless a new lift is being logged.
-    public func status(rest: Int) -> LiftStatus? { entryId == nil ? lockScreen(rest: rest) : nil }
-
-    /// Also for a lift that is saved already: in the open session you can still go on with it.
-    func lockScreen(rest: Int) -> LiftStatus? {
+    func status(rest: Int) -> LiftStatus? {
         guard let exercise else { return nil }
         return LiftStatus(exercise: exercise.name, count: sets.count, next: next.map { number, set in
             .init(number: number, weight: set.weight, reps: set.reps, isWarmup: set.isWarmup, step: exercise.step ?? 2.5, isTimed: exercise.timed)

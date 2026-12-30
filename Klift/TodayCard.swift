@@ -47,8 +47,7 @@ struct TodayCard: View {
     // MARK: What it can be
 
     @ViewBuilder private func open(_ session: TrainingSession) -> some View {
-        let waiting = model.hasLiftAside(in: session.id) ? model.draft?.sets.count { $0.isDone && !$0.isWarmup } ?? 0 : 0
-        let saved = log.progress(of: session, steps: model.steps(of: session.id)), progress = (done: saved.done + waiting, planned: saved.planned)
+        let progress = model.sheet.flatMap { $0.sessionId == session.id ? $0.progress : nil } ?? log.progress(of: session, steps: model.steps(of: session.id))
         heading(session.name, progress.planned > 0 ? "\(progress.done) of \(counted(progress.planned, "set")) done" : "Nothing logged yet")
         if let started = session.startedAt {
             SessionClock(started: started).font(.system(size: numberSize, weight: .semibold).width(.condensed)).minimumScaleFactor(0.4).fixedSize(horizontal: false, vertical: true)
@@ -177,7 +176,7 @@ struct TodayCard: View {
         if let main, let exercise = main.exercise {
             let step = main.step.map { "\($0.words) \(main.lastDay.map { "than \(agoText($0, now: model.now))" } ?? "than last time")" }
             stage(number: main.weight > 0 ? plain(main.weight) : String(main.reps), unit: main.weight > 0 ? "kg × \(exercise.times(main.reps))" : exercise.countName,
-                  notes: ["\(main.name), \(counted(main.sets, "set"))", step ?? ""], pose: LifterPose(toDo: exercise))
+                  notes: ["\(main.name), \(counted(main.sets, "set"))", step ?? ""], pose: LifterPose(toDo: exercise), drawing: exercise)
         } else { stage(number: nil, unit: "", notes: [], pose: lines.isEmpty ? .floor : .hang) }
     }
 
@@ -194,8 +193,10 @@ struct TodayCard: View {
     }
 
     /// The number, and under it what it means, next to the lifter on the floor. When it is done the lifter stands next to all of it.
-    private func stage(number: String?, unit: String, notes: [String], pose: LifterPose?, isDone: Bool = false, height: CGFloat? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    /// `drawing`: for an exercise the lifter can't show, one without a barbell, its own drawing stands there.
+    private func stage(number: String?, unit: String, notes: [String], pose: LifterPose?, isDone: Bool = false, height: CGFloat? = nil, drawing: Exercise? = nil) -> some View {
+        let picture = drawing.flatMap { $0.isBarbell || $0.hangs || $0.custom ? nil : Drawings.shared.pictures[$0.name] }
+        return VStack(alignment: .leading, spacing: 0) {
             let isTall = isDone && pose != nil && !isLarge
             if let number, !isTall { BigNumber(number, size: numberSize).padding(.leading, -numberSize * 0.03).padding(.top, numberGap) }
             HStack(alignment: .bottom, spacing: 8) {
@@ -207,7 +208,11 @@ struct TodayCard: View {
                 }
                 .padding(.bottom, isShort ? 12 : 22).padding(.top, 14)
                 Spacer(minLength: 0)
-                if let pose { figure(pose, isTall ? (isShort ? 190 : 292) : height ?? (number == nil ? figureSize * 1.3 : figureSize)) }
+                if let picture {
+                    if !isLarge { Image(uiImage: picture).resizable().scaledToFit().frame(maxWidth: 190, maxHeight: figureSize).accessibilityHidden(true) }
+                } else if let pose {
+                    figure(pose, isTall ? (isShort ? 190 : 292) : height ?? (number == nil ? figureSize * 1.3 : figureSize))
+                }
             }
             .frame(minHeight: isShort ? 0 : 120)
         }
@@ -219,7 +224,7 @@ struct TodayCard: View {
         .padding(.bottom, 6)
     }
 
-    private var card: FirstCard { log.firstCard(due, now: model.now, wentOn: model.wentOn) }
+    private var card: FirstCard { log.firstCard(due, now: model.now, wentOn: model.wentOn, touched: model.touched) }
 
     /// The session on the card, when it isn't a routine yet (#90).
     private var toSave: TrainingSession? {

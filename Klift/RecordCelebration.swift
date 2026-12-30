@@ -1,7 +1,7 @@
 import KliftKit
 import SwiftUI
 
-/// Shows a new record that had no three white lights yet: of a WOD, or of a lift saved from the lock screen or from "All sets" (klift ADR 0067). It waits
+/// Shows a new record that had no three white lights: of a WOD, or of a lift of a session that is over (klift ADR 0069). It waits
 /// until the screen it was saved from has closed.
 struct Celebrations: ViewModifier {
     @Environment(AppModel.self) private var model
@@ -9,8 +9,8 @@ struct Celebrations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .task(id: [model.celebration?.id.uuidString, model.draft == nil || model.isLiftAside ? "free" : nil]) {
-                guard let new = model.celebration, model.draft == nil || model.isLiftAside else { return }
+            .task(id: [model.celebration?.id.uuidString, model.draft == nil ? "free" : nil]) {
+                guard let new = model.celebration, model.draft == nil else { return }
                 try? await Task.sleep(for: .seconds(0.7)) // the editor slides away first
                 guard !Task.isCancelled else { return }
                 (shown, model.celebration) = (new, nil)
