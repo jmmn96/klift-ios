@@ -43,10 +43,12 @@ The UI tests tap through the app against a Klift server on your Mac with `AUTH_M
 one. `seed.py` replaces that server's log with test data; it only talks to localhost, and only in dev mode.
 Without a server the tests are skipped. CI does not run them:
 
-    xcrun simctl uninstall booted com.jmmn96.klift   # or a half-written draft opens first
     python3 KliftUITests/seed.py http://localhost:8000   # before every test: each one expects a new log
-    TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
+    TEST_RUNNER_KLIFT_LOCAL_USER=abc TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
       -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'
+
+Use another name instead of `abc` every time (three letters): someone new finds no half-written draft of the test before.
+`testFirstDay` needs a server that never had a log, and is skipped on any other.
 
 `testImportAFileWithInstructions` chooses the two CSV files of `KliftUITests/` in the Files app, and is skipped when they aren't there. Drag them onto the
 simulator and save them in On My iPhone first.
@@ -58,7 +60,8 @@ Debug builds also use that server when `KLIFT_LOCAL_SERVER` is set in the scheme
 
 - `Klift/`: the app's screens. New files here join the build by themselves.
 - `KliftKit/`: everything that needs no screen (sign-in, tokens, API calls), with its tests.
-- `KliftWidgets/`: the Live Activity on the lock screen and in the Dynamic Island.
-- `Shared/`: the rest timer, used by the app and the Live Activity.
+- `KliftWidgets/`: the widgets, and the Live Activity on the lock screen and in the Dynamic Island.
+- `Shared/`: what the app and the widgets both use: the rest timer, the lifter and the look.
+- `Scripts/`: TestFlight, the app icons, and checks of Apple's on-device model.
 - `KliftUITests/`: the UI tests and their test data.
 - `Config/`: build settings. `Klift.xcconfig` is shared; `Local.xcconfig` is yours.
