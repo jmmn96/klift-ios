@@ -2351,12 +2351,19 @@ final class KliftTests: XCTestCase {
         find("back squat")
         button(startingWith: "Back squat").tap()
         XCTAssert(tick("Back squat", 1).waitForExistence(timeout: 5))
-        for set in 1...4 {
+        for set in 1...3 {
             scrollTo(tick("Back squat", set))
             tick("Back squat", set).tap()
         }
+        scrollTo(tick("Back squat", 4))
+        let row = tick("Back squat", 4).frame
+        tick("Back squat", 4).tap()
         // It is on its way now, and the server takes its time
         let sent = Date()
+        // The note that says so comes in after a moment, and moves no row (klift ADR 0069)
+        sleep(3)
+        XCTAssertEqual(tick("Back squat", 4).frame, row)
+        XCTAssert(app.swipeUpUntil(any(containing: "not sent yet")))
         scrollTo(app.buttons["Add lift"])
         app.buttons["Add lift"].tap()
         find("deadlift")

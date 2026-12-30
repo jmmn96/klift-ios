@@ -24,7 +24,6 @@ struct LiveSession: View {
                     if let forgotten { question(forgotten) } else { header }
                     if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                     if let problem = model.problem, model.draft == nil { Problem(problem) }
-                    UnsentNote(session: session.id)
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -38,8 +37,8 @@ struct LiveSession: View {
                         ForEach(wods) { WodStep(step: $0, session: session, log: log) }
                     }
                 }
-                if forgotten == nil {
-                    Section {
+                Section {
+                    if forgotten == nil {
                         Button("Add lift", systemImage: "plus") {
                             focus = nil
                             isAdding = true
@@ -49,6 +48,8 @@ struct LiveSession: View {
                             .fontWeight(.semibold)
                             .disabled(model.isBusy)
                     }
+                    // Last: it comes a moment after a tick, and no row may move then
+                    UnsentNote(session: session.id)
                 }
             }
             .listSectionSpacing(16)
@@ -141,6 +142,7 @@ struct LiveSession: View {
 
 /// One lift of the open session: what it is, what you did last time, and its sets. A view of its own, so that typing in one lift doesn't draw them all again.
 private struct LiftSection: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(AppModel.self) private var model
     @AppStorage("bar") private var bar = 20.0
     @State private var extra: LiftExtra?
@@ -222,7 +224,7 @@ private struct LiftSection: View {
                     // In one text, so the arrow stays with the last word of a long name
                     Text("\(exercise.name)\u{00A0}\(Text(Image(systemName: "chevron.right")).font(.footnote).foregroundStyle(Color.quiet))")
                         .font(.headline).foregroundStyle(Color.primary)
-                    Text(lastTime(exercise)).font(.footnote).foregroundStyle(Color.quiet).lineLimit(2)
+                    Text(lastTime(exercise)).font(.footnote).foregroundStyle(Color.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 2) // large text: all of it
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
