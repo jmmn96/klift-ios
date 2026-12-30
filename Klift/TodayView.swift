@@ -130,7 +130,8 @@ struct TodayView: View {
     /// What is planned for today besides the first card. While a session is going on, the gym plan is what you are doing.
     @ViewBuilder private func alsoToday(_ log: Log, _ due: DueMuscles) -> some View {
         let plans = log.alsoToday(due, now: model.now, wentOn: model.wentOn)
-        if !plans.isEmpty {
+        let offersLifting = log.offersLiftingToday(due, now: model.now, wentOn: model.wentOn)
+        if !plans.isEmpty || offersLifting {
             HomeSection("Also today") {
                 ForEach(plans) { plan in
                     VStack(alignment: .leading, spacing: 4) {
@@ -139,6 +140,10 @@ struct TodayView: View {
                         if plan.body.isStretching { Button("Start") { model.startStretching(log.stretchToStart(now: .now)) }.buttonStyle(.bordered).disabled(model.isBusy).accessibilityLabel("Start stretching").padding(.bottom, 8) }
                     }
                     .homeRow()
+                }
+                if offersLifting {
+                    Button("Add lifting today", systemImage: "dumbbell") { model.liftingDay = LiftingDay(calendarDay(model.now)) }
+                        .buttonStyle(.plain).disabled(model.isBusy).homeRow()
                 }
             }
         }

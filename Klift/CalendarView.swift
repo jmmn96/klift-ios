@@ -61,6 +61,7 @@ struct CalendarView: View {
                 let skipped = day.day >= calendarDay(.now) ? log.skipped(on: day.day) : []
                 ForEach(skipped) { SkippedRow(workout: $0) }
                 if !day.hasLog, day.planned.isEmpty, skipped.isEmpty { Text(day.day > calendarDay(.now) ? "Nothing planned" : "Nothing logged").foregroundStyle(Color.quiet).id(Self.nothing) }
+                if log.canAddLifting(on: day.day, now: model.now) { Button("Add lifting", systemImage: "dumbbell") { model.liftingDay = LiftingDay(day.day) }.disabled(model.isBusy) }
                 if log.hasSchedule, day.day >= calendarDay(.now) { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
             }
         } else {

@@ -96,6 +96,8 @@ final class AppModel: LiftActions {
     var isMakingRoutine = false
     /// The plan that "Change plan" shows.
     var changingPlan: PlannedWorkout?
+    /// "Add lifting" is open for this day (klift-ios #127).
+    var liftingDay: LiftingDay?
     /// Plans on their way to another day. The screens show them there before the server has them.
     private(set) var moving: [UUID: String] = [:]
     /// What was moved last, for the note with Undo.
@@ -350,7 +352,7 @@ final class AppModel: LiftActions {
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
         (stretchClock, measuring, measuresNext) = (nil, nil, nil)
-        (summary, changingPlan, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, false, false, nil)
+        (summary, changingPlan, liftingDay, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, nil, false, false, nil)
         (moving, moved) = ([:], nil)
     }
 
