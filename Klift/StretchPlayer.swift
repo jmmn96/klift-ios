@@ -30,6 +30,8 @@ struct StretchPlayer: View {
                 .navigationTitle(clock.session.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarColorScheme(.dark, for: .navigationBar)
+                .toolbarBackground(Color.rubber, for: .navigationBar) // solid: large text scrolls under it
+                .toolbarBackgroundVisibility(.visible, for: .navigationBar)
                 .onChange(of: !clock.isPaused && clock.phase(at: .now) != .done, initial: true) { _, isRunning in UIApplication.shared.isIdleTimerDisabled = isRunning }
                 // Here and not on a button: an alert shows all its choices
                 .alert("Stop here?", isPresented: $isEnding) {
@@ -125,7 +127,7 @@ private struct StretchHold: View {
                         BigNumber(String(left), size: space.size.height < 520 ? 80 : 112).foregroundStyle(isReady ? Color.quietOnDark : .white).accessibilityLabel("\(left) seconds")
                     }
                     Text(stretch.how).font(.callout).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    if let next { Text("Next: \(next)").font(.subheadline).foregroundStyle(Color.quietOnDark) }
+                    if let next { Text("Next: \(next)").font(.subheadline).multilineTextAlignment(.center).foregroundStyle(Color.quietOnDark) }
                     Spacer(minLength: 0)
                     if let problem = model.problem { Problem(problem) }
                 }
@@ -160,8 +162,29 @@ private struct StretchDonePage: View {
     @Environment(AppModel.self) private var model
     @State private var feel: StretchFeel?
     let clock: StretchClock
+    /// Everything was skipped: nothing to keep, and no answer that would make the next time longer.
+    private var isEmpty: Bool { clock.held(at: .now) == 0 }
 
     var body: some View {
+        if isEmpty { nothing } else { felt }
+    }
+
+    private var nothing: some View {
+        VStack(spacing: 16) {
+            Text("Nothing held").font(.system(.largeTitle, weight: .semibold).width(.condensed)).accessibilityAddTraits(.isHeader)
+            Text("You skipped every stretch, so there is nothing to save.")
+        }
+        .multilineTextAlignment(.center)
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom) {
+            Button { model.stretchClock = nil } label: { Text("Close").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
+                .filledAction().buttonBorderShape(.capsule)
+                .padding(.horizontal, 20).padding(.vertical, 10)
+        }
+    }
+
+    @ViewBuilder private var felt: some View {
         let session = clock.session, minutes = max(1, (clock.seconds(at: .now) + 59) / 60)
         ScrollView {
             VStack(spacing: 16) {
@@ -202,10 +225,6 @@ private struct StretchDonePage: View {
                 .disabled(clock.session.goal != nil && feel == nil)
             if clock.session.goal != nil {
                 Button("Save without an answer") { Task { await model.finishStretching(feel: nil) } }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-            }
-            // Everything was skipped: there is nothing to keep
-            if clock.held(at: .now) == 0 {
-                Button("Throw away") { model.stretchClock = nil }.font(.subheadline).foregroundStyle(Color.quietOnDark).frame(minHeight: 44)
             }
         }
         .buttonStyle(.plain)

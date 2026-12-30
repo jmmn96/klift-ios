@@ -64,7 +64,12 @@ struct StretchRows: View {
             if let progress = StretchProgress(log, now: model.now) { goal(progress) } else { choice }
             Section("Other stretching") {
                 ForEach(StretchRoutine.allCases) { routine in
-                    Button { onOpen(.routine(routine)) } label: { InfoRow(title: routine.name, detail: routine.note ?? "", value: "\(StretchSession(routine).minutes) min") }
+                    Button { onOpen(.routine(routine)) } label: {
+                        HStack(spacing: 12) {
+                            StretchPicture(routine.picture, suit: model.me.colour.color).frame(width: 72, height: 56)
+                            InfoRow(title: routine.name, detail: routine.note ?? "", value: "\(StretchSession(routine).minutes) min")
+                        }
+                    }
                         .tint(.primary)
                 }
             }
@@ -124,7 +129,7 @@ struct StretchRows: View {
         Section {
             ForEach(session.stretches) { row($0, holds($0, session.holdS)) }
             Button { model.measuring = progress.goal } label: {
-                InfoRow(title: "Measure", detail: progress.latest.map { ago($0.measuredOn) } ?? "")
+                Label { InfoRow(title: "Measure", detail: progress.latest.map { ago($0.measuredOn) } ?? "") } icon: { Image(systemName: "ruler") }
             }
             .tint(.primary)
             if let advice = progress.advice { Label(advice.text, systemImage: "lightbulb") }
@@ -160,12 +165,11 @@ private struct StretchRow: View {
 
 /// "12 cm to go", or a number for each leg.
 struct ToGo: View {
-    @Environment(\.dynamicTypeSize) private var textSize
     let values: [StretchValue]
     let size: CGFloat
 
     var body: some View {
-        let number = values.count > 1 || textSize.isAccessibilitySize ? size * 0.75 : size
+        let number = values.count > 1 ? size * 0.75 : size
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .lastTextBaseline, spacing: 20) {
                 ForEach(values) { value in

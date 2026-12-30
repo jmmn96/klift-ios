@@ -2348,7 +2348,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(element.isHittable)
     }
 
-    /// A goal, a session with everything skipped, and how it felt (klift ADR 0068). Run seed.py first: it takes the goal away.
+    /// A goal, a session with one hold, and how it felt. Then one with everything skipped, which is not saved (klift ADR 0068). Run seed.py first: it takes the goal away.
     @MainActor
     func testStretching() throws {
         try launch()
@@ -2359,8 +2359,7 @@ final class KliftTests: XCTestCase {
         button(startingWith: "Touch your toes").tap()
         let cm = app.textFields["To go, cm"]
         XCTAssert(cm.waitForExistence(timeout: 5))
-        cm.tap()
-        cm.typeText("18")
+        fill("To go", "18")
         app.buttons["Done"].tap() // the keyboard
         // Three days with today in it: Monday, Wednesday and Friday are proposed
         let today = Date.now.formatted(.dateTime.weekday(.wide)), proposed = ["Monday", "Wednesday", "Friday"]
@@ -2383,6 +2382,7 @@ final class KliftTests: XCTestCase {
         let skip = app.buttons["Skip"]
         XCTAssert(skip.waitForExistence(timeout: 5))
         shot("4 player")
+        XCTAssert(app.staticTexts["Right leg back"].waitForExistence(timeout: 60)) // one hold to its end: without any there is nothing to save
         for _ in 0..<20 where skip.exists { skip.tap() }
         XCTAssert(app.buttons["Good"].waitForExistence(timeout: 5))
         app.buttons["Good"].tap()
@@ -2392,6 +2392,15 @@ final class KliftTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Measure"].waitForExistence(timeout: 3)) // measured today
         XCTAssert(any(containing: "18 cm to go").exists)
         shot("6 saved")
+        scrollTo(button(startingWith: "Shoulders and back"))
+        button(startingWith: "Shoulders and back").tap()
+        button(startingWith: "Start, 5 min").tap()
+        XCTAssert(skip.waitForExistence(timeout: 5))
+        for _ in 0..<20 where skip.exists { skip.tap() }
+        XCTAssert(app.staticTexts["Nothing held"].waitForExistence(timeout: 5))
+        shot("6b nothing held")
+        app.buttons["Close"].tap()
+        XCTAssert(app.buttons["Close"].waitForNonExistence(timeout: 5))
         openTab("Calendar")
         XCTAssert(any(containing: "30 s holds").waitForExistence(timeout: 5) || app.swipeUpUntil(any(containing: "30 s holds")))
         XCTAssert(any(containing: "Stretching").exists)

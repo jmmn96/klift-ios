@@ -20,7 +20,8 @@ const strap = (...P) => ({ kind: 'strap', width: 2.6, paths: ['M' + P.map(p => `
 const KINDS = { [SKIN]: 'skin', [FAR]: 'farskin', [SUIT]: 'suit', '#6f7888': 'farsuit', [SHOE]: 'shoe', '#474f5c': 'farshoe' };
 function side(p, back = () => [], front = () => []) {
   const pose = { lie: 1, head: 0, shrug: 0, side: 1, flex: 1, short: 1, torso: 90, ...p }, j = solve(pose), layers = [];
-  for (const [, d, fill, width] of draw(pose, { joints: solve }).matchAll(/<path d="([^"]+)" fill="([^"]+)"(?: stroke="[^"]+" stroke-width="([\d.]+)")?/g)) {
+  for (const [, drawn, fill, width] of draw(pose, { joints: solve }).matchAll(/<path d="([^"]+)" fill="([^"]+)"(?: stroke="[^"]+" stroke-width="([\d.]+)")?/g)) {
+    const d = drawn.replaceAll(',', ' '); // the app reads no commas
     if (fill === 'none') layers.push({ kind: 'line', width: +width, paths: [d] });
     else if (width) { // the outlines come first, then the same shapes filled
       const last = layers.at(-1);
@@ -77,7 +78,7 @@ const POSES = {
   butterfly: () => face({ hip: [0, 13], top: [0, 60], knee: [41, 13], ankle: [7, 7], toes: [0, 90], elbow: [27, 36], hand: [9, 14] }),
   wall_straddle: () => face({ hip: [0, 6], top: [0, -40], knee: [30, 37], ankle: [59, 68], toes: [0, 90], elbow: [42, -46], hand: [62, -28], back: [box(-84, 1, 168, 3)] }),
   side_lunge: () => face({ hip: [24, 46], top: [18, 90], knee: [[-20, 26], [50, 45]], ankle: [[-61, 9], [46, 8]], toes: [[0, 90], [0, 90]], elbow: [[-9, 68], [44, 66]], hand: [[8, 58], [28, 57]] }),
-  straddle: () => face({ hip: [0, 13], top: [0, 48], knee: [38, 13], ankle: [78, 10], toes: [0, 90], elbow: [27, 27], hand: [15, 11], headAt: [0, 66] }),
+  straddle: () => face({ hip: [0, 13], top: [0, 34], knee: [38, 13], ankle: [78, 10], toes: [0, 90], elbow: [31, 17], hand: [18, 2], headAt: [0, 36] }),
   middle_split: () => face({ hip: [0, 17], top: [0, 63], knee: [43, 13], ankle: [84, 9], toes: [0, 90], elbow: [23, 37], hand: [16, 11] }),
   child: () => side({ hx: -27, hy: 29, torso: -9, ta: -28, sa: 180, fo: 182, head: 60, px: 76, ...FLOOR, side: -1, flex: .4 }),
   chest: () => side({ hx: 1, hy: 94.6, torso: 90, nx: 2, heel: 0, fx: 2, fheel: 0, px: -48, py: 142, hd: 176, side: -1, flex: .4, elbow2: -84, fore2: -76, head: -4 }, () => [wall(-60)]),
@@ -98,6 +99,12 @@ const ink = '#1c2027', FILL = { skin: SKIN, farskin: '#c3c6cc', suit: '#2f6bff',
 const svg = layers => layers.map(({ kind, width, paths }) => kind === 'line' ? paths.map(d => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${width}" stroke-linecap="round"/>`).join('')
   : kind === 'strap' ? paths.map(d => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${width + 2.4}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#6b7585" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
   : paths.map(d => `<path d="${d}" fill="${ink}" stroke="${ink}" stroke-width="${width}" stroke-linejoin="round"/>`).join('') + paths.map(d => `<path d="${d}" fill="${FILL[kind]}"/>`).join('')).join('');
+// Path(svg:) in Shared/Lifter.swift reads these and nothing else: a browser draws more than the app does
+const COUNT = { M: 2, L: 2, Q: 4, C: 6, Z: 0 };
+for (const [id, pose] of Object.entries(POSES)) for (const { paths } of pose()) for (const d of paths) {
+  const good = d.replace(/([A-Za-z])([^A-Za-z]*)/g, (all, c, n) => (n.trim() ? n.trim().split(/ +/) : []).filter(x => /^-?\d*\.?\d+$/.test(x)).length === COUNT[c] && !/[^\d .-]/.test(n) ? '' : all);
+  if (good) throw new Error(`${id}: the app can't read ${good.slice(0, 60)}`);
+}
 if (output === 'svg') {
   print('<body style="margin:0;font:15px -apple-system;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:#999">');
   for (const [id, pose] of Object.entries(POSES)) { const L = pose(), [l, t, r, b] = bounds(L), i = Object.keys(POSES).indexOf(id); print(`<div style="background:${i % 2 ? '#15171b;color:#fff' : '#f4f2ee'};padding:6px"><b>${id}</b><svg viewBox="${l - 4} ${t - 4} ${r - l + 8} ${b - t + 8}" style="width:100%;height:210px;display:block">${svg(L)}</svg></div>`); }

@@ -192,6 +192,8 @@ public enum StretchRoutine: String, Codable, CaseIterable, Identifiable, Sendabl
 
     public var id: String { rawValue }
     public var name: String { switch self { case .wholeBody: "Whole body"; case .legs: "Legs"; case .upper: "Shoulders and back" } }
+    /// The stretch whose picture shows it.
+    public var picture: String { switch self { case .wholeBody: "child"; case .legs: "quad"; case .upper: "chest" } }
     public var note: String? { self == .legs ? "After a run or a leg day" : nil }
     public var stretches: [String] {
         switch self {
