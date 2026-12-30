@@ -135,7 +135,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - The sets of a saved lift are cells (`SetCell`), in a past session and in the records. In the open session a set is a row: a planned one is faded until it is ticked or typed in (klift ADR 0021).
 - `Drawings` keeps still pictures of the lifts, made once a day, and after an update, by the web app's drawing code. Every built-in exercise has one (klift ADR 0049). `LiftPicture` shows one, or nothing.
 - The section "Muscles used" on Today shows the most worked muscles of the last 7 days (`MuscleWork.ranked`, at most four). `DueMuscles` (under 7.5 sets in 7 days, trained in the last 6 weeks) chooses the suggestion on the first card, and gives one line with at most two of them (klift ADR 0067). It is never shown as a list. The suggestion holds only what exists.
-  The section opens `MuscleMapView`, the same screen as in Progress: the body, then `MuscleWork.ranked`; a muscle opens in place with what worked it.
+  The section opens `MuscleMapView`, the same screen as in Progress: the body, then `MuscleWork.ranked`; a muscle opens in place with what worked it. A lift there opens `ExerciseView`; a WOD or a run has no page.
 - Four tabs: Today, Calendar, Progress, Library (klift ADR 0037), and Run between Calendar and Progress when `Log.showsRuns` (klift ADR 0053). The bar is full at five. System bars and buttons get Liquid Glass by themselves from iOS 26; iOS 18 is the oldest.
 - Without a connection the app shows `LogCopy` (klift ADR 0023, 0032). `AppModel.run` waits for the fresh log before any change.
   Finishing and deleting a session and saving lifts don't wait (klift ADR 0042, 0069): `Unsent` keeps them, `Log.with` shows them, `AppModel.keepSending` sends them, in order.

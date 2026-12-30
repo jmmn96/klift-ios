@@ -1510,6 +1510,49 @@ final class KliftTests: XCTestCase {
         shot("5 best by reps")
     }
 
+    /// A lift in what worked a muscle opens its exercise. A WOD has no page (#130)
+    @MainActor
+    func testExerciseFromAMuscle() async throws {
+        let log = try await send("GET", "bootstrap"), exercises = try XCTUnwrap(log["exercises"] as? [[String: Any]])
+        let clamshell = try XCTUnwrap(exercises.first { $0["name"] as? String == "Clamshell" }?["id"])
+        let today = Date.now.formatted(.iso8601.year().month().day()), start = Date.now.addingTimeInterval(-3600)
+        let session = try await send("POST", "sessions", ["performed_on": today, "title": "Hips", "started_at": start.formatted(.iso8601), "ended_at": Date.now.formatted(.iso8601)])
+        try await send("POST", "entries", ["session_id": try XCTUnwrap(session["id"]), "exercise_id": clamshell, "sets": Array(repeating: ["weight_kg": 0, "reps": 15], count: 3)])
+        try launch()
+        openTab("Progress")
+        scrollTo(button(containing: "in the last 7 days"))
+        button(containing: "in the last 7 days").tap()
+        XCTAssert(app.buttons["Quads"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Quads"].firstMatch.tap()
+        XCTAssert(any(containing: "Fran").waitForExistence(timeout: 5))
+        XCTAssertFalse(button(startingWith: "Fran").exists) // a WOD has no page
+        shot("1 a WOD is no button")
+        let glutes = button(startingWith: "Glutes, ") // the row of the list: the body map has a "Glutes" too
+        scrollTo(glutes)
+        glutes.tap()
+        let row = app.buttons["Clamshell, Primary, 3"]
+        scrollTo(row)
+        shot("2 glutes open")
+        row.tap()
+        XCTAssert(app.navigationBars["Clamshell"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Last time"].waitForExistence(timeout: 5))
+        sleep(3) // the drawing comes from the web app
+        shot("3 exercise")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(row.waitForExistence(timeout: 5)) // Glutes is still open
+        let more = button(startingWith: "Weeks and exercises for glutes")
+        scrollTo(more)
+        more.tap()
+        XCTAssert(app.staticTexts["Sets a week"].waitForExistence(timeout: 5))
+        let worked = app.buttons["Clamshell, 3"] // "Exercises for it" shows a best, not the sets
+        scrollTo(worked)
+        shot("4 muscle")
+        worked.tap()
+        XCTAssert(app.navigationBars["Clamshell"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Last time"].waitForExistence(timeout: 5))
+        shot("5 from the muscle")
+    }
+
     /// Exercises, routines and WODs, to find, to make and to start.
     @MainActor
     func testLibrary() throws {
