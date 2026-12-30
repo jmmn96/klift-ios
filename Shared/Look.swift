@@ -70,20 +70,22 @@ struct WeekBar: View {
     var plateWidth: CGFloat = 24
     /// For a tinted Home Screen and the Lock Screen: only how see-through things are.
     var isFlat = false
+    var hasLetters = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(plates) { plate in
-                WeekPlateColumn(plate: plate, isToday: plate.day == today, yours: yours, isDark: isDark, height: height, width: plateWidth, isFlat: isFlat).frame(maxWidth: .infinity)
+                WeekPlateColumn(plate: plate, isToday: plate.day == today, yours: yours, isDark: isDark, height: height, width: plateWidth, isFlat: isFlat, hasLetters: hasLetters).frame(maxWidth: .infinity)
             }
         }
-        .background(alignment: .top) { WeekBarLine(isDark: isDark).padding(.top, height / 2 - 3) }
+        .background(alignment: .top) { let line = min(6, height / 8); WeekBarLine(isDark: isDark, height: line).opacity(isFlat ? 0.5 : 1).padding(.top, (height - line) / 2) }
     }
 }
 
 struct WeekBarLine: View {
     let isDark: Bool
-    var body: some View { Capsule().fill(isDark ? Color.steel : Color(hex: 0x8c9097)).frame(height: 6) }
+    var height: CGFloat = 6
+    var body: some View { Capsule().fill(isDark ? Color.steel : Color(hex: 0x8c9097)).frame(height: height) }
 }
 
 /// One day of the bar, with its letter.
@@ -95,6 +97,7 @@ struct WeekPlateColumn: View {
     let height: CGFloat
     let width: CGFloat
     var isFlat = false
+    var hasLetters = true
 
     var body: some View {
         VStack(spacing: 6) {
@@ -115,8 +118,10 @@ struct WeekPlateColumn: View {
                 }
             }
             .frame(height: height)
-            Text((calendarDate(plate.day) ?? .now).formatted(.dateTime.weekday(.narrow))).font(.system(size: 13, weight: isToday ? .bold : .medium))
-                .foregroundStyle(isToday ? (isDark ? Color.white : .rubber) : isDark ? Color.quietOnDark : Color(hex: 0x5c5d63))
+            if hasLetters {
+                Text((calendarDate(plate.day) ?? .now).formatted(.dateTime.weekday(.narrow))).font(.system(size: 13, weight: isToday ? .bold : .medium))
+                    .foregroundStyle(isToday ? (isDark ? Color.white : .rubber) : isDark ? Color.quietOnDark : Color(hex: 0x5c5d63))
+            }
         }
     }
 }
@@ -135,5 +140,35 @@ struct YourPlate: View {
             .foregroundStyle(me.colour.ink)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
+    }
+}
+
+extension LifterPose {
+    init(_ figure: Glance.Figure) { self = switch figure { case .floor: .floor; case .hang: .hang; case .pull: .pull; case .stand: .stand } }
+    /// Still to do: the bar is on the floor, and for a pull-up the lifter hangs.
+    init(toDo exercise: Exercise?) { self = exercise?.hangs == true ? .hang : .floor }
+}
+
+/// A run as blocks on the floor: the longer the wider, the harder the higher.
+struct RunParts: View {
+    let parts: [RunPart]
+    let height: CGFloat
+    /// For a tinted Home Screen and the Lock Screen.
+    var isFlat = false
+
+    var body: some View {
+        let total = max(1, parts.reduce(0) { $0 + $1.metres }), gap = parts.count > 14 ? 2.0 : 4
+        GeometryReader { space in
+            let width = space.size.width - gap * Double(parts.count - 1)
+            HStack(alignment: .bottom, spacing: gap) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5).fill(isFlat ? .white.opacity(part.effort == .hard ? 1 : 0.5) : part.effort == .hard ? Color.steel : Color(hex: 0x59606b))
+                        .frame(width: max(2, width * Double(part.metres) / Double(total)), height: height * (part.effort == .hard ? 1 : part.effort == .easy ? 0.54 : 0.3))
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
     }
 }

@@ -57,7 +57,7 @@ struct CalendarSpot: Equatable {
 }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case counting, session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
+enum Route: Hashable { case counting, month(Int), session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
 
 /// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037), and one for running for who runs with Klift (klift ADR 0053). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -109,6 +109,7 @@ struct RootView: View {
         .modifier(Celebrations())
         .task(id: model.log == nil || model.isCopy) { if let log = model.log, !model.isCopy { Drawings.shared.update(log.exercises, from: model.web) } }
         .task { if model.log == nil { await model.load() } }
+        .onOpenURL { model.open(widget: $0) }
         .onChange(of: model.log == nil ? nil : RaceAlerts.shared.opened, initial: true) { _, id in if let id { model.openRace(id) } }
     }
 }
@@ -159,6 +160,7 @@ private struct Routes: ViewModifier {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .counting: CountingView()
+                case .month(let number): MonthView(number: number)
                 case .session(let id): SessionView(id: id)
                 case .exercise(let id): ExerciseView(id: id)
                 case .records(let id): LiftRecordsView(id: id)

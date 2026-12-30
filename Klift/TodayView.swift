@@ -106,6 +106,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 16) {
                 RaceBanners(isSoonest: true).sheetCard()
                 HomeWeek(log: log)
+                MonthOffer(log: log)
                 RaceBanners(isSoonest: false).sheetCard()
                 if log.profile == nil || (hasNotAsked && log.profile?.level == .lifts), !model.isCopy { HelpCard { isAskingHelp = true }.sheetCard() }
                 if log.showsRuns, !model.isCopy { HealthCard().sheetCard() }

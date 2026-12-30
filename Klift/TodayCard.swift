@@ -251,36 +251,6 @@ struct Floor: View {
     var body: some View { Rectangle().fill(Color.floor).frame(height: 6).padding(.horizontal, -40).accessibilityHidden(true) }
 }
 
-extension LifterPose {
-    /// Still to do: the bar is on the floor, and for a pull-up the lifter hangs.
-    init(toDo exercise: Exercise?) {
-        let name = exercise?.name.lowercased() ?? ""
-        self = ["pull-up", "chin-up", "muscle-up", "toes to bar", "toes-to-bar"].contains(where: name.contains) ? .hang : .floor
-    }
-}
-
-/// A run as blocks on the floor: the longer the wider, the harder the higher.
-struct RunParts: View {
-    let parts: [RunPart]
-    let height: CGFloat
-
-    var body: some View {
-        let total = max(1, parts.reduce(0) { $0 + $1.metres }), gap = parts.count > 14 ? 2.0 : 4
-        GeometryReader { space in
-            let width = space.size.width - gap * Double(parts.count - 1)
-            HStack(alignment: .bottom, spacing: gap) {
-                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                    UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5).fill(part.effort == .hard ? Color.steel : Color(hex: 0x59606b))
-                        .frame(width: max(2, width * Double(part.metres) / Double(total)), height: height * (part.effort == .hard ? 1 : part.effort == .easy ? 0.54 : 0.3))
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
-        }
-        .frame(height: height)
-        .accessibilityHidden(true)
-    }
-}
-
 extension NextStep {
     /// "2.5 kg more", "1 rep more" or "5 kg less"
     var words: String {
@@ -302,11 +272,6 @@ extension Celebration {
         let days = daysBetween(oldDay, day), when = days == 7 ? "a week ago" : days < 7 ? "last time" : "on \(calendarDate(oldDay)?.formatted(.dateTime.day().month(.wide)) ?? oldDay)"
         return "\(gain.dropFirst()) more than \(when)"
     }
-}
-
-extension PlannedBody {
-    /// "Half marathon", or the name you gave the race.
-    var raceName: String { title.isEmpty ? distanceM.map(distanceName) ?? "Race" : title }
 }
 
 /// How long the session has been going: 24:10, or 1:02:05.

@@ -113,8 +113,8 @@ extension [PreviewLine] {
 }
 
 /// The parts of a run, to draw them: how long each is, and how hard.
-public struct RunPart: Equatable, Sendable {
-    public enum Effort: Sendable { case rest, easy, hard }
+public struct RunPart: Codable, Equatable, Sendable {
+    public enum Effort: String, Codable, Sendable { case rest, easy, hard }
     public let metres: Int
     public let effort: Effort
 }

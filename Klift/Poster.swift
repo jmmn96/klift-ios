@@ -3,13 +3,16 @@ import SwiftUI
 
 /// Klift's mark: two plates and a K, as in the app icon.
 struct KliftMark: View {
+    /// The colours of its plates. Without them they have the colour of the K.
+    var first: Color?
+    var second: Color?
+
     var body: some View {
         Canvas { context, size in
             context.concatenate(CGAffineTransform(a: size.width / 320, b: 0, c: 0, d: size.height / 344, tx: -96 * size.width / 320, ty: -84 * size.height / 344))
-            var mark = Path(roundedRect: CGRect(x: 109, y: 96, width: 60, height: 320), cornerRadius: 10)
-            mark.addPath(Path(roundedRect: CGRect(x: 181, y: 136, width: 36, height: 240), cornerRadius: 9))
-            mark.addPath(Path(svg: "M235 256L335 136L403 136L303 256L403 376L335 376Z"))
-            context.fill(mark, with: .style(.foreground))
+            context.fill(Path(roundedRect: CGRect(x: 109, y: 96, width: 60, height: 320), cornerRadius: 10), with: first.map { .color($0) } ?? .style(.foreground))
+            context.fill(Path(roundedRect: CGRect(x: 181, y: 136, width: 36, height: 240), cornerRadius: 9), with: second.map { .color($0) } ?? .style(.foreground))
+            context.fill(Path(svg: "M235 256L335 136L403 136L303 256L403 376L335 376Z"), with: .style(.foreground))
         }
         .aspectRatio(320 / 344, contentMode: .fit)
         .accessibilityHidden(true)

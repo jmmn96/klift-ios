@@ -63,4 +63,70 @@ private func plan(_ n: Int, _ kind: String, on day: String, run: String = "easy"
         #expect((all + [line(5, "Plank")]).names == "Pull-up, Deadlift and 2 more")
         #expect(Array(all.prefix(1)).names == "Pull-up" && [PreviewLine]().names == "" && [PreviewLine]().main == nil)
     }
+
+    // MARK: The month
+
+    @Test func aMonthToLookBackOn() throws {
+        let timed = session(id(1), "2026-11-03", started: "\"2026-11-03T17:00:00+00:00\"", ended: "\"2026-11-03T18:02:00+00:00\"")
+        let sessions = [session(id(5), "2026-10-20"), timed, session(id(2), "2026-11-10")]
+        let entries = [entry(1, in: id(5), on: "2026-10-20", squat, [set(95, 5)]), entry(2, in: id(1), on: "2026-11-03", squat, [set(100, 5), set(100, 5)]),
+                       entry(3, in: id(2), on: "2026-11-10", squat, [set(90, 5)])]
+        let log = try training(sessions, entries, runs: [run(6, on: "2026-11-10", seconds: 2400), run(7, on: "2026-11-30", seconds: 2400), run(8, on: "2026-12-01", seconds: 2400)], planned: [plan(9, "run", on: "2026-12-27")])
+        let november = MonthReview(log, month: -1, now: noon)
+        #expect(november.month == "2026-11" && november.days.count == 30 && november.blanks == 6) // 1 November is a Sunday
+        #expect(november.trainedDays == 3 && november.before == 1 && november.isOver)
+        #expect(november.minutes == 62 + 40 + 40) // the session without a time isn't in it
+        #expect(november.kilos == 1450 && november.runM == 16_000)
+        #expect(november.records == 1 && november.days.filter(\.hasRecord).map(\.day) == ["2026-11-03"])
+        let december = MonthReview(log, month: 0, now: noon)
+        #expect(december.trainedDays == 1 && december.before == nil && !december.isOver) // a plan is not training
+        #expect(MonthReview(log, month: -2, now: noon).before == nil) // there was no log before October
+    }
+
+    @Test func theMonthIsOfferedInItsFirstWeek() throws {
+        let log = try training([session(id(1), "2026-12-21")], [])
+        func now(_ day: String) throws -> Date { try #require(calendarDate(day)) }
+        #expect(log.monthToOffer(now: try now("2027-01-01")) == "2026-12")
+        #expect(log.monthToOffer(now: try now("2027-01-07")) == "2026-12")
+        #expect(log.monthToOffer(now: try now("2027-01-08")) == nil)
+        #expect(log.monthToOffer(now: try now("2027-02-02")) == nil)
+    }
+
+    // MARK: The widgets
+
+    @Test func whatTheWidgetsShow() throws {
+        let done = session(id(1), "2026-12-25", started: "\"2026-12-25T07:00:00+00:00\"", ended: "\"2026-12-25T08:00:00+00:00\"")
+        let log = try training([done], [entry(1, in: id(1), on: "2026-12-25", squat, [set(100, 5), set(110, 3)])],
+                               planned: [plan(2, "run", on: "2026-12-27", metres: 8000), plan(3, "run", on: "2027-01-02", run: "race", metres: 21_097), plan(4, "gym", on: "2026-12-24")])
+        let glance = Glance(log, me: Me(name: "Alex", colour: .pink), now: noon)
+        let today = try #require(glance.day("2026-12-25"))
+        #expect(today.title.hasSuffix(" done") && today.number == "110" && today.unit == "kg × 3" && today.figure == .stand)
+        // Tomorrow is free, and says what comes after it
+        let tomorrow = try #require(glance.day("2026-12-26"))
+        #expect(tomorrow.title == "Nothing planned" && tomorrow.number.isEmpty && tomorrow.detail.hasPrefix("Next: "))
+        let sunday = try #require(glance.day("2026-12-27"))
+        #expect(sunday.number == "8" && sunday.unit == "km" && sunday.figure == nil && sunday.parts.map(\.metres) == [8000])
+        #expect(glance.day("2027-01-01") == nil) // the app wasn't opened for a week
+        // The race counts down by itself, and stops after the day
+        let race = try #require(glance.race)
+        #expect(race.daysLeft(on: "2026-12-25") == 8 && race.daysLeft(on: "2027-01-02") == 0 && race.daysLeft(on: "2027-01-03") == nil)
+        // A plan of a day that is over has no plate, and the next week follows on Monday
+        #expect(try #require(glance.plates(on: "2026-12-25")).map(\.state) == [.rest, .rest, .rest, .rest, .done, .rest, .planned])
+        #expect(try #require(glance.plates(on: "2026-12-28")).map(\.state) == [.rest, .rest, .rest, .rest, .rest, .planned, .rest])
+        #expect(glance.plates(on: "2027-01-04") == nil)
+    }
+
+    /// The file is outside the app's own folder: it holds what a widget shows, and nothing that says who you are.
+    @Test func theWidgetsGetNothingElse() throws {
+        let log = try training([session(id(1), "2026-12-25")], [entry(1, in: id(1), on: "2026-12-25", squat, [set(100, 5)])])
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString), file = KeptFile<Glance>("glance", folder: folder)
+        let glance = Glance(log, me: Me(name: "Alex", colour: .green), now: noon)
+        try file.save(glance)
+        #expect(try file.load() == glance)
+        let text = try String(contentsOf: folder.appending(path: "glance.json"), encoding: .utf8)
+        #expect(!text.contains("Alex") && !text.lowercased().contains(id(1).lowercased()))
+        #expect(Set(try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]).keys).isSubset(of: ["colour", "days", "weeks", "race"]))
+        try file.save(nil)
+        #expect(try file.load() == nil)
+    }
 }

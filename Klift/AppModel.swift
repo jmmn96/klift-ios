@@ -2,6 +2,7 @@ import AuthenticationServices
 import KliftKit
 import SwiftUI
 import UIKit
+import WidgetKit
 
 @Observable
 final class AppModel: LiftActions {
@@ -36,7 +37,11 @@ final class AppModel: LiftActions {
     }
     /// Your colour and what Klift calls you. Only on this phone: never send them (klift ADR 0067).
     var me = (try? KeptFile<Me>("me").load()) ?? Me() {
-        didSet { if me != oldValue { try? meFile.save(me) } }
+        didSet {
+            guard me != oldValue else { return }
+            try? meFile.save(me)
+            keepCopy() // the widgets have your colour
+        }
     }
     /// A new record to show, once the screen it was saved from has closed.
     var celebration: Celebration?
@@ -297,6 +302,7 @@ final class AppModel: LiftActions {
         try meFile.save(nil)
         try healthFile.save(nil)
         try copies.clear()
+        try clearWidgets()
         (raceReminders, raceList, racesAskedOn) = ([], nil, nil)
         RaceAlerts.shared.clear()
         (unsent, isWaiting, wentOn, plan) = ([], false, [:], nil)
@@ -304,7 +310,7 @@ final class AppModel: LiftActions {
         wodReading?.cancel()
         (readingWod, unreadableWod) = (nil, nil)
         (readsHealth, readsSleep, hasAnsweredHealth, healthNote) = (false, false, false, nil)
-        for key in ["readsHealth", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport", "sawFirstDay"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["readsHealth", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport", "sawFirstDay", "sawMonth"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
         RestClock.shared.show(nil)
     }
@@ -321,6 +327,7 @@ final class AppModel: LiftActions {
         (log, todayPath, tab, isSignedIn, isCopy, celebration) = (nil, [], .today, false, false, nil)
         (calendar, calendarPath, run, runPath) = (CalendarSpot(), [], RunSpot(), [])
         try? copies.clear()
+        try? clearWidgets()
         UserDefaults.standard.removeObject(forKey: "lastImport")
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
         (summary, changingPlan, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, false, false, nil)
@@ -401,9 +408,29 @@ final class AppModel: LiftActions {
     private func keepCopy() {
         copying?.cancel()
         guard let log, !isCopy else { return }
-        copying = Task.detached { [copies] in
+        copying = Task.detached { [copies, me, wentOn] in
             try? await Task.sleep(for: .seconds(0.8))
             if !Task.isCancelled { try? copies.save(log) }
+            let glance = Glance(log, me: me, now: .now, wentOn: wentOn)
+            guard !Task.isCancelled, let file = Glance.file, (try? file.load()) != glance else { return }
+            try? file.save(glance)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    /// Nothing of you stays on the Home Screen after signing out.
+    private func clearWidgets() throws {
+        try Glance.file?.save(nil)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// A widget was tapped. It only says which screen to show.
+    func open(widget url: URL) {
+        guard url.scheme == "klift-widget", log != nil, !isFirstDay else { return }
+        switch url.host() {
+        case "week": (tab, todayPath) = (.today, [.week(0)])
+        case "race" where log?.showsRuns == true: (tab, runPath, run.part) = (.run, [], .races)
+        default: (tab, todayPath) = (.today, openSession.map { [.session($0.id)] } ?? [])
         }
     }
 
