@@ -2394,7 +2394,9 @@ final class KliftTests: XCTestCase {
         app.buttons["Save"].tap()
         XCTAssert(app.buttons["Good"].waitForNonExistence(timeout: 10))
         XCTAssertFalse(app.navigationBars["Measure"].waitForExistence(timeout: 3)) // measured today
-        XCTAssert(any(containing: "18 cm to go").exists)
+        openTab("Library") // opened again, the app starts on Today
+        app.segmentedControls.buttons["Stretching"].tap()
+        XCTAssert(any(containing: "18 cm to go").waitForExistence(timeout: 5))
         shot("6 saved")
         scrollTo(button(startingWith: "Shoulders and back"))
         button(startingWith: "Shoulders and back").tap()
