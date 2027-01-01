@@ -155,14 +155,19 @@ struct RunParts: View {
     let height: CGFloat
     /// For a tinted Home Screen and the Lock Screen.
     var isFlat = false
+    /// Between the parts. Nil is for the width of a card.
+    var gap: Double?
+    /// On the light sheet the hard parts are dark.
+    var isOnDark = true
 
     var body: some View {
-        let total = max(1, parts.reduce(0) { $0 + $1.metres }), gap = parts.count > 14 ? 2.0 : 4
+        let hard = isOnDark ? Color.steel : .rubber, easy = isOnDark ? Color(hex: 0x59606b) : Color(hex: 0xa9abb0)
+        let total = max(1, parts.reduce(0) { $0 + $1.metres }), gap = gap ?? (parts.count > 14 ? 2 : 4)
         GeometryReader { space in
             let width = space.size.width - gap * Double(parts.count - 1)
             HStack(alignment: .bottom, spacing: gap) {
                 ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                    UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5).fill(isFlat ? .white.opacity(part.effort == .hard ? 1 : 0.5) : part.effort == .hard ? Color.steel : Color(hex: 0x59606b))
+                    UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5).fill(isFlat ? .white.opacity(part.effort == .hard ? 1 : 0.5) : part.effort == .hard ? hard : easy)
                         .frame(width: max(2, width * Double(part.metres) / Double(total)), height: height * (part.effort == .hard ? 1 : part.effort == .easy ? 0.54 : 0.3))
                 }
             }

@@ -209,3 +209,37 @@ enum RaceLog { static func older() throws -> Log { try log(older: [run(3, "2019-
         #expect(log.plannedRunWeeks(now: noon).map(\.monday) == ["2026-12-21", "2026-12-28"] && log.plannedRunWeeks(now: noon)[1].runs.count == 2)
     }
 }
+
+@Suite struct RaceRoadTests {
+    private func race(_ day: String, metres: Int = 21_097) -> String { planned(9, day, metres, "race", title: "Spring Half") }
+    private func road(_ log: Log) throws -> RaceRoad { RaceRoad(to: try #require(log.nextRace(now: noon)), log, now: noon) }
+
+    @Test func goesFromYourFirstRunToTheRace() throws {
+        // Three weeks ago, this week with one to go, next week, and a short one in the week of the race
+        let road = try road(log(runs: [run(1, "2026-12-01", 12_000), run(2, "2026-12-21", 8_000)], planned: [
+            planned(1, "2026-12-26", 5_000), planned(2, "2026-12-30", 15_000), planned(3, "2027-01-12", 4_000), race("2027-01-17")]))
+        #expect(road.weeks.map(\.number) == Array(-3...3) && road.skipped == 0)
+        #expect(road.weeks.map(\.doneM) == [12_000, 0, 0, 8_000, 0, 0, 0] && road.weeks.map(\.toDoM) == [0, 0, 0, 5_000, 15_000, 0, 4_000])
+        #expect(road.raceM == 21_097 && road.mostM == 25_097) // the race is next to its week, not in it
+    }
+
+    @Test func aRaceThisWeekAndNothingElse() throws {
+        let road = try road(log(planned: [race("2026-12-27")]))
+        #expect(road.weeks.map(\.number) == [0] && road.weeks[0].toDoM == 0 && road.mostM == 21_097)
+    }
+
+    @Test func aRaceFarAwayStillFits() throws {
+        let runs = (1...8).map { run($0, calendarDay(noon, addingDays: -7 * $0), 10_000) }
+        let road = try road(log(runs: runs, planned: [race("2027-10-10", metres: 42_195)]))
+        #expect(road.weeks.count == RaceRoad.most && road.weeks.first?.number == -3)
+        #expect(road.weeks.suffix(2).map(\.number) == [15, 41] && road.skipped == 25)
+        #expect(road.weeks.last?.monday == "2027-10-04")
+        // Nearer, the weeks behind you have more room
+        #expect(try self.road(log(runs: runs, planned: [race("2027-01-31")])).weeks.map(\.number) == Array(-8...5))
+    }
+
+    @Test func withoutADistanceItIsStillARace() throws {
+        let road = try road(log(planned: [race("2026-12-30").replacingOccurrences(of: "21097", with: "null")]))
+        #expect(road.raceM == 0 && road.mostM == 1 && road.weeks.count == 2)
+    }
+}

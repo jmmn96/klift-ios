@@ -417,6 +417,7 @@ final class KliftTests: XCTestCase {
         openTab("Run")
         app.segmentedControls.buttons["Races"].tap()
         XCTAssert(any(containing: "Choose a city").waitForExistence(timeout: 10))
+        scrollTo(button(startingWith: "City")) // under the way to your race
         button(startingWith: "City").tap()
         app.buttons["London"].tap()
         sleep(1)
@@ -813,6 +814,7 @@ final class KliftTests: XCTestCase {
         app.segmentedControls.buttons["Races"].tap()
         XCTAssert(any(containing: "Choose a city").waitForExistence(timeout: 10))
         shot("1 no city")
+        scrollTo(button(startingWith: "City")) // under the way to your race
         button(startingWith: "City").tap()
         app.buttons["London"].tap()
         let month = try Date(on, strategy: .iso8601.year().month().day()), next = button(startingWith: "Next: ")
@@ -876,6 +878,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(lists.waitForExistence(timeout: 10))
         XCTAssert(lists.label.contains("SuperHalfs Originals: 1 of 6"))
         shot("1 races")
+        scrollTo(lists)
         lists.tap()
         let originals = button(startingWith: "SuperHalfs Originals")
         XCTAssert(originals.waitForExistence(timeout: 5))

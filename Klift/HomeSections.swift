@@ -24,13 +24,19 @@ extension View {
 }
 
 struct HomeSection<Content: View>: View {
-    let title: String
+    let title, detail: String
     @ViewBuilder let content: Content
-    init(_ title: String, @ViewBuilder content: () -> Content) { (self.title, self.content) = (title, content()) }
+    init(_ title: String, detail: String = "", @ViewBuilder content: () -> Content) { (self.title, self.detail, self.content) = (title, detail, content()) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.homeTitle).accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(title).font(.homeTitle).accessibilityAddTraits(.isHeader)
+                if !detail.isEmpty {
+                    Spacer(minLength: 0)
+                    Text(detail).font(.subheadline).foregroundStyle(Color.quiet).multilineTextAlignment(.trailing)
+                }
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Rectangle().fill(Color.primary).frame(height: 2)
                 content

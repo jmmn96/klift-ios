@@ -115,10 +115,12 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   With `moves` it goes from a starting position into the hold and back (`StretchMotion`): on the list, the player and the page of one stretch. Elsewhere, and with Reduce Motion, it shows the hold.
   All frames of a stretch have the same layers and path commands, so points move straight between them (`StretchFrames`); the script and a test check it.
 - `RunTab` (klift ADR 0053) has two parts. *Runs*: `RunStats` counts real runs; what is planned is always next to them and never in them. In `WeeksChart` the number is the
-  height of the bar. *Races* (`RacesView.swift`): `RaceList` is the server's list by hand (`GET /races`), kept as a `KeptFile` and asked for once a day. The city you choose
+  height of the bar. It looks like Today (#152): a dark top with one thing, the week or the way to your race, and a light sheet under it. *Races* (`RacesView.swift`): `RaceList` is the server's list by hand (`GET /races`), kept as a `KeptFile` and asked for once a day. The city you choose
   stays on this phone (`raceCity`): never send it. One race a day in the plan: yours takes the place of Klift's (`Log.kliftRace`), and `Log.split` keeps it out of the next proposal.
 - `RunWeekView` on the Run tab: `RunWeek` has the days, and you hold a planned run and drag it to another one. `AppModel.move` moves any plan: `moving` shows it on its new day at once, moves
   wait for each other, and `MovedNote` has Undo. `Log.canMove` says where it can go. Moving works from "…" (`PlanOptions`) and with VoiceOver's actions too: keep all three.
+  A run stands as high as it is long (`RunWeek.height`). Filled is done, outlined is planned, red is today. The card under the week shows the day you tap, or `RunWeek.firstDay`; only the first run of today has the red button.
+- `RaceTop` (`RacesView.swift`) has the days to go and `RaceRoad`, the weeks up to the race: real and planned km apart, and the race itself is in none of them. A race further than 20 weeks away leaves weeks out (`skipped`).
 - Race lists (klift ADR 0057): `RaceSeries.swift` and `RaceListsView.swift`. `SeriesProgress` works it out from `Run.raceKey`; the lists come from `GET /races`. A key is only set by the person, or by a
   planned race of a list. `RunBody.raceKey` nil = the server keeps what it has, "" = none. No logos, no ranking between people, and say that Klift isn't connected to the series.
 - The kind of a run from Apple Health comes from the server (klift ADR 0055): the app sends `easy` when no run was planned, and shows what comes back.

@@ -1,7 +1,102 @@
 import KliftKit
 import SwiftUI
 
-/// Races: the next one in your plan, a calendar of the races in a city you choose, and your own (klift ADR 0053).
+/// On the dark top: the race you train for, how long it still is, and the weeks on the way to it (#152).
+struct RaceTop: View {
+    @Environment(AppModel.self) private var model
+    let log: Log
+    /// An iPhone SE.
+    let isShort: Bool
+    let onPlan: () -> Void
+
+    var body: some View {
+        if let next = log.nextRace(now: model.now) {
+            let race = next.body, days = next.daysLeft(now: model.now)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(race.raceName), \((calendarDate(race.plannedOn) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide)))").font(.homeTitle).accessibilityAddTraits(.isHeader)
+                let details = [race.title.isEmpty ? nil : race.distanceM.map(distanceName), race.notes.isEmpty ? nil : race.notes].compactMap(\.self).joined(separator: " · ")
+                if !details.isEmpty { Text(details).font(.subheadline).foregroundStyle(Color.quiet).padding(.top, 2) }
+                HStack(alignment: .bottom, spacing: 12) {
+                    BigNumber(days == 0 ? "Today" : "\(days)", size: isShort ? 84 : 120)
+                    if days > 0 { Text(days == 1 ? "day to go" : "days to go").font(.title2.weight(.semibold)) }
+                }
+                .padding(.top, isShort ? 12 : 20)
+                .accessibilityElement(children: .combine)
+                RoadBars(road: RaceRoad(to: next, log, now: model.now), raceOn: race.plannedOn, height: isShort ? 84 : 120, yours: model.me.colour).padding(.top, isShort ? 16 : 26)
+                if days == 0 {
+                    Button { model.runDraft = RunDraft(doing: next, today: calendarDay(.now), races: model.raceList) } label: { Text("Log race").fontWeight(.semibold).frame(maxWidth: .infinity) }
+                        .mainAction().disabled(model.isBusy).padding(.top, 20)
+                }
+                // The goal of your plan, when this is the race it is for
+                if let found = model.predictions, found.basedOn != nil, let goal = found.goal, goal.timeS != nil, goal.raceOn == race.plannedOn {
+                    Rectangle().fill(Color.floor).frame(height: 1).padding(.vertical, 18)
+                    GoalTimes(found: found)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("No race planned").font(.homeTitle).accessibilityAddTraits(.isHeader)
+                Text("Add one from the calendar below, or plan your own.").foregroundStyle(Color.quiet)
+                Button("Plan a race", systemImage: "flag", action: onPlan).buttonStyle(ChipButton()).padding(.top, 10)
+            }
+            .padding(.top, 8)
+        }
+    }
+}
+
+/// A bar for every week up to the race: filled is run, outlined is planned, red is this week, and the flag is the race.
+private struct RoadBars: View {
+    let road: RaceRoad
+    let raceOn: String
+    let height: Double
+    let yours: YourColour
+
+    var body: some View {
+        let last = road.weeks.count - 1, now = road.weeks.firstIndex { $0.number == 0 } ?? 0
+        VStack(spacing: 6) {
+            HStack(alignment: .bottom, spacing: 4) {
+                ForEach(Array(road.weeks.enumerated()), id: \.element.id) { index, week in
+                    if index == last, road.skipped > 0 { Text("…").font(.headline).foregroundStyle(Color.quietOnDark).fixedSize() }
+                    VStack(spacing: 3) {
+                        if index == last {
+                            Image(systemName: "flag.checkered").font(.system(size: 14, weight: .semibold))
+                            UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4).fill(.white).frame(maxWidth: 44).frame(height: max(6, share(road.raceM)))
+                        }
+                        WeekColumn(week: week, height: share(week.doneM + week.toDoM), fill: yours.color, outline: index == now ? .kliftRed : .quietOnDark)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 4)
+                    .overlay(alignment: .bottom) { Rectangle().fill(index == now ? Color.kliftRed : .floor).frame(height: 4).padding(.horizontal, -2) }
+                }
+            }
+            .frame(minHeight: height + 24, alignment: .bottom)
+            HStack(spacing: 4) {
+                ForEach(Array(road.weeks.enumerated()), id: \.element.id) { index, week in
+                    Color.clear.frame(height: 18)
+                        .overlay(alignment: .leading) { if index == 0, last > 0 { Text(now == 0 ? "This week" : shortDay(week.monday)).fixedSize() } }
+                        // In the middle, when it is clear of the two dates
+                        .overlay { if index == now, now >= 5, now <= last - 5 { Text("This week").fontWeight(.semibold).foregroundStyle(.white).fixedSize() } }
+                        .overlay(alignment: .trailing) { if index == last { Text(shortDay(raceOn)).fixedSize() } }
+                }
+            }
+            .font(.footnote).foregroundStyle(Color.quietOnDark)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    private func share(_ metres: Int) -> Double { height * Double(metres) / Double(road.mostM) }
+
+    private var spoken: String {
+        let past = road.weeks.filter { $0.number < 0 }, week = road.weeks.first { $0.number == 0 }
+        let before = past.last.map { "\(oneDecimal($0.doneM)) km last week" }, now = week.map { "\(oneDecimal($0.doneM)) km done this week" }
+        let toDo: String? = week.flatMap { $0.toDoM > 0 ? "\(oneDecimal($0.toDoM)) km planned" : nil }
+        return ["The weeks up to the race", before, now, toDo].compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+/// On the sheet: a calendar of the races in a city you choose, and your own (klift ADR 0053).
 struct RaceRows: View {
     static let dayRow = "race day"
 
@@ -11,46 +106,57 @@ struct RaceRows: View {
     let log: Log
 
     var body: some View {
-        if let next = log.nextRace(now: model.now) { Section { NextRace(race: next.body, now: model.now) }.listRowBackground(Color.rubber) }
-        lists
         calendar
-        RaceScores(log: log, most: 5)
+        lists
+        RaceBoard(log: log)
     }
 
     /// With the one you are furthest with.
     @ViewBuilder private var lists: some View {
         if let list = model.raceList, list.series?.isEmpty == false {
             let furthest = list.furthest(log, now: model.now)
-            Section {
-                NavigationLink(value: Route.raceLists) {
-                    Label { InfoRow(title: "Race lists", detail: furthest.map { "\($0.series.name): \($0.summary)" } ?? "SuperHalfs, European marathons and more") } icon: { Image(systemName: "medal") }
+            NavigationLink(value: Route.raceLists) {
+                HStack(spacing: 12) {
+                    Image(systemName: "medal").font(.title3).accessibilityHidden(true)
+                    InfoRow(title: "Race lists", detail: furthest.map { "\($0.series.name): \($0.summary)" } ?? "SuperHalfs, European marathons and more")
+                    Image(systemName: "chevron.right").imageScale(.small).fontWeight(.semibold).foregroundStyle(Color.quiet).accessibilityHidden(true)
                 }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .sheetCard()
         }
     }
 
     @ViewBuilder private var calendar: some View {
         if let list = model.raceList {
             let races = list.races(in: city), month = MonthDays(model.run.month, now: model.now)
-            Section {
-                Picker("City", selection: Binding { city } set: { (city, model.run.day) = ($0, nil) }) {
-                    if !list.cities.contains(where: { $0.id == city }) { Text("Choose").tag(city) }
-                    ForEach(list.cities) { Text($0.name).tag($0.id) }
+            HomeSection("Race calendar") {
+                Menu {
+                    Picker("City", selection: Binding { city } set: { (city, model.run.day) = ($0, nil) }) { ForEach(list.cities) { Text($0.name).tag($0.id) } }.pickerStyle(.inline)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("City")
+                        Spacer(minLength: 8)
+                        Text(list.cities.first { $0.id == city }?.name ?? "Choose").fontWeight(.semibold)
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(Color.quiet).accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
+                    .accessibilityElement(children: .combine)
                 }
-                if !races.isEmpty { RaceGrid(month: month, races: races, log: log, spot: Bindable(model).run, range: list.months(in: city, now: model.now)) }
-            } header: {
-                Text("Race calendar")
-            } footer: {
-                if races.isEmpty { Note { Text("Choose a city to see its races.") } }
+                .menuStyle(.button).buttonStyle(.plain)
+                .homeRow()
+                if races.isEmpty { Note { Text("Choose a city to see its races.") }.font(.subheadline).padding(.top, 12) }
+                else { RaceGrid(month: month, races: races, log: log, spot: Bindable(model).run, range: list.months(in: city, now: model.now)).padding(.top, 6) }
             }
             if !races.isEmpty { found(races, month, list) }
         } else if let problem = model.racesProblem {
-            Section("Race calendar") {
-                Problem(problem)
-                Button("Try again", systemImage: "arrow.clockwise") { Task { await model.loadRaces() } }
+            HomeSection("Race calendar") {
+                Problem(problem).homeRow()
+                Button("Try again", systemImage: "arrow.clockwise") { Task { await model.loadRaces() } }.buttonStyle(.plain).homeRow()
             }
         } else {
-            Section("Race calendar") { HStack(spacing: 12) { ProgressView(); Text("Getting the races…").foregroundStyle(Color.quiet) } }
+            HomeSection("Race calendar") { HStack(spacing: 12) { ProgressView(); Text("Getting the races…").foregroundStyle(Color.quiet) }.homeRow() }
         }
     }
 
@@ -58,43 +164,66 @@ struct RaceRows: View {
     @ViewBuilder private func found(_ races: [CityRace], _ month: MonthDays, _ list: RaceList) -> some View {
         if let day = model.run.day {
             let here = races.filter { $0.heldOn == day }, mine = log.toDo(on: day).filter { $0.body.kind == .run }
-            Section {
-                ForEach(here) { RaceDetails(race: $0, log: log) }
-                if here.isEmpty { Text("No race in this list").foregroundStyle(Color.quiet) }
-            } header: {
-                Text((calendarDate(day) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))).id(Self.dayRow)
-            } footer: {
+            VStack(alignment: .leading, spacing: 10) {
+                HomeSection((calendarDate(day) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))) {
+                    ForEach(here) { RaceDetails(race: $0, log: log).padding(.vertical, 10).homeRow() }
+                    if here.isEmpty { Text("No race in this list").foregroundStyle(Color.quiet).homeRow() }
+                }
                 if !here.isEmpty { checked(list) }
             }
-            if !mine.isEmpty { Section("Your plan that day") { ForEach(mine) { PlannedRow(workout: $0, log: log) } } }
+            .id(Self.dayRow)
+            if !mine.isEmpty { HomeSection("Your plan that day") { ForEach(mine) { PlannedRow(workout: $0, log: log).padding(.vertical, 8).homeRow() } } }
         } else {
             let here = races.filter { month.contains($0.heldOn) && $0.heldOn >= calendarDay(model.now) }
-            Section {
-                ForEach(here) { race in
-                    Button { model.run.day = race.heldOn } label: {
-                        HStack(spacing: 12) {
-                            InfoRow(title: race.name, detail: "\(dayText(race.heldOn)) · \(race.distances)\(race.entry(now: model.now) == .full ? " · Full" : "")")
-                            if model.raceReminders.contains(where: { $0.id == race.id }) { Image(systemName: "bell.fill").accessibilityLabel("Klift reminds you") }
-                            if log.isPlanned(race) { Image(systemName: "checkmark.circle.fill").accessibilityLabel("In your plan") }
+            VStack(alignment: .leading, spacing: 10) {
+                HomeSection("In \((calendarDate(month.month + "-01") ?? .now).formatted(.dateTime.month(.wide)))") {
+                    ForEach(here) { race in Button { model.run.day = race.heldOn } label: { RaceInMonth(race: race, log: log) }.buttonStyle(.plain).accessibilityHint("Shows the race").homeRow() }
+                    if here.isEmpty {
+                        Text("No more races this month").foregroundStyle(Color.quiet).homeRow()
+                        if let next = races.first(where: { $0.heldOn >= max(calendarDay(model.now), month.month) && !month.contains($0.heldOn) }) {
+                            Button("Next: \(next.name), \(shortDay(next.heldOn))", systemImage: "arrow.forward") { model.run.month = TrainingMonth.offset(of: next.heldOn, now: model.now) }
+                                .buttonStyle(.plain).fontWeight(.semibold).homeRow()
                         }
                     }
-                    .tint(.primary)
-                    .accessibilityHint("Shows the race")
                 }
-                if here.isEmpty {
-                    Text("No more races this month").foregroundStyle(Color.quiet)
-                    if let next = races.first(where: { $0.heldOn >= max(calendarDay(model.now), month.month) && !month.contains($0.heldOn) }) {
-                        Button("Next: \(next.name), \(shortDay(next.heldOn))", systemImage: "arrow.forward") { model.run.month = TrainingMonth.offset(of: next.heldOn, now: model.now) }
-                    }
-                }
-            } footer: {
                 checked(list)
             }
         }
     }
 
     private func checked(_ list: RaceList) -> some View {
-        Note { Text("Last checked on \((calendarDate(list.checkedOn) ?? .now).formatted(.dateTime.day().month(.wide).year())). Races can be missing and dates can change: look at the organiser's site before you enter.") }
+        Note { Text("Last checked on \((calendarDate(list.checkedOn) ?? .now).formatted(.dateTime.day().month(.wide).year())). Races can be missing and dates can change: look at the organiser's site before you enter.") }.font(.footnote)
+    }
+}
+
+/// A race of the month in a line: its day, its name, and if you have it.
+private struct RaceInMonth: View {
+    @Environment(AppModel.self) private var model
+    let race: CityRace
+    let log: Log
+
+    var body: some View {
+        let date = calendarDate(race.heldOn) ?? .now, isFull = race.entry(now: model.now) == .full, isPlanned = log.isPlanned(race), reminds = model.raceReminders.contains { $0.id == race.id }
+        let spoken: [String?] = [race.name, dayText(race.heldOn), race.distances, isFull ? "Full" : nil, reminds ? "Klift reminds you" : nil, isPlanned ? "In your plan" : nil]
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(date.formatted(.dateTime.day())).font(.board(.title)).monospacedDigit()
+                Text(date.formatted(.dateTime.weekday(.abbreviated))).font(.footnote).foregroundStyle(Color.quiet)
+            }
+            .frame(minWidth: 40, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(race.name).fontWeight(.semibold)
+                Text(race.distances + (isFull ? " · Full" : "")).font(.subheadline).foregroundStyle(Color.quiet)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if reminds { Image(systemName: "bell.fill") }
+            if isPlanned { Image(systemName: "checkmark.circle.fill") }
+        }
+        .padding(.vertical, 8)
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken.compactMap(\.self).joined(separator: ", "))
     }
 }
 
@@ -103,31 +232,6 @@ extension CityRace {
     var distances: String { distancesM.map(distanceName).joined(separator: ", ") }
     /// "Starts at 09:30", as clocks there show it.
     var startText: String? { start.flatMap { Calendar.current.date(from: $0) }.map { "Starts at \(clockTime($0))" } }
-}
-
-/// The race you are training for, and how long it still is.
-private struct NextRace: View {
-    @ScaledMetric(relativeTo: .largeTitle) private var bigSize = 56.0
-    let race: PlannedBody
-    let now: Date
-
-    var body: some View {
-        let days = calendarDate(race.plannedOn).flatMap { there in calendarDate(calendarDay(now)).map { Calendar.current.dateComponents([.day], from: $0, to: there).day ?? 0 } } ?? 0
-        VStack(alignment: .leading, spacing: 4) {
-            Text(race.title.isEmpty ? "Your next race" : race.title).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if days > 0 { Text("\(days)").font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit() }
-                Text(days == 0 ? "Today" : days == 1 ? "day to go" : "days to go").font(.title3).foregroundStyle(days == 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet))
-            }
-            .accessibilityElement(children: .combine)
-            Text([(calendarDate(race.plannedOn) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide)), race.distanceM.map(distanceName), race.notes.isEmpty ? nil : race.notes].compactMap(\.self).joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(Color.quiet)
-        }
-        .foregroundStyle(.white)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.colorScheme, .dark)
-    }
 }
 
 /// One month of races. A flag is a race, an outlined day has one in your plan, a filled one you ran, and the red ring is today.
@@ -142,7 +246,7 @@ private struct RaceGrid: View {
         let days = Dictionary(grouping: races, by: \.heldOn), ran = Set(log.races.map(\.performedOn))
         VStack(spacing: 4) {
             HStack {
-                Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text(title).font(.system(.title3, weight: .semibold).width(.condensed)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 HStack(spacing: 4) {
                     step("Earlier month", "chevron.left", -1)
@@ -267,25 +371,30 @@ private struct NoSymbols: ViewModifier {
 
 // MARK: The scoreboard
 
-/// Your best time at each distance, then every race, newest first. Real times only (klift ADR 0005).
-struct RaceScores: View {
+/// Your best time at each distance on the platform, then your last races. Real times only (klift ADR 0005).
+private struct RaceBoard: View {
     @Environment(AppModel.self) private var model
     let log: Log
-    /// Nil shows them all.
-    var most: Int?
 
     var body: some View {
         let races = log.races, bests = log.raceBests, best = Set(bests.map(\.run.id))
-        if !bests.isEmpty { Section { BestTimes(bests: bests) }.listRowBackground(Color.rubber) }
-        Section {
-            ForEach(races.prefix(most ?? .max)) { RaceRow(race: $0, isBest: best.contains($0.id)) }
-            if races.isEmpty { Text("No races yet. A race you log shows up here with its time.").foregroundStyle(Color.quiet) }
-            if let most, races.count > most { NavigationLink("All \(races.count) races", value: Route.allRaces) }
-            Button("Log a race", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now), kind: .race) }
-        } header: {
-            Text("Your races")
-        } footer: {
-            if !bests.isEmpty { Note { Text("Your fastest race within 3% of the distance.") } }
+        if !bests.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                BestTimes(bests: bests)
+                Text("Your fastest race within 3% of the distance.").font(.footnote).foregroundStyle(Color.quietOnDark)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            .background(Color.rubber)
+            .padding(.horizontal, -20) // from edge to edge
+        }
+        HomeSection("Your races") {
+            ForEach(races.prefix(5)) { RaceRow(race: $0, isBest: best.contains($0.id)).buttonStyle(.plain).padding(.vertical, 8).homeRow() }
+            if races.isEmpty { Text("No races yet. A race you log shows up here with its time.").foregroundStyle(Color.quiet).padding(.vertical, 12).homeRow() }
+            if races.count > 5 { SheetLink("All \(races.count) races", to: .allRaces) }
+            Button { model.runDraft = RunDraft(today: calendarDay(.now), kind: .race) } label: {
+                Label("Log a race", systemImage: "plus").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -296,7 +405,7 @@ private struct BestTimes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Best times").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Best times").font(.homeTitle).accessibilityAddTraits(.isHeader)
             ForEach(bests, id: \.distance) { best in
                 let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
                 layout {
@@ -349,7 +458,20 @@ private struct RaceRow: View {
 struct AllRacesView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        List { if let log = model.log { RaceScores(log: log) } }
+        List {
+            if let log = model.log {
+                let bests = log.raceBests, best = Set(bests.map(\.run.id))
+                if !bests.isEmpty { Section { BestTimes(bests: bests) }.listRowBackground(Color.rubber) }
+                Section {
+                    ForEach(log.races) { RaceRow(race: $0, isBest: best.contains($0.id)) }
+                    Button("Log a race", systemImage: "plus") { model.runDraft = RunDraft(today: calendarDay(.now), kind: .race) }
+                } header: {
+                    Text("Your races")
+                } footer: {
+                    if !bests.isEmpty { Note { Text("Your fastest race within 3% of the distance.") } }
+                }
+            }
+        }
             .navigationTitle("All races")
             .navigationBarTitleDisplayMode(.inline)
     }
