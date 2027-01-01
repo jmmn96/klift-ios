@@ -36,6 +36,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `SessionView` is the one place that picks. Both read `SessionSheet` and change it through the same calls of `AppModel`. `OneAtATime` has no saving, draft or queue of its own and never waits or is disabled by `isBusy`
   (that froze the app before): don't give it one. A forgotten session always shows as the list does it. What is new on one must work on the other; `LiftMenu` and `LiftSheets` are shared.
   In the one-set view the main button never moves and a tap right after the screen changed is not taken; a finished lift shows the next one with its own drawing, never the `Lifter`.
+  The line under the main button (`StepRow`) leads back and on, by set and by lift (`SessionSheet.back`, `forward`), and says where to: the marks at the top and the cells do the same, but don't look like buttons (#137).
 - The list (klift ADR 0069): `LiveSession` has a section per lift and a `SetRow` per set, ticked in any order. Rows never move on a tick; when a lift gets complete the next unfinished one comes to the top. A lift's name or picture opens how it is done.
   Each lift is a view of its own (`LiftSection`): typing in one must not redraw the others. `LiftEditor` is only for a lift of a session that is over, with the same `SetRow`.
 - The list is `SessionSheet` (KliftKit), kept in a `KeptFile`: what is ticked or typed is there before the server has it. Change it through `AppModel` (`edit`, `toggleDone`, `removeLift`), which also queues and follows the lock screen.
