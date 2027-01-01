@@ -72,7 +72,7 @@ public struct FirstSet: Equatable, Sendable {
 extension Log {
     /// Nothing was ever done, planned or answered here: the first day. Your own weight doesn't count, or a scale would take it away.
     public var isFirstDay: Bool {
-        profile == nil && sessions.isEmpty && entries.isEmpty && results.isEmpty && runs.isEmpty && planned.isEmpty && (activities ?? []).isEmpty && routines.isEmpty
+        profile == nil && sessions.isEmpty && entries.isEmpty && results.isEmpty && runs.isEmpty && planned.isEmpty && activities.isEmpty && routines.isEmpty
             && stretchPlan == nil && (stretching?.checks ?? []).isEmpty
     }
 }
