@@ -194,7 +194,7 @@ struct OneAtATime: View {
     }
 
     /// The name, which shows how it is done, and the same "…" as in the list.
-    private func heading(_ lift: SessionSheet.Lift, _ exercise: Exercise, _ line: String, size: Double) -> some View {
+    private func heading(_ lift: SessionSheet.Lift, _ exercise: Exercise, _ line: String, size: Double, lines: Int = 1) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Button {
                 isTyping = false
@@ -205,8 +205,8 @@ struct OneAtATime: View {
                         Text(exercise.name).font(.system(size: size, weight: .semibold).width(.condensed)).lineLimit(1).minimumScaleFactor(0.5)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.quietOnDark)
                     }
-                    // One line: a second one pushes the row above the main button under it
-                    Text(line).font(.subheadline).foregroundStyle(Color.quietOnDark).lineLimit(1).minimumScaleFactor(0.7)
+                    // One line on a set: a second one pushes the row above the main button under it
+                    Text(line).font(.subheadline).foregroundStyle(Color.quietOnDark).lineLimit(lines).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
@@ -444,7 +444,7 @@ struct OneAtATime: View {
                 VStack(alignment: .leading, spacing: gap) {
                   VStack(alignment: .leading, spacing: gap) {
                     marks(current: nil)
-                    heading(lift, exercise, "All sets done. Tap a set to change it", size: nameSize * 0.75)
+                    heading(lift, exercise, "All sets done. Tap a set to change it", size: nameSize * 0.75, lines: 2) // two at large text
                     LazyVGrid(columns: SetCell.columns(lift.draft.sets.count), spacing: 6) {
                         ForEach(Array(lift.draft.sets.enumerated()), id: \.element.id) { index, set in
                             let weight = parseNumber(set.weight) ?? 0, reps = Int(parseNumber(set.reps) ?? 0)
