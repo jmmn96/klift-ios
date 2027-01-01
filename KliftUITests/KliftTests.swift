@@ -702,6 +702,12 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.navigationBars["Planned runs"].waitForExistence(timeout: 5))
         shot("3 planned runs")
         app.navigationBars.buttons.firstMatch.tap()
+        scrollTo(button(startingWith: "All distances")) // six easy and long runs of the last six weeks (klift ADR 0074)
+        shot("3a race prediction")
+        button(startingWith: "All distances").tap()
+        XCTAssert(app.navigationBars["Race prediction"].waitForExistence(timeout: 5) && any(containing: "Half marathon").waitForExistence(timeout: 5))
+        shot("3b all distances")
+        app.navigationBars.buttons.firstMatch.tap()
         scrollTo(button(startingWith: "All 10 runs"))
         button(startingWith: "All 10 runs").tap()
         XCTAssert(app.navigationBars["All runs"].waitForExistence(timeout: 5))
@@ -1803,9 +1809,9 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons[activities[0]].waitForNonExistence(timeout: 5))
     }
 
-    /// A CrossFit day has two ways in: the WOD on its own, or a session for a class that starts with strength (#121).
+    /// A WOD day has two ways in: the WOD on its own, or a session for a class that starts with strength (#121).
     @MainActor
-    func testCrossFitDay() async throws {
+    func testWodDay() async throws {
         try await send("PUT", "profile", ["level": "journal"])
         try await send("POST", "planned", ["planned_on": day(0), "kind": "crossfit"])
         try launch(showing: app.buttons["Log session"])
@@ -1817,7 +1823,7 @@ final class KliftTests: XCTestCase {
         XCTAssertEqual(wod.frame.midY, session.frame.midY, accuracy: 2)
         XCTAssertLessThanOrEqual(wod.frame.maxY, app.tabBars.firstMatch.frame.minY)
         XCTAssertLessThanOrEqual(session.frame.maxY, app.tabBars.firstMatch.frame.minY)
-        shot("1 crossfit planned")
+        shot("1 wod planned")
 
         // The WOD on its own, as before
         wod.tap()
@@ -1830,7 +1836,7 @@ final class KliftTests: XCTestCase {
         session.tap()
         XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Add WOD"].exists)
-        XCTAssert(app.navigationBars["CrossFit"].exists)
+        XCTAssert(app.navigationBars["WOD"].exists)
         shot("2 session")
 
         // Strength first
@@ -1862,14 +1868,14 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Finish anyway"].waitForExistence(timeout: 5))
         app.buttons["Finish anyway"].tap()
         closeSummary()
-        XCTAssert(app.staticTexts["CrossFit done"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["WOD done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Log WOD"].exists)
         XCTAssertFalse(app.buttons["Log session"].exists)
         shot("4 done")
         sleep(3) // the lift is sent behind the screens
 
         let log = try await send("GET", "bootstrap")
-        let sessions = (log["sessions"] as? [[String: Any]] ?? []).filter { $0["title"] as? String == "CrossFit" && $0["performed_on"] as? String == day(0) }
+        let sessions = (log["sessions"] as? [[String: Any]] ?? []).filter { $0["title"] as? String == "WOD" && $0["performed_on"] as? String == day(0) }
         XCTAssertEqual(sessions.count, 1)
         let id = try XCTUnwrap(sessions.first?["id"] as? String)
         let lifts = (log["entries"] as? [[String: Any]] ?? []).filter { $0["session_id"] as? String == id }
@@ -1931,7 +1937,7 @@ final class KliftTests: XCTestCase {
         button(startingWith: "Training").tap()
         button(startingWith: "Klift plans your runs").tap()
         choose(["Lifting", "Yoga"], on: "Tuesday")
-        choose(["HYROX"], on: "Saturday")
+        choose(["Functional fitness"], on: "Saturday")
         choose(["Cycling"], on: "Sunday")
         XCTAssertEqual(app.buttons["Tuesday"].value as? String, "Lifting and Yoga")
         let legs = app.switches["Tired legs after cycling?"]
@@ -1962,7 +1968,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(button(startingWith: "Weights only").waitForExistence(timeout: 5))
         XCTAssert(!app.steppers.firstMatch.exists) // only a run plan needs the other questions
         button(startingWith: "Klift plans your runs").tap()
-        for day in ["Monday", "Wednesday", "Friday"] { choose(["CrossFit"], on: day) }
+        for day in ["Monday", "Wednesday", "Friday"] { choose(["WOD"], on: day) }
         fill("Km a week now", "3")
         fill("Longest run now, km", "3")
         shot("B questions")
@@ -1983,7 +1989,7 @@ final class KliftTests: XCTestCase {
         shot("D race too far")
         app.buttons["Change goal or date"].tap()
         XCTAssert(app.buttons["Monday"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["Monday"].value as? String, "CrossFit")
+        XCTAssertEqual(app.buttons["Monday"].value as? String, "WOD")
         fill("Km a week now", "24", isFilled: true)
         fill("Longest run now, km", "120", isFilled: true)
         app.navigationBars["Training"].buttons["Save"].tap()
@@ -2561,6 +2567,88 @@ final class KliftTests: XCTestCase {
             lifts = try await savedLifts(in: title)
         }
         XCTAssertEqual(lifts.compactMap { ($0["sets"] as? [Any])?.count }.sorted(), [3, 4])
+    }
+
+    /// The line under the main button leads back to a set or a lift, from every screen of one set at a time (#137).
+    @MainActor
+    func testStepBack() throws {
+        app.launchEnvironment["KLIFT_SESSION_LOOK"] = "oneAtATime"
+        try launch()
+        startEmptySession("Back \(Int(Date().timeIntervalSince1970))")
+        sleep(1)
+        app.buttons["Add lift"].firstMatch.tap()
+        find("back squat")
+        button(startingWith: "Back squat").tap()
+        XCTAssert(app.buttons["Set 1 done"].waitForExistence(timeout: 5))
+        app.buttons["More"].tap()
+        app.buttons["Add lift"].firstMatch.tap()
+        find("deadlift")
+        button(startingWith: "Deadlift").tap()
+
+        // From the first set of a lift to the lift before it
+        XCTAssert(app.buttons["Back to Back squat"].waitForExistence(timeout: 5))
+        shot("1 the first set of the second lift")
+        app.buttons["Back to Back squat"].tap()
+        XCTAssert(app.buttons["Back squat"].waitForExistence(timeout: 5))
+        XCTAssertFalse(button(startingWith: "Back to ").exists)
+        let place = app.buttons["Set 1 done"].frame
+        sleep(1)
+        app.buttons["Set 1 done"].tap()
+
+        // From the rest to the set just done, and on again. The rest goes on, and the main button stays
+        XCTAssert(app.buttons["Back to Set 1"].waitForExistence(timeout: 5))
+        shot("2 the rest")
+        app.buttons["Back to Set 1"].tap()
+        XCTAssert(app.buttons["Set 1 not done"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Set 1 not done"].frame, place)
+        XCTAssert(app.buttons["Skip the rest"].firstMatch.exists)
+        shot("3 back at set 1")
+        app.buttons["On to Set 2"].tap()
+        XCTAssert(app.buttons["Set 2 done"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Set 2 done"].frame, place)
+        for set in 2...4 {
+            XCTAssert(app.buttons["Set \(set) done"].waitForExistence(timeout: 5))
+            sleep(1)
+            app.buttons["Set \(set) done"].tap()
+            if set < 4 {
+                XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 5))
+                sleep(1)
+                app.buttons["skip-rest"].tap()
+            }
+        }
+
+        // A finished lift: a set of it, and from the next lift back to it
+        XCTAssert(app.buttons["Next: Deadlift"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Next: Deadlift"].frame, place)
+        button(startingWith: "Change set 4").tap()
+        XCTAssert(app.buttons["Set 4 not done"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Back to Set 3"].exists && app.buttons["On to Deadlift"].exists)
+        shot("4 a set of a finished lift")
+        app.buttons["Leave it as it is"].tap()
+        XCTAssert(app.buttons["Next: Deadlift"].waitForExistence(timeout: 5))
+        sleep(1)
+        app.buttons["Next: Deadlift"].tap()
+        for set in 1...3 {
+            XCTAssert(app.buttons["Set \(set) done"].waitForExistence(timeout: 5))
+            sleep(1)
+            app.buttons["Set \(set) done"].tap()
+            if set < 3 {
+                XCTAssert(app.buttons["skip-rest"].waitForExistence(timeout: 5))
+                sleep(1)
+                app.buttons["skip-rest"].tap()
+            }
+        }
+        XCTAssert(app.buttons["Finish session"].waitForExistence(timeout: 5))
+        shot("5 the second lift done")
+        app.buttons["Add"].tap()
+        XCTAssert(app.buttons["Add WOD"].waitForExistence(timeout: 5))
+        shot("6 add")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap() // closes the menu
+        XCTAssert(app.buttons["Add WOD"].waitForNonExistence(timeout: 5))
+        app.buttons["Back to Back squat"].tap()
+        XCTAssert(button(startingWith: "Change set 1").waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Back squat"].exists)
+        shot("7 back at the first lift")
     }
 
     @MainActor

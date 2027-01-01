@@ -264,6 +264,10 @@ private func also(_ log: Log) -> [String] { log.alsoToday(DueMuscles(log, now: n
         // A gym day without a routine: the suggestion takes its place, and stretching stays
         let gymDay = try made(plan(), gym: [5], gymWeek: true)
         #expect(first(gymDay) == "suggestion Pull" && also(gymDay) == ["Stretching"])
+        // The widget has both days in its plan: today doesn't drop out because the card has a suggestion
+        let onlyStretching = Glance(alone, me: Me(), now: noon).days[0], filledIn = Glance(gymDay, me: Me(), now: noon).days[0]
+        #expect(onlyStretching.isPlan && onlyStretching.title == "Stretching" && onlyStretching.also.isEmpty)
+        #expect(filledIn.isPlan && filledIn.title == "Pull" && filledIn.also == ["Stretching"])
     }
 
     @Test func itIsNotATrainedDay() throws {

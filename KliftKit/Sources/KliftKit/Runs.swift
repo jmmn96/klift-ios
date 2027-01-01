@@ -32,6 +32,8 @@ public struct Run: Codable, Identifiable, Equatable, Sendable {
     public let ascentM: Int?
     public let avgHr: Int?
     public let rpe: Double?
+    /// 1 very weak to 5 very strong (klift ADR 0074). Nil when you didn't say, and from a server that doesn't know it.
+    public let feel: Int?
     /// The race it was (klift ADR 0053). Nil from a server that doesn't know names.
     public let title: String?
     /// Which race of the lists it was (klift ADR 0057). Empty when it is none, nil from a server that doesn't know them.
@@ -64,6 +66,8 @@ public struct RunBody: Encodable, Equatable, Sendable {
     public var kind = RunKind.easy
     public var ascentM, avgHr: Int?
     public var rpe: Double?
+    /// 0 = not said. Nil leaves it as it is on the server.
+    public var feel: Int?
     public var title = ""
     /// Nil leaves it as it is on the server.
     public var raceKey: String?
@@ -85,6 +89,8 @@ public struct RunDraft: Codable, Equatable, Sendable {
     public var title: String { get { raceName ?? "" } set { raceName = newValue } }
     /// A race of the lists that it was. "" takes it off, nil leaves it.
     public var raceKey: String?
+    /// Optional for the same reason as the name of a race.
+    public var feel: RunFeel?
     private var ascentM: Int?
     private var startedAt: Date?
     private var startedOn: String?
@@ -118,9 +124,10 @@ public struct RunDraft: Codable, Equatable, Sendable {
         (hours, minutes, seconds) = (run.durationS >= 3600 ? String(run.durationS / 3600) : "", String(run.durationS / 60 % 60), String(run.durationS % 60))
         (heartRate, rpe, notes) = (run.avgHr.map(String.init) ?? "", run.rpe.map(plain) ?? "", run.notes)
         (ascentM, startedAt, startedOn, raceName) = (run.ascentM, run.startedAt, run.performedOn, run.title)
+        feel = run.felt
     }
 
-    public var isDirty: Bool { runId != nil || !(hours + minutes + seconds + heartRate + rpe + notes + (plannedId == nil ? distance + title : "")).trimmed.isEmpty }
+    public var isDirty: Bool { runId != nil || feel != nil || !(hours + minutes + seconds + heartRate + rpe + notes + (plannedId == nil ? distance + title : "")).trimmed.isEmpty }
 
     func body() throws -> RunBody {
         func whole(_ text: String, _ most: Double, _ problem: String) throws -> Int {
@@ -139,7 +146,7 @@ public struct RunDraft: Codable, Equatable, Sendable {
         if name.unicodeScalars.count > 120 { throw DraftProblem(message: "Use a shorter name for the race") }
         // a run moved to another day has no start time that fits
         return RunBody(performedOn: day, startedAt: day == startedOn ? startedAt : nil, distanceM: Int((km * 1000).rounded()), durationS: time, kind: kind,
-                       ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, title: name, raceKey: kind == .race ? raceKey : nil, notes: notes.trimmed)
+                       ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, feel: feel?.rawValue ?? 0, title: name, raceKey: kind == .race ? raceKey : nil, notes: notes.trimmed)
     }
 }
 

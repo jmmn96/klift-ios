@@ -415,7 +415,7 @@ extension Log {
 
     /// Long holds just before lifting make you weaker for a while: better after it.
     public func stretchLater(now: Date) -> Bool {
-        sessions.contains { $0.isOpen(at: now) } || toDoToday(now: now).contains { [.gym, .crossfit].contains($0.body.kind) }
+        sessions.contains { $0.isOpen(at: now) } || toDoToday(now: now).contains { [.gym, .wod].contains($0.body.kind) }
     }
 
     /// The first three gym days, or else Monday, Wednesday and Friday.

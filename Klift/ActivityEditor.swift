@@ -75,7 +75,7 @@ struct ActivityEditor: View {
 extension ActivityKind {
     var symbol: String {
         switch self {
-        case .hyrox: "figure.highintensity.intervaltraining"
+        case .functional: "figure.highintensity.intervaltraining"
         case .pilates: "figure.pilates"
         case .yoga: "figure.yoga"
         case .stretching: "figure.flexibility"

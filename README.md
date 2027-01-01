@@ -1,7 +1,7 @@
 # Klift for iPhone
 
 The iPhone app of [Klift](https://github.com/jmmn96/klift), a training log for Olympic weightlifting,
-strength work and CrossFit. It is written in SwiftUI and uses the same API and sign-in as the web app.
+strength work and WODs. It is written in SwiftUI and uses the same API and sign-in as the web app.
 Why it is native, and what the first version covers: ADR 0026 in the `klift` repo.
 
 ## Run it
@@ -33,15 +33,21 @@ When the app stores something new or uses another system API, change `Klift/Priv
 
 ## Tests
 
-`cd KliftKit && swift test` runs on the Mac, without a simulator. CI runs these. With `KLIFT_LOCAL_SERVER=http://localhost:8000`
+`cd KliftKit && swift test` runs on the Mac, without a simulator. Xcode Cloud and CI run these. With `KLIFT_LOCAL_SERVER=http://localhost:8000`
 in front, they also check the app's calls against that Klift dev server.
 
-CI also builds the app. GitHub often has no free Mac and then drops the run after 15 minutes; `rerun.yml` starts it again,
-up to 8 attempts. So a red `check` that never got a Mac needs nothing from you until the eighth.
+A PR needs the Xcode Cloud check to merge (klift ADR 0076): `ci_scripts/ci_post_clone.sh` runs the KliftKit tests, then the workflow "PR - run tests"
+builds the app. Keep that workflow at one Build action for the scheme `Klift` and a simulator: no Test action (it has no source code) and no Archive, because
+25 hours a month are free and TestFlight builds are made on your Mac. The rule on `main` knows the check by its name, `Klift | PR - run tests | Build - iOS`:
+with another name for the workflow or its action, no PR can merge until you change the rule too. The scheme `Klift` is in Git for this, so don't commit
+environment variables you set in it.
+
+CI on GitHub does the same, and is not required. GitHub often has no free Mac and then drops the run after 15 minutes; `rerun.yml` starts it again,
+up to 8 attempts. Don't wait for it.
 
 The UI tests tap through the app against a Klift server on your Mac with `AUTH_MODE=dev`, never the live
 one. `seed.py` replaces that server's log with test data; it only talks to localhost, and only in dev mode.
-Without a server the tests are skipped. CI does not run them:
+Without a server the tests are skipped. Xcode Cloud and CI do not run them:
 
     python3 KliftUITests/seed.py http://localhost:8000   # before every test: each one expects a new log
     TEST_RUNNER_KLIFT_LOCAL_USER=abc TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \

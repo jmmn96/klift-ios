@@ -231,6 +231,23 @@ extension SessionSheet {
         #expect(mine.opening == nil && mine.shown(nil) == nil && mine.marks().isEmpty)
     }
 
+    @Test func aStepBackAndOn() throws {
+        var mine = sheet(try training())
+        let squat = mine.lifts[0], pull = mine.lifts[1], sets = squat.draft.sets.map(\.id), pulls = pull.draft.sets.map(\.id)
+        // By set, then by lift
+        #expect(mine.back(from: sets[1], of: squat.id) == .set(sets[0], number: 1) && mine.forward(from: sets[1], of: squat.id) == .set(sets[2], number: 3))
+        #expect(mine.forward(from: sets[2], of: squat.id) == .lift(pull.id, name: "Pull-up") && mine.back(from: pulls[0], of: pull.id) == .lift(squat.id, name: "Back squat"))
+        // It ends where the session does
+        #expect(mine.back(from: sets[0], of: squat.id) == nil && mine.forward(from: pulls[1], of: pull.id) == nil)
+        // From a finished lift, which has its sets on the screen: the lift before
+        #expect(mine.back(from: nil, of: pull.id) == .lift(squat.id, name: "Back squat") && mine.back(from: nil, of: squat.id) == nil)
+        // Done or not makes no difference, and a lift that is gone leads nowhere
+        mine.tick(0, 0)
+        #expect(mine.back(from: sets[1], of: squat.id) == .set(sets[0], number: 1))
+        mine.remove(squat.id)
+        #expect(mine.back(from: pulls[0], of: pull.id) == nil && mine.back(from: sets[1], of: squat.id) == nil)
+    }
+
     @Test func whatComesAfterALift() throws {
         var mine = sheet(try training())
         let squat = mine.lifts[0].id, pull = mine.lifts[1].id

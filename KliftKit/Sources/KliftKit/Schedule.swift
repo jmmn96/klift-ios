@@ -1,9 +1,9 @@
 import Foundation
 
 public enum PlannedKind: String, Codable, CaseIterable, Identifiable, Sendable {
-    case gym, crossfit, run, other
+    case gym, wod = "crossfit", run, other // the word in the API stays: installed apps use it (klift ADR 0073)
     public var id: String { rawValue }
-    public var name: String { switch self { case .gym: "Gym"; case .crossfit: "CrossFit"; case .run: "Run"; case .other: "Other" } }
+    public var name: String { switch self { case .gym: "Gym"; case .wod: "WOD"; case .run: "Run"; case .other: "Other" } }
     public init(from decoder: any Decoder) throws {
         self = PlannedKind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other
     }
@@ -115,7 +115,7 @@ public struct PlannedBody: Codable, Equatable, Sendable {
             (body.paceFastS, body.paceSlowS) = (nil, nil)
         }
         if kind != .gym { body.routineId = nil }
-        if kind != .gym, kind != .crossfit, !body.isStretching { body.weeklyOn = nil }
+        if kind != .gym, kind != .wod, !body.isStretching { body.weeklyOn = nil }
         if let distanceM = body.distanceM, !(1...500_000).contains(distanceM) { throw DraftProblem(message: "Check the distance") }
         return body
     }
@@ -183,7 +183,7 @@ public enum RunGoal: String, Codable, CaseIterable, Identifiable, Sendable {
 public struct TrainingProfile: Codable, Equatable, Sendable {
     public var level: HelpLevel
     public var gymDays: [Int] = [] // 1 = Monday
-    public var crossfitDays: [Int] = []
+    public var wodDays: [Int] = []
     public var runsPerWeek = 0
     public var weeklyRunM, longestRunM: Int?
     public var goal = RunGoal.none
@@ -194,6 +194,11 @@ public struct TrainingProfile: Codable, Equatable, Sendable {
     public var otherDays: [OtherDay]?
 
     public init(level: HelpLevel) { self.level = level }
+
+    /// The names of the API, in camel case. `wodDays` has another one there, which installed apps use (klift ADR 0073).
+    private enum CodingKeys: String, CodingKey {
+        case level, gymDays, wodDays = "crossfitDays", runsPerWeek, weeklyRunM, longestRunM, goal, goalOn, goalTimeS, watch, otherDays
+    }
 }
 
 /// The paces of the next plan, what they come from, and if the goal time is within reach. The estimate is for planning only: it is
@@ -242,7 +247,7 @@ extension Log {
         switch body.kind {
         case .run: return runs.contains { $0.performedOn == body.plannedOn }
         case .gym: return entries.contains { $0.performedOn == body.plannedOn }
-        case .crossfit: return results.contains { $0.performedOn == body.plannedOn }
+        case .wod: return results.contains { $0.performedOn == body.plannedOn }
         case .other: return activities.contains { $0.performedOn == body.plannedOn && Self.normal($0.name) == Self.normal(body.title) }
         }
     }

@@ -60,6 +60,11 @@ final class AppModel: LiftActions {
     var runPath: [Route] = []
     private(set) var raceList: RaceList?
     private(set) var racesProblem: String?
+    /// Race times your runs point to (klift ADR 0074). Not kept: the server works them out again.
+    private(set) var predictions: RacePredictions?
+    private(set) var predictionsProblem: String?
+    /// The run you are asked about.
+    var ratingRun: Run?
     /// The races you want to hear about before entries close. Only on this phone: never send them (klift ADR 0054).
     private(set) var raceReminders: [RaceReminder] = [] {
         didSet { if hasReadReminders, raceReminders != oldValue { try? reminderFile.save(raceReminders.isEmpty ? nil : raceReminders) } }
@@ -355,6 +360,7 @@ final class AppModel: LiftActions {
         try copies.clear()
         try clearWidgets()
         (raceReminders, raceList, racesAskedOn) = ([], nil, nil)
+        (predictions, predictionsProblem, predictedFrom, ratingRun) = (nil, nil, nil, nil)
         RaceAlerts.shared.clear()
         (unsent, isWaiting, wentOn, plan) = ([], false, [:], nil)
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
@@ -362,7 +368,7 @@ final class AppModel: LiftActions {
         (readingWod, unreadableWod) = (nil, nil)
         (readsHealth, readsSleep, hasAnsweredHealth, healthNote) = (false, false, false, nil)
         readsWorkouts = nil
-        for key in ["readsHealth", "readsWorkouts", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "lastImport", "sawFirstDay", "sawMonth"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["readsHealth", "readsWorkouts", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "skippedRun", "lastImport", "sawFirstDay", "sawMonth"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
         RestClock.shared.show(nil)
     }
@@ -524,6 +530,7 @@ final class AppModel: LiftActions {
         guard url.scheme == "klift-widget", log != nil, !isFirstDay else { return }
         switch url.host() {
         case "week": (tab, todayPath) = (.today, [.week(0)])
+        case "tomorrow": show(day: calendarDay(.now, addingDays: 1))
         case "race" where log?.showsRuns == true: (tab, runPath, run.part) = (.run, [], .races)
         default: (tab, todayPath) = (.today, openSession.map { [.session($0.id)] } ?? [])
         }
@@ -1323,6 +1330,38 @@ final class AppModel: LiftActions {
             if let known = self.log?.run(id)?.externalId { self.keepAway(known) }
             self.log?.removeRun(id)
             self.runDraft = nil
+        }
+    }
+
+    /// How hard a run was and how it felt.
+    func rate(_ run: Run, rpe: Int?, feel: RunFeel?) async -> Bool {
+        await self.run { // the newest version of it: it can be changed since the question came up
+            let saved = try await self.api.rate(self.log?.run(run.id) ?? run, rpe: rpe, feel: feel)
+            self.log?.put(saved)
+        }
+    }
+
+    /// What the predictions depend on. Another day counts too: runs of more than six weeks ago drop out.
+    struct PredictionBasis: Equatable { let runs: [Run]; let profile: TrainingProfile?; let day: String }
+    var predictionBasis: PredictionBasis? {
+        guard let log, !isCopy else { return nil }
+        return PredictionBasis(runs: log.runs, profile: log.profile, day: calendarDay(now))
+    }
+    private var predictedFrom: PredictionBasis?
+
+    /// Asks again only when something changed.
+    func loadPredictions() async {
+        guard let basis = predictionBasis, basis != predictedFrom else { return }
+        predictionsProblem = nil
+        do {
+            let fresh = try await api.predictions(on: basis.day)
+            guard predictionBasis == basis else { return } // signed out or changed meanwhile: that asks again by itself
+            (predictions, predictedFrom) = (fresh, basis)
+        } catch is CancellationError {
+        } catch KliftError.notSignedIn {
+            show(KliftError.notSignedIn)
+        } catch {
+            predictionsProblem = error.localizedDescription
         }
     }
 

@@ -24,7 +24,7 @@ extension PlannedWorkout {
 
     /// The same for the same day, so a list keeps its place.
     static func weeklyId(_ day: String, _ kind: PlannedKind) -> UUID {
-        UUID(uuidString: "00000000-0000-4000-8\(kind == .gym ? "001" : kind == .crossfit ? "002" : "003")-0000\(day.filter(\.isNumber))") ?? UUID()
+        UUID(uuidString: "00000000-0000-4000-8\(kind == .gym ? "001" : kind == .wod ? "002" : "003")-0000\(day.filter(\.isNumber))") ?? UUID()
     }
 }
 
@@ -33,7 +33,7 @@ public func weekday(of day: String) -> Int? { calendarDate(day).map { (gregorian
 
 extension Log {
     /// Days that repeat every week. A server that doesn't know them could not keep a change of one date.
-    public var hasGymWeek: Bool { gymWeek != nil && profile.map { !$0.gymDays.isEmpty || !$0.crossfitDays.isEmpty } ?? false }
+    public var hasGymWeek: Bool { gymWeek != nil && profile.map { !$0.gymDays.isEmpty || !$0.wodDays.isEmpty } ?? false }
 
     /// Something repeats every week: gym days, or a stretching goal.
     var repeatsWeekly: Bool { hasGymWeek || stretchPlan != nil }
@@ -55,7 +55,7 @@ extension Log {
 
     private func gymWeekly(on day: String) -> [PlannedWorkout] {
         guard hasGymWeek, let profile, let weekday = weekday(of: day) else { return [] }
-        return [(PlannedKind.gym, profile.gymDays), (.crossfit, profile.crossfitDays)].compactMap { kind, days in
+        return [(PlannedKind.gym, profile.gymDays), (.wod, profile.wodDays)].compactMap { kind, days in
             guard days.contains(weekday), !planned.contains(where: { $0.body.kind == kind && ($0.body.weeklyOn ?? $0.body.plannedOn) == day }) else { return nil }
             var body = PlannedBody(on: day, kind)
             body.weeklyOn = day

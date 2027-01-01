@@ -3,10 +3,10 @@ import Testing
 @testable import KliftKit
 
 /// What the home page draws (klift ADR 0067). noon is Friday 25 December 2026.
-private func training(_ sessions: [String], _ entries: [String], runs: [String] = [], planned: [String] = [], bests: String = "{}") throws -> Log {
+private func training(_ sessions: [String], _ entries: [String], runs: [String] = [], planned: [String] = [], bests: String = "{}", lift: String = squat) throws -> Log {
     let profile = #"{"level":"journal","gym_days":[],"crossfit_days":[],"runs_per_week":0,"weekly_run_m":null,"longest_run_m":null,"goal":"none","goal_on":null,"goal_time_s":null,"watch":"none"}"#
     let more = rest.replacingOccurrences(of: #""profile":null,"runs":[],"planned":[]"#, with: #""profile":\#(profile),"runs":[\#(runs.joined(separator: ","))],"planned":[\#(planned.joined(separator: ","))]"#)
-    return try API.decoder.decode(Log.self, from: Data(#"{"me":{},"bests":\#(bests),\#(more),"exercises":[\#(squat),\#(pullUp)],"sessions":[\#(sessions.joined(separator: ","))],"entries":[\#(entries.joined(separator: ","))],"results":[]}"#.utf8))
+    return try API.decoder.decode(Log.self, from: Data(#"{"me":{},"bests":\#(bests),\#(more),"exercises":[\#(lift),\#(pullUp)],"sessions":[\#(sessions.joined(separator: ","))],"entries":[\#(entries.joined(separator: ","))],"results":[]}"#.utf8))
 }
 private func id(_ n: Int) -> String { String(format: "6F9619FF-8B86-4011-B42D-%012d", n) }
 private func run(_ n: Int, on day: String, seconds: Int) -> String {
@@ -99,17 +99,18 @@ private func plan(_ n: Int, _ kind: String, on day: String, run: String = "easy"
         let log = try training([done], [entry(1, in: id(1), on: "2026-12-25", squat, [set(100, 5), set(110, 3)])],
                                planned: [plan(2, "run", on: "2026-12-27", metres: 8000), plan(3, "run", on: "2027-01-02", run: "race", metres: 21_097), plan(4, "gym", on: "2026-12-24")])
         let glance = Glance(log, me: Me(name: "Alex", colour: .pink), now: noon)
-        let today = try #require(glance.day("2026-12-25"))
+        let today = glance.days[0]
         #expect(today.title.hasSuffix(" done") && today.number == "110" && today.unit == "kg × 3" && today.figure == .stand)
         // Tomorrow is free, and says what comes after it
-        let tomorrow = try #require(glance.day("2026-12-26"))
+        let tomorrow = try #require(glance.tomorrow(after: "2026-12-25"))
         #expect(tomorrow.title == "Nothing planned" && tomorrow.number.isEmpty && tomorrow.detail.hasPrefix("Next: "))
-        let sunday = try #require(glance.day("2026-12-27"))
+        let sunday = glance.days[2]
         #expect(sunday.number == "8" && sunday.unit == "km" && sunday.figure == nil && sunday.parts.map(\.metres) == [8000])
         // A weekday only says enough for the coming week
         let race = try training([], [], planned: [plan(1, "run", on: "2027-03-06", run: "race", metres: 21_097)])
-        #expect(Glance(race, me: Me(), now: noon).day("2026-12-26")?.detail.contains("6") == true)
-        #expect(glance.day("2027-01-01") == nil) // the app wasn't opened for a week
+        #expect(Glance(race, me: Me(), now: noon).days[1].detail.contains("6"))
+        #expect(glance.ahead(on: "2027-01-01") == nil && glance.tomorrow(after: "2027-01-01") == nil) // the app wasn't opened for a week
+        #expect(glance.ahead(on: "2026-12-24") == nil && glance.tomorrow(after: "2026-12-24") == nil)
         // The race counts down by itself, and stops after the day
         let next = try #require(glance.race)
         #expect(next.daysLeft(on: "2026-12-25") == 8 && next.daysLeft(on: "2027-01-02") == 0 && next.daysLeft(on: "2027-01-03") == nil)
@@ -117,6 +118,59 @@ private func plan(_ n: Int, _ kind: String, on day: String, run: String = "easy"
         #expect(try #require(glance.plates(on: "2026-12-25")).map(\.state) == [.rest, .rest, .rest, .rest, .done, .rest, .planned])
         #expect(try #require(glance.plates(on: "2026-12-28")).map(\.state) == [.rest, .rest, .rest, .rest, .rest, .planned, .rest])
         #expect(glance.plates(on: "2027-01-04") == nil)
+    }
+
+    @Test func thePlanOfTheWidget() throws {
+        let log = try training([], [],
+                               planned: [plan(1, "gym", on: "2026-12-25"), plan(2, "run", on: "2026-12-27", metres: 8000), plan(3, "gym", on: "2026-12-27"),
+                                         plan(4, "run", on: "2027-01-01"), plan(5, "run", on: "2027-01-06")])
+        let glance = Glance(log, me: Me(), now: noon)
+        #expect(glance.days.count == 14)
+        // Seven days from the day it is asked, not from the day it was written. Rest days aren't in it
+        #expect(try #require(glance.ahead(on: "2026-12-25")).map(\.day) == ["2026-12-25", "2026-12-27"])
+        #expect(try #require(glance.ahead(on: "2026-12-26")).map(\.day) == ["2026-12-27", "2027-01-01"])
+        #expect(try #require(glance.ahead(on: "2026-12-31")).map(\.day) == ["2027-01-01", "2027-01-06"])
+        // A day with two plans has the second one by name
+        let two = glance.days[2]
+        #expect(two.also.count == 1 && Set([two.title] + two.also).count == 2 && glance.days[0].also.isEmpty)
+        // Tomorrow on a free day says so, and what comes next
+        let free = try #require(glance.tomorrow(after: "2026-12-25"))
+        #expect(free.title == "Nothing planned" && free.detail.hasPrefix("Next: ") && !free.isPlan)
+        // And on the sixth day after it was written
+        #expect(glance.tomorrow(after: "2026-12-31")?.day == "2027-01-01" && glance.tomorrow(after: "2026-12-31")?.isPlan == true)
+        // A suggestion is not a plan
+        let legs = exercise(1, "Back squat", primary: ["quads"])
+        let suggested = Glance(try training([session(id(9), "2026-12-15", title: "Leg day")], [entry(1, in: id(9), on: "2026-12-15", legs, [set(100, 5)])], lift: legs), me: Me(), now: noon)
+        #expect(suggested.days[0].title == "Leg day" && !suggested.days[0].isPlan && suggested.ahead(on: "2026-12-25") == [])
+    }
+
+    @Test func theExercisesOfARoutine() throws {
+        let routine = #"{"id":"\#(id(20))","name":"Legs","items":[{"exercise_id":1,"wod_id":null,"sets":[{"sets":1,"reps":5,"weight_kg":60,"is_warmup":true},{"sets":3,"reps":5,"weight_kg":100,"is_warmup":false}]},{"exercise_id":3,"wod_id":null,"sets":[{"sets":1,"reps":8,"weight_kg":null,"is_warmup":false}]},{"exercise_id":null,"wod_id":7,"sets":[]}],"created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-01T10:00:00Z"}"#
+        let gym = plan(1, "gym", on: "2026-12-26").replacingOccurrences(of: #""routine_id":null"#, with: #""routine_id":"\#(id(20))""#)
+        var log = try training([], [], planned: [gym, plan(2, "run", on: "2026-12-27"), plan(3, "gym", on: "2026-12-28")])
+        log.routines = try API.decoder.decode([Routine].self, from: Data("[\(routine)]".utf8))
+        let glance = Glance(log, me: Me(), now: noon), tomorrow = try #require(glance.tomorrow(after: "2026-12-25"))
+        let preview = log.preview(log.plan(of: log.routines[0]), now: try #require(calendarDate("2026-12-26")))
+        #expect(tomorrow.lines.map(\.name) == ["Back squat", "Pull-up", "Fran"])
+        #expect(tomorrow.lines.map(\.sets) == [3, 1, 0]) // warm-ups don't count
+        #expect(tomorrow.lines.map(\.top) == preview.map(\.top) && tomorrow.lines[0].top == "100 kg × 5" && tomorrow.lines[2].top.isEmpty)
+        // A run, a gym day without a routine and a suggestion have none
+        #expect(glance.days[2].isPlan && glance.days[2].lines.isEmpty && glance.days[3].isPlan && glance.days[3].lines.isEmpty)
+        // Today the same routine is only a suggestion
+        let legs = exercise(1, "Back squat", primary: ["quads"])
+        var due = try training([session(id(9), "2026-12-15")], [entry(1, in: id(9), on: "2026-12-15", legs, [set(100, 5)])], lift: legs)
+        due.routines = log.routines
+        let suggested = Glance(due, me: Me(), now: noon).days[0]
+        #expect(suggested.title == "Legs" && !suggested.isPlan && suggested.lines.isEmpty)
+        let text = String(decoding: try JSONEncoder().encode(glance), as: UTF8.self)
+        #expect(!text.contains(id(20)) && !text.contains("exercise"))
+    }
+
+    /// What an older version left has no `also` and no `isPlan`: it doesn't open, and the widget asks for Klift.
+    @Test func anOlderGlanceDoesNotOpen() throws {
+        func day(_ more: String) -> Data { Data(#"{"day":"2026-12-25","title":"Pull day","number":"","unit":"","detail":"","parts":[],"lines":[]\#(more)}"#.utf8) }
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Glance.Day.self, from: day("")) }
+        #expect(try JSONDecoder().decode(Glance.Day.self, from: day(#","also":[],"isPlan":true"#)).isPlan)
     }
 
     /// Other than the log, a widget can read it: it holds what a widget shows, and nothing that says who you are.

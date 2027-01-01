@@ -199,6 +199,17 @@ public actor API {
         do { return try decode(try await read(request)) } catch KliftError.server(404) { return nil }
     }
 
+    /// Nil when the server doesn't know predictions yet.
+    public func predictions(on day: String) async throws -> RacePredictions? {
+        var request = try await request("runs/predictions")
+        request.url?.append(queryItems: [.init(name: "on", value: day)])
+        do { return try decode(try await read(request)) } catch KliftError.server(404) { return nil }
+    }
+
+    public func rate(_ run: Run, rpe: Int?, feel: RunFeel?) async throws -> Run {
+        try decode(try await write("PUT", "runs/\(run.id.uuidString.lowercased())", run.rated(rpe: rpe, feel: feel)))
+    }
+
     /// Saves an accepted proposal, all or nothing. It replaces what Klift planned from `day` on, so sending it again is safe.
     public func accept(_ plan: [PlannedBody], from day: String) async throws -> [PlannedWorkout] {
         struct Body: Encodable { let workouts: [PlannedBody]; let replaceFrom: String }
