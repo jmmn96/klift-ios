@@ -127,6 +127,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `closesOn` at 10:00, and the banner on Today until that day (the soonest above the card, others below: Start stays in view); never for a race that is full. Which races you follow is a `KeptFile`: never send it. Every
   new list goes through `AppModel.use`, which moves or drops them. In the background that only works while the iPhone is unlocked: the tokens can't be read otherwise.
   No day from the organiser = no reminder, and the app says so. `testRaceReminder` needs a race that closes within a week, or it is skipped.
+- Race predictions (klift ADR 0074): `Predictions.swift` shows what `GET /runs/predictions` says, next to the goal; the server works it out, never the app. `AppModel.predictionBasis` decides when to ask again. Never show one as a record.
+  `RunQuestion` asks about the newest run from a watch (`Log.runToRate`), for three days. `RunFeel` is `Run.feel`; `RunBody.feel` nil leaves it, 0 takes it off. Save an answer with `API.rate`, not with a `RunDraft`, which rounds the distance.
 - A race is a `Run` of kind `race` with a `title`. `Log.races` has all of them: `runs` goes back 400 days, `olderRaces` has the ones from before. The scoreboard shows real times:
   the best is the fastest race within 3% of the distance (`RaceDistance`), never one worked out from another distance.
 - Paces (klift ADR 0035) come from the server with the plan: a range in s/km on a run, or on its steps. `GoalCheck` is what they are based

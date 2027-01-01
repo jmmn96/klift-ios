@@ -185,7 +185,7 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
             change(&wrong)
             #expect(throws: DraftProblem(message: message)) { try wrong.body() }
         }
-        #expect(try draft().body() == RunBody(performedOn: "2026-12-25", distanceM: 8000, durationS: 2700, rpe: 6.5))
+        #expect(try draft().body() == RunBody(performedOn: "2026-12-25", distanceM: 8000, durationS: 2700, rpe: 6.5, feel: 0))
     }
 
     @Test func editingKeepsWhatYouDontSee() throws {

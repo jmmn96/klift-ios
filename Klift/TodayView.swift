@@ -110,7 +110,7 @@ struct TodayView: View {
                 MonthOffer(log: log)
                 RaceBanners(isSoonest: false).sheetCard()
                 if log.profile == nil || (hasNotAsked && log.profile?.level == .lifts), !model.isCopy { HelpCard { isAskingHelp = true }.sheetCard() }
-                if !model.isCopy { HealthCard().sheetCard() }
+                if !model.isCopy { HealthCard().sheetCard(); RunQuestion().sheetCard() }
             }
             alsoToday(log, due)
             HomeSession(log: log, due: due)
