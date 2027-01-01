@@ -2259,6 +2259,39 @@ final class KliftTests: XCTestCase {
         shot("3 today")
     }
 
+    /// A shorter run today, and the hard run of tomorrow gets easy with it. Undo brings both back (klift-ios #153).
+    @MainActor
+    func testTheNextRunsFollowTheCheckIn() async throws {
+        try await send("PUT", "profile", ["level": "runs", "crossfit_days": [1, 2, 3, 4, 5, 6, 7], "runs_per_week": 3]) // no free day to move it to
+        try await send("POST", "planned", ["planned_on": day(0), "kind": "run", "run_kind": "easy", "distance_m": 8_000, "source": "klift"])
+        try await send("POST", "planned", ["planned_on": day(1), "kind": "run", "run_kind": "tempo", "title": "Tempo 4.5 km", "distance_m": 7_000, "source": "klift", "steps": [
+            ["block": 1, "kind": "warmup", "distance_m": 2_500, "pace_fast_s": 350, "pace_slow_s": 380], ["block": 2, "kind": "work", "distance_m": 4_500, "pace_fast_s": 300, "pace_slow_s": 310],
+        ]])
+        func tomorrow() async throws -> String? { (try await send("GET", "bootstrap")["planned"] as? [[String: Any]])?.first { $0["planned_on"] as? String == day(1) }?["run_kind"] as? String }
+        try launch()
+        scrollTo(app.buttons["How are you today?"])
+        app.buttons["How are you today?"].tap()
+        XCTAssert(app.buttons["Very"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["Change the next runs too"].exists) // nothing changes yet
+        app.buttons["Very"].tap()
+        XCTAssert(app.buttons["Change it"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Change it"].isHittable)
+        scrollTo(app.switches["Change the next runs too"])
+        scrollTo(any(containing: "Tomorrow: easy run of 7 km instead"))
+        shot("1 what follows")
+        scrollUpTo(app.buttons["Change it"])
+        app.buttons["Change it"].tap()
+        XCTAssert(app.buttons["Undo"].waitForExistence(timeout: 10))
+        XCTAssert(any(containing: "Tomorrow: easy run of 7 km instead").exists)
+        shot("2 done")
+        var kind = try await tomorrow()
+        XCTAssertEqual(kind, "easy")
+        app.buttons["Undo"].tap()
+        XCTAssert(app.buttons["Change it"].waitForExistence(timeout: 10))
+        kind = try await tomorrow()
+        XCTAssertEqual(kind, "tempo")
+    }
+
     /// A run by hand: it counts as a trained day, can be found, changed and deleted.
     @MainActor
     func testLogARun() throws {

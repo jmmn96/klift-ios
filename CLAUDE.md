@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075, 0077 first.
 
 ## Rules
 
@@ -136,6 +136,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - The check-in ("How are you today?", klift ADR 0038): `CheckIn.swift` decides by fixed rules, and only for today's run. `FeelingReader` is Apple's
   on-device model: it only turns words into the answers one can tap, and the app lists them first. Sleep, answers and words are never stored or
   sent. Its first page is short on purpose: the rest is in "Sleep, gym and time". After a change it stays open and says what it did, with Undo.
+  When it shortens or skips today's run, the runs after it follow (klift ADR 0077): `Log.nextRuns` in `NextRuns.swift`, with the limits of `app/planner.py`. A hard run tomorrow waits for a free day or gets easy,
+  long runs in the whole plan and the easy runs of next week grow from what was really run. Never add what was missed to another run, and never change a race or a run with source `self`.
+  Send it with `AppModel.save(_:)`, one run at a time, never with `accept`: that makes all planned runs again. Undo goes back to the plan as it was when you tapped.
   Today asks once: `CheckedIn` keeps the day and the ids of the runs, and nothing else; after that it is "Check in again" in "…". After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
 - Apple Health: `Health.swift` reads runs, and other workouts as activities (klift ADR 0070), each only after the user turns it on, and writes nothing. `HealthCard` on Today asks once on each iPhone;
   `readsWorkouts` nil = never asked about the others. `Log.missing` decides what comes in: once, not again after a delete (`deletedHealthRuns` has both), not from a second watch, and not next to the same
