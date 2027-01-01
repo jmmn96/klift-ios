@@ -97,7 +97,7 @@ struct HelpForm: View {
             Text("What do you do on which day?")
         } footer: {
             Note {
-                Text("Runs go on your free days first. Long and hard runs stay away from CrossFit and HYROX.")
+                Text("Runs go on your free days first. Long and hard runs stay away from WODs and HYROX.")
             }
         }
         Section {
@@ -207,7 +207,7 @@ private struct DayRow: View {
         let name = (calendarDate(thisWeek(.now)[day - 1]) ?? .now).formatted(.dateTime.weekday(.wide)), chosen = profile.training(on: day)
         Menu {
             Toggle("Lifting", isOn: isOn(\.gymDays))
-            Toggle("CrossFit", isOn: isOn(\.crossfitDays))
+            Toggle("WOD", isOn: isOn(\.crossfitDays))
             ForEach(ActivityKind.allCases.filter { $0 != .stretching }) { kind in Toggle(kind.name, isOn: Binding { profile.does(kind, on: day) } set: { _ in profile.toggle(kind, on: day) }) }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {

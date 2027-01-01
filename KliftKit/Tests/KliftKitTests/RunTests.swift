@@ -129,7 +129,7 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
         body.change(to: .gym, saved: saved, in: log)
         #expect(body.name == "Gym" && body.notes.isEmpty && body.source == "self") // the next run plan would delete one of Klift's
         body.change(to: .crossfit, saved: saved, in: log)
-        #expect(body.name == "CrossFit" && body.source == "self")
+        #expect(body.name == "WOD" && body.source == "self")
         body.change(to: .run, saved: saved, in: log)
         #expect(body == saved)
 

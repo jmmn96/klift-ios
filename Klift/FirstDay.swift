@@ -85,7 +85,7 @@ struct FirstDayView: View {
             heading("What do you train?", "Pick all that fit. It decides which tabs and questions you get.")
             VStack(spacing: 10) {
                 card("Lifting", "Sets, plates, records", $lifts) { Lifter(pose: .floor, suit: .steel).frame(height: isShort ? 88 : 122) }
-                card("CrossFit", "WODs and their scores", $crossfit) { Lifter(pose: .hang, suit: .steel).frame(height: isShort ? 96 : 134) }
+                card("WODs", "Workouts and their scores", $crossfit) { Lifter(pose: .hang, suit: .steel).frame(height: isShort ? 96 : 134) }
                 card("Running", "Around your lifts", $runs) { bars.foregroundStyle(runs ? Color.rubber : Color(hex: 0x6b7078)) }
             }
             .padding(.horizontal, 20).padding(.top, isShort ? 14 : 22)

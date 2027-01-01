@@ -43,7 +43,7 @@ public struct Activity: Codable, Identifiable, Equatable, Sendable {
     public var name: String { !title.isEmpty ? title : kind == .other ? "Activity" : kind.name }
 }
 
-/// What someone does on a day of the week, besides lifting and CrossFit.
+/// What someone does on a day of the week, besides lifting and WODs.
 public struct OtherDay: Codable, Hashable, Sendable {
     public var day: Int // 1 = Monday
     public var kind: ActivityKind
@@ -138,9 +138,9 @@ extension KeyedDecodingContainer {
 }
 
 extension TrainingProfile {
-    /// Everything on one day of the week, in the order of the list: lifting, CrossFit, then the others.
+    /// Everything on one day of the week, in the order of the list: lifting, the WOD, then the others.
     public func training(on day: Int) -> [String] {
-        (gymDays.contains(day) ? ["Lifting"] : []) + (crossfitDays.contains(day) ? ["CrossFit"] : [])
+        (gymDays.contains(day) ? ["Lifting"] : []) + (crossfitDays.contains(day) ? ["WOD"] : [])
             + ActivityKind.allCases.flatMap { kind in (otherDays ?? []).filter { $0.day == day && $0.kind == kind }.map { $0.title.isEmpty ? kind.name : $0.title } }
     }
 

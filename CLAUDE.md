@@ -31,6 +31,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   app and the widgets. Your colour (`YourColour`, never red) is on the lifter's suit and on days that are done, never on a button. `model.me` has it with your name: only on this phone, never sent.
 - `Lifter` is drawn from `LifterData` and says something: bar on the floor = to do, a pull = going on, standing with it = done, hanging = pull-ups or a WOD. Never show it standing with the bar for a free day.
   `ThreeLights` are for a real record only, never as decoration.
+- Never show the name CrossFit: it is a trademark (klift ADR 0073). The app says WOD; `crossfit` stays in the code and the API only.
 - Weights and other results are shown with `board("115 kg × 5")`, and errors with `Problem`. Plate colours are for weights only.
 - An open session has two views, and you choose (klift ADR 0072): the list (`LiveSession`) and one set at a time (`OneAtATime`). The choice is `Me.sessionLook`: asked once (`SessionLookQuestion`), then in Settings and the "…" of a session;
   `SessionView` is the one place that picks. Both read `SessionSheet` and change it through the same calls of `AppModel`. `OneAtATime` has no saving, draft or queue of its own and never waits or is disabled by `isBusy`
@@ -54,7 +55,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Today (`TodayView`) is a dark top with one thing (`TodayCard`), and a light sheet under it (`HomeSections.swift`): the week as a bar, the session, the lift that grew most (`Log.bestTrend`), the muscles, what is
   coming up. `Log.firstCard` decides what is on top: an open session, else what is planned today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are
   tested in `TodayTests`. The main button is in view without scrolling, on an iPhone SE too. All else that can be started is behind "Swap".
-  A planned CrossFit day has two ways in: the red "Log WOD", and "Log session" for a class with strength first (#121). The plan is done when there is a WOD, not a lift.
+  A planned WOD day (`crossfit` in the code) has two ways in: the red "Log WOD", and "Log session" for a class with strength first (#121). The plan is done when there is a WOD, not a lift.
 - An open session has no tab bar. A running rest is `RestBar` at the bottom; "Finish session" is there only once every set is done, and "Finish" is always in the bar at the top and asks about sets that are not done.
   Elsewhere `LiveBar` leads back; a running rest timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
 - A session with nothing new for 3 hours is `Forgotten` (klift ADR 0042): Today, the session and `LiveBar` ask "Still training?", and the suggested end
