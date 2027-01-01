@@ -51,7 +51,7 @@ let written: [Case] = [
     .init(name: "weights with a slash", text: "For time\n30-20-10\nCal bike\nDeadlifts 100/70\nHSPU", moves: ["Bike", "Deadlift", "Handstand push-up"], totals: ["Deadlift": 60]),
     .init(name: "team", text: "Team of 3, 25 min: 150 cal ski, 100 synchro burpees over bar, 80 front squats 60/40", moves: ["Ski erg", "Bar-facing burpee", "Front squat"]),
     .init(name: "ladder", text: "1-2-3-4-5-6-7-8-9-10\nPower cleans 60kg\nBar facing burpees", moves: ["Power clean", "Bar-facing burpee"], totals: ["Power clean": 55]),
-    .init(name: "hyrox", text: "Hyrox style: 1k run, 50m sled push, 1k run, 80m burpee broad jumps, 1k run, 100 wall balls", moves: ["Run", "Sled push", "Burpee", "Wall ball"], totals: ["Run": 3000]),
+    .init(name: "functional", text: "Race style: 1k run, 50m sled push, 1k run, 80m burpee broad jumps, 1k run, 100 wall balls", moves: ["Run", "Sled push", "Burpee", "Wall ball"], totals: ["Run": 3000]),
     .init(name: "alternating couplet", text: "For time: 21 hang power snatch, 42 du, 15 hang power snatch, 30 du, 9 hang power snatch, 18 du", moves: ["Hang power snatch", "Double-under"], totals: ["Hang power snatch": 45, "Double-under": 90]),
     .init(name: "dumbbell weights", text: "3 RFT: 12 devils press 22.5s, 24 toes to bar, 400m run. 20 min cap", moves: ["Devil press", "Toes-to-bar", "Run"], totals: ["Devil press": 36, "Toes-to-bar": 72, "Run": 1200]),
 ]

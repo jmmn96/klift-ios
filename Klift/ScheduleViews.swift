@@ -71,7 +71,7 @@ struct PlanOptions: View {
 }
 
 extension PlannedKind {
-    var symbol: String { switch self { case .gym: "dumbbell"; case .crossfit: "stopwatch"; case .run: "figure.run"; case .other: "calendar" } }
+    var symbol: String { switch self { case .gym: "dumbbell"; case .wod: "stopwatch"; case .run: "figure.run"; case .other: "calendar" } }
 }
 
 extension PlannedBody {

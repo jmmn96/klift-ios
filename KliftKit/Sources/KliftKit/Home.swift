@@ -58,7 +58,7 @@ extension Log {
             guard let routine = routines.first(where: { $0.id == body.routineId }) else { return 50 }
             if let last = lastDone(routine)?.minutes, last > 0 { return last }
             return max(20, routine.items.reduce(0) { $0 + ($1.wodId != nil ? 20 : max(3, $1.sets.reduce(0) { $0 + ($1.isWarmup ? 0 : $1.sets) }) * 4) })
-        case .crossfit: return 60
+        case .wod: return 60
         case .other: return 45
         }
     }

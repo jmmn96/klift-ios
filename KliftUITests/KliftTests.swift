@@ -1935,7 +1935,7 @@ final class KliftTests: XCTestCase {
         button(startingWith: "Training").tap()
         button(startingWith: "Klift plans your runs").tap()
         choose(["Lifting", "Yoga"], on: "Tuesday")
-        choose(["HYROX"], on: "Saturday")
+        choose(["Functional fitness"], on: "Saturday")
         choose(["Cycling"], on: "Sunday")
         XCTAssertEqual(app.buttons["Tuesday"].value as? String, "Lifting and Yoga")
         let legs = app.switches["Tired legs after cycling?"]

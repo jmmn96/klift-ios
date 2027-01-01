@@ -64,7 +64,7 @@ struct TodayCard: View {
             buttons("Start", "Start \(routine.name)", plan) { await model.start(routine) }
         } else {
             heading(plan.body.name, ["Planned for today", notes].filter { !$0.isEmpty }.joined(separator: ". "))
-            if plan.body.kind == .crossfit {
+            if plan.body.kind == .wod {
                 stage(number: nil, unit: "", notes: [], pose: .hang)
                 // A class often starts with strength: that needs a session, and the WOD can go in it too (#121)
                 buttons("Log WOD", "Log WOD", plan, orSession: plan.body.name) { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now)) }

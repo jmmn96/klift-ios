@@ -94,12 +94,12 @@ private func made(_ activities: [String]?, planned: [String] = [], level: String
     @Test func aDayCanHaveMoreThanOne() {
         var profile = TrainingProfile(level: .runs)
         profile.gymDays = [1, 3]
-        profile.crossfitDays = [3]
+        profile.wodDays = [3]
         profile.toggle(.yoga, on: 3)
-        profile.toggle(.hyrox, on: 3)
-        #expect(profile.training(on: 1) == ["Lifting"] && profile.training(on: 3) == ["Lifting", "WOD", "HYROX", "Yoga"] && profile.training(on: 2).isEmpty)
+        profile.toggle(.functional, on: 3)
+        #expect(profile.training(on: 1) == ["Lifting"] && profile.training(on: 3) == ["Lifting", "WOD", "Functional fitness", "Yoga"] && profile.training(on: 2).isEmpty)
         profile.toggle(.yoga, on: 3)
-        #expect(!profile.does(.yoga) && profile.does(.hyrox, on: 3) && !profile.does(.hyrox, on: 2))
+        #expect(!profile.does(.yoga) && profile.does(.functional, on: 3) && !profile.does(.functional, on: 2))
     }
 
     @Test func aNameAndTheLegsHoldForAllItsDays() {

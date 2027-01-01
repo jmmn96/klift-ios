@@ -17,7 +17,7 @@ struct FirstDayView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 44.0
     @State private var step = Step.train
     @State private var lifts = true
-    @State private var crossfit = false
+    @State private var wods = false
     @State private var runs = false
     @State private var level: HelpLevel?
     @State private var lift = Lift.squat
@@ -54,7 +54,7 @@ struct FirstDayView: View {
 
     // MARK: Steps
 
-    private var steps: [Step] { lifts || crossfit ? [.train, .best, .colour] : [.train, .colour] }
+    private var steps: [Step] { lifts || wods ? [.train, .best, .colour] : [.train, .colour] }
 
     /// Each step puts a plate on the bar.
     private var progress: some View {
@@ -85,7 +85,7 @@ struct FirstDayView: View {
             heading("What do you train?", "Pick all that fit. It decides which tabs and questions you get.")
             VStack(spacing: 10) {
                 card("Lifting", "Sets, plates, records", $lifts) { Lifter(pose: .floor, suit: .steel).frame(height: isShort ? 88 : 122) }
-                card("WODs", "Workouts and their scores", $crossfit) { Lifter(pose: .hang, suit: .steel).frame(height: isShort ? 96 : 134) }
+                card("WODs", "Workouts and their scores", $wods) { Lifter(pose: .hang, suit: .steel).frame(height: isShort ? 96 : 134) }
                 card("Running", "Around your lifts", $runs) { bars.foregroundStyle(runs ? Color.rubber : Color(hex: 0x6b7078)) }
             }
             .padding(.horizontal, 20).padding(.top, isShort ? 14 : 22)
@@ -195,7 +195,7 @@ struct FirstDayView: View {
     }
 
     /// An empty bar isn't an answer: nobody should save it by tapping Next.
-    private var canGoOn: Bool { step == .train ? lifts || crossfit || runs : step == .best ? weight > 20 : true }
+    private var canGoOn: Bool { step == .train ? lifts || wods || runs : step == .best ? weight > 20 : true }
 
     private func next(isSkipped: Bool) {
         switch step {
