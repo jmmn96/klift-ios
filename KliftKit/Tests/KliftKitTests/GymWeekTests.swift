@@ -49,7 +49,7 @@ private func text(_ workouts: [PlannedWorkout]) -> [String] { workouts.map { "\(
 
     @Test func crossFitDaysToo() throws {
         let log = try made([planned(1, "2026-12-28", "crossfit", for: "2026-12-28", status: "skipped")], crossfit: [1, 2])
-        #expect(text(Array(log.upcoming(now: noon).prefix(3))) == ["12-28 Legs", "12-29 CrossFit", "12-30 Gym"])
+        #expect(text(Array(log.upcoming(now: noon).prefix(3))) == ["12-28 Legs", "12-29 WOD", "12-30 Gym"])
     }
 
     @Test func whoOnlyLiftsHasGymDaysButNoRuns() throws {

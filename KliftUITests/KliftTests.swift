@@ -1801,9 +1801,9 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons[activities[0]].waitForNonExistence(timeout: 5))
     }
 
-    /// A CrossFit day has two ways in: the WOD on its own, or a session for a class that starts with strength (#121).
+    /// A WOD day has two ways in: the WOD on its own, or a session for a class that starts with strength (#121).
     @MainActor
-    func testCrossFitDay() async throws {
+    func testWodDay() async throws {
         try await send("PUT", "profile", ["level": "journal"])
         try await send("POST", "planned", ["planned_on": day(0), "kind": "crossfit"])
         try launch(showing: app.buttons["Log session"])
@@ -1815,7 +1815,7 @@ final class KliftTests: XCTestCase {
         XCTAssertEqual(wod.frame.midY, session.frame.midY, accuracy: 2)
         XCTAssertLessThanOrEqual(wod.frame.maxY, app.tabBars.firstMatch.frame.minY)
         XCTAssertLessThanOrEqual(session.frame.maxY, app.tabBars.firstMatch.frame.minY)
-        shot("1 crossfit planned")
+        shot("1 wod planned")
 
         // The WOD on its own, as before
         wod.tap()
@@ -1828,7 +1828,7 @@ final class KliftTests: XCTestCase {
         session.tap()
         XCTAssert(app.buttons["Add lift"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Add WOD"].exists)
-        XCTAssert(app.navigationBars["CrossFit"].exists)
+        XCTAssert(app.navigationBars["WOD"].exists)
         shot("2 session")
 
         // Strength first
@@ -1860,14 +1860,14 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.buttons["Finish anyway"].waitForExistence(timeout: 5))
         app.buttons["Finish anyway"].tap()
         closeSummary()
-        XCTAssert(app.staticTexts["CrossFit done"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["WOD done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Log WOD"].exists)
         XCTAssertFalse(app.buttons["Log session"].exists)
         shot("4 done")
         sleep(3) // the lift is sent behind the screens
 
         let log = try await send("GET", "bootstrap")
-        let sessions = (log["sessions"] as? [[String: Any]] ?? []).filter { $0["title"] as? String == "CrossFit" && $0["performed_on"] as? String == day(0) }
+        let sessions = (log["sessions"] as? [[String: Any]] ?? []).filter { $0["title"] as? String == "WOD" && $0["performed_on"] as? String == day(0) }
         XCTAssertEqual(sessions.count, 1)
         let id = try XCTUnwrap(sessions.first?["id"] as? String)
         let lifts = (log["entries"] as? [[String: Any]] ?? []).filter { $0["session_id"] as? String == id }
@@ -1960,7 +1960,7 @@ final class KliftTests: XCTestCase {
         XCTAssert(button(startingWith: "Weights only").waitForExistence(timeout: 5))
         XCTAssert(!app.steppers.firstMatch.exists) // only a run plan needs the other questions
         button(startingWith: "Klift plans your runs").tap()
-        for day in ["Monday", "Wednesday", "Friday"] { choose(["CrossFit"], on: day) }
+        for day in ["Monday", "Wednesday", "Friday"] { choose(["WOD"], on: day) }
         fill("Km a week now", "3")
         fill("Longest run now, km", "3")
         shot("B questions")
@@ -1981,7 +1981,7 @@ final class KliftTests: XCTestCase {
         shot("D race too far")
         app.buttons["Change goal or date"].tap()
         XCTAssert(app.buttons["Monday"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["Monday"].value as? String, "CrossFit")
+        XCTAssertEqual(app.buttons["Monday"].value as? String, "WOD")
         fill("Km a week now", "24", isFilled: true)
         fill("Longest run now, km", "120", isFilled: true)
         app.navigationBars["Training"].buttons["Save"].tap()

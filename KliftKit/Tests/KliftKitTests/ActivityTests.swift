@@ -97,7 +97,7 @@ private func made(_ activities: [String]?, planned: [String] = [], level: String
         profile.crossfitDays = [3]
         profile.toggle(.yoga, on: 3)
         profile.toggle(.hyrox, on: 3)
-        #expect(profile.training(on: 1) == ["Lifting"] && profile.training(on: 3) == ["Lifting", "CrossFit", "HYROX", "Yoga"] && profile.training(on: 2).isEmpty)
+        #expect(profile.training(on: 1) == ["Lifting"] && profile.training(on: 3) == ["Lifting", "WOD", "HYROX", "Yoga"] && profile.training(on: 2).isEmpty)
         profile.toggle(.yoga, on: 3)
         #expect(!profile.does(.yoga) && profile.does(.hyrox, on: 3) && !profile.does(.hyrox, on: 2))
     }

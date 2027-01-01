@@ -1,7 +1,7 @@
 # Klift for iPhone
 
 The iPhone app of [Klift](https://github.com/jmmn96/klift), a training log for Olympic weightlifting,
-strength work and CrossFit. It is written in SwiftUI and uses the same API and sign-in as the web app.
+strength work and WODs. It is written in SwiftUI and uses the same API and sign-in as the web app.
 Why it is native, and what the first version covers: ADR 0026 in the `klift` repo.
 
 ## Run it

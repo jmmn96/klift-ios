@@ -22,7 +22,7 @@ struct CountingView: View {
             ])
             part("Running", [
                 "A best time is your fastest race within 3% of the distance. It is never worked out from another distance.",
-                "A planned week grows by 10% at most, and a long run from 10 km on by 7%. Every fourth week is lighter. Hard runs stay away from CrossFit when they can.",
+                "A planned week grows by 10% at most, and a long run from 10 km on by 7%. Every fourth week is lighter. Hard runs stay away from WOD days when they can.",
                 "One race counts in every race list that has it.",
             ])
             if model.log?.knowsStretching == true {

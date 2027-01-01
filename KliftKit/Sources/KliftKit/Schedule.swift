@@ -3,7 +3,7 @@ import Foundation
 public enum PlannedKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case gym, crossfit, run, other
     public var id: String { rawValue }
-    public var name: String { switch self { case .gym: "Gym"; case .crossfit: "CrossFit"; case .run: "Run"; case .other: "Other" } }
+    public var name: String { switch self { case .gym: "Gym"; case .crossfit: "WOD"; case .run: "Run"; case .other: "Other" } }
     public init(from decoder: any Decoder) throws {
         self = PlannedKind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other
     }
