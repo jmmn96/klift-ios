@@ -155,7 +155,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - `MonthReview` is a month to look back on, from the Calendar; `Log.monthToOffer` puts it on Today in the first week of the next one, until it was opened (`sawMonth`). Only what was done is in it.
 - What is shared (`Poster.swift`, `MonthPoster`) is drawn on the phone at once, without anything that moves. It has nothing in it that isn't on the screen, and your name if you gave one.
 - App icons: `Scripts/icons.swift` draws them, `AppIcons.swift` shows them. A new one also goes in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`.
-- Widgets: `KliftWidgets/HomeWidgets.swift` only draws `Glance`. The app writes a new one after a change of the log or of `me` (`keepCopy`), and it holds seven days, so they move on at midnight without the app.
+- Widgets: `KliftWidgets/HomeWidgets.swift` only draws `Glance`. The app writes a new one after a change of the log or of `me` (`keepCopy`), and it holds fourteen days, so they move on at midnight without the app. The wide one is `PlanWidget` (its kind is still `today`), and shows the next seven days, or tomorrow with the switch in Edit Widget (a saved routine shows its exercises, from `Day.lines`).
   They never use the network. In a tinted or clear Home Screen only how see-through things are counts: `isFlat`. A tap sends `klift-widget://…`, which only chooses a screen.
 
 ## Rest timer and lock screen (klift ADR 0030)

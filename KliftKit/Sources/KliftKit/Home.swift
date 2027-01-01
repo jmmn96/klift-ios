@@ -104,9 +104,13 @@ extension [PreviewLine] {
     /// The one with the large number: the first lift with a weight, or else the first with reps.
     public var main: PreviewLine? { first { $0.weight > 0 } ?? first { $0.reps > 0 } }
 
-    /// "Deadlift, Pull-up and Row", or "Deadlift, Pull-up and 3 more"
-    public var names: String {
-        let all = map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+    public var names: String { map(\.name).listed }
+}
+
+extension Array where Element == String {
+    /// "Deadlift, Pull-up and Row", or "Deadlift, Pull-up and 3 more". Each one once.
+    public var listed: String {
+        let all = reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         if all.count > 3 { return "\(all[0]), \(all[1]) and \(all.count - 2) more" }
         guard let last = all.last, all.count > 1 else { return all.first ?? "" }
         return all.dropLast().joined(separator: ", ") + " and " + last
