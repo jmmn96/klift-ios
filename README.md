@@ -57,6 +57,10 @@ simulator and save them in On My iPhone first.
 `KLIFT_LOCAL_USER=ana` makes a debug build with a local server take Ana for the one who is signed in: another name finds none of her drafts.
 Debug builds also use that server when `KLIFT_LOCAL_SERVER` is set in the scheme's environment, until you sign out.
 
+Xcode Cloud does the same as CI on every PR, on Apple's Macs: `ci_scripts/ci_post_clone.sh` runs the KliftKit tests, then the workflow builds the app.
+Keep its workflow at one Build action for the scheme `Klift` and a simulator: no Test action (it has no source code) and no Archive, because 25 hours
+a month are free and TestFlight builds are made on your Mac. The scheme `Klift` is in Git for this, so don't commit environment variables you set in it.
+
 ## Layout
 
 - `Klift/`: the app's screens. New files here join the build by themselves.
