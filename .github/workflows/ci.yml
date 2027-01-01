@@ -11,7 +11,7 @@ concurrency:
 
 # Actions are pinned to full commit SHAs (klift ADR 0018). No signing and no secrets here.
 jobs:
-  # One job, because Mac machines are scarce. The rule on main requires it by this name.
+  # One job, because Mac machines are scarce. Not required to merge: Xcode Cloud is (klift ADR 0076).
   check:
     # GitHub drops a job that gets no Mac in 15 minutes, and rerun.yml starts it again. Intel Macs are
     # less often taken and have the same Xcode; every second attempt tries the Apple silicon ones.
