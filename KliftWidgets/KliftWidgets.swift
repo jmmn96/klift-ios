@@ -7,7 +7,7 @@ import WidgetKit
 @main
 struct KliftWidgets: WidgetBundle {
     var body: some Widget {
-        TodayWidget()
+        PlanWidget()
         WeekWidget()
         RaceWidget()
         GymActivity()

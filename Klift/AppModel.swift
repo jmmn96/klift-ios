@@ -524,6 +524,7 @@ final class AppModel: LiftActions {
         guard url.scheme == "klift-widget", log != nil, !isFirstDay else { return }
         switch url.host() {
         case "week": (tab, todayPath) = (.today, [.week(0)])
+        case "tomorrow": show(day: calendarDay(.now, addingDays: 1))
         case "race" where log?.showsRuns == true: (tab, runPath, run.part) = (.run, [], .races)
         default: (tab, todayPath) = (.today, openSession.map { [.session($0.id)] } ?? [])
         }
