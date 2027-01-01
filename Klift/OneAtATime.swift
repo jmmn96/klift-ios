@@ -130,6 +130,14 @@ struct OneAtATime: View {
         }
     }
 
+    /// Only changes what is on screen. A rest that runs goes on in the bar over the button.
+    private func open(_ step: SessionStep, from lift: UUID) {
+        switch step {
+        case .set(let set, _): (held, chosen, hidesRest) = (lift, set, true)
+        case .lift(let id, _): (held, chosen, hidesRest) = (id, nil, true)
+        }
+    }
+
     // MARK: One set
 
     private func oneSet(_ lift: SessionSheet.Lift, _ exercise: Exercise, _ set: DraftSet) -> some View {
@@ -161,7 +169,9 @@ struct OneAtATime: View {
                 mainButton(set.isDone ? "Set \(number) not done" : "Set \(number) done", style: set.isDone ? .quiet : .red) {
                     toggle(set, number: number, of: lift)
                 } under: {
-                    if draft.next == nil { Button("Leave it as it is") { chosen = nil } } // every set is done, and you opened one again
+                    StepRow(back: sheet.back(from: set.id, of: lift.id), forward: sheet.forward(from: set.id, of: lift.id), onOpen: { open($0, from: lift.id) }) {
+                        if draft.next == nil { Button("Leave it as it is") { chosen = nil } } // every set is done, and you opened one again
+                    }
                 }
             }
         }
@@ -357,7 +367,10 @@ struct OneAtATime: View {
         }
         .safeAreaInset(edge: .bottom) {
             // In the place of "Set done", so it has the same guard: a double tap there must not skip the rest
-            mainButton("Skip the rest", style: .white) { clock.stop() } under: { EmptyView() }
+            mainButton("Skip the rest", style: .white) { clock.stop() } under: {
+                // To the set just done, to put it right. What comes next is the line over the buttons
+                StepRow(back: sheet.back(from: next.set.id, of: lift.id), onOpen: { open($0, from: lift.id) }) { EmptyView() }
+            }
         }
         .background(alignment: .bottom) {
             TimelineView(.animation(minimumInterval: 0.25, paused: timer.isPaused)) { context in
@@ -431,7 +444,7 @@ struct OneAtATime: View {
                 VStack(alignment: .leading, spacing: gap) {
                   VStack(alignment: .leading, spacing: gap) {
                     marks(current: nil)
-                    heading(lift, exercise, "All sets done", size: nameSize * 0.75)
+                    heading(lift, exercise, "All sets done. Tap a set to change it", size: nameSize * 0.75)
                     LazyVGrid(columns: SetCell.columns(lift.draft.sets.count), spacing: 6) {
                         ForEach(Array(lift.draft.sets.enumerated()), id: \.element.id) { index, set in
                             let weight = parseNumber(set.weight) ?? 0, reps = Int(parseNumber(set.reps) ?? 0)
@@ -531,8 +544,16 @@ struct OneAtATime: View {
             case .finish: onFinish(.now)
             }
         } under: {
-            if let lift { Button("One more set") { model.addSet(to: lift) } }
-            adding
+            if let lift {
+                // The sets of this lift are on the screen: back is the lift before
+                StepRow(back: sheet.back(from: nil, of: lift), onOpen: { open($0, from: lift) }) {
+                    Button("One more set") { model.addSet(to: lift) }
+                } trailing: {
+                    Menu("Add") { adding }
+                }
+            } else {
+                adding
+            }
         }
     }
 
@@ -597,6 +618,46 @@ private struct MainButton<Under: View>: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 4)
         .background(style == .white ? Color.clear : Color.rubber) // under a rest the screen drains behind it
+    }
+}
+
+/// The line under the main button: one step back at the left and one step on at the right, each with the name of where it leads.
+private struct StepRow<Middle: View, Trailing: View>: View {
+    let back: SessionStep?
+    var forward: SessionStep?
+    let onOpen: (SessionStep) -> Void
+    @ViewBuilder let middle: Middle
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group { if let back { step(back, isBack: true) } else { Color.clear } }.frame(maxWidth: .infinity, alignment: .leading)
+            middle.layoutPriority(1)
+            Group { if let forward { step(forward, isBack: false) } else { trailing } }.frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    private func step(_ step: SessionStep, isBack: Bool) -> some View {
+        let name = switch step {
+        case .set(_, let number): "Set \(number)"
+        case .lift(_, let name): name
+        }
+        return Button { onOpen(step) } label: {
+            HStack(spacing: 5) {
+                if isBack { Image(systemName: "chevron.left").imageScale(.small) }
+                Text(name)
+                if !isBack { Image(systemName: "chevron.right").imageScale(.small) }
+            }
+            .frame(minWidth: 44, minHeight: 32, alignment: isBack ? .leading : .trailing)
+            .contentShape(.rect)
+        }
+        .accessibilityLabel(isBack ? "Back to \(name)" : "On to \(name)")
+    }
+}
+
+extension StepRow where Trailing == EmptyView {
+    init(back: SessionStep?, forward: SessionStep? = nil, onOpen: @escaping (SessionStep) -> Void, @ViewBuilder middle: () -> Middle) {
+        self.init(back: back, forward: forward, onOpen: onOpen, middle: middle, trailing: { EmptyView() })
     }
 }
 

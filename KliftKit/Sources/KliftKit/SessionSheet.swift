@@ -184,6 +184,20 @@ public struct SessionSheet: Codable, Equatable, Sendable {
         return wods.first.map(NextUp.wod) ?? .finish
     }
 
+    /// One step back from a set: the set before it, and from the first one the lift before. Without a set it is the lift before.
+    public func back(from set: UUID?, of id: UUID) -> SessionStep? { step(-1, from: set, of: id) }
+
+    /// One step on, done or not. Nil at the end of the session.
+    public func forward(from set: UUID?, of id: UUID) -> SessionStep? { step(1, from: set, of: id) }
+
+    private func step(_ by: Int, from set: UUID?, of id: UUID) -> SessionStep? {
+        guard let at = lifts.firstIndex(where: { $0.id == id }) else { return nil }
+        let sets = lifts[at].draft.sets
+        if let i = sets.firstIndex(where: { $0.id == set }), sets.indices.contains(i + by) { return .set(sets[i + by].id, number: i + by + 1) }
+        guard lifts.indices.contains(at + by) else { return nil }
+        return .lift(lifts[at + by].id, name: lifts[at + by].draft.exercise?.name ?? "")
+    }
+
     /// The whole session at a glance: the lifts, then the WODs, those with a result first. `results` and `wods` are their names.
     public func marks(results: [String] = [], wods: [String] = []) -> [SessionMark] {
         lifts.map { SessionMark(id: $0.id.uuidString, name: $0.draft.exercise?.name ?? "", lift: $0.id, sets: $0.draft.sets.map(\.isDone)) }
@@ -219,6 +233,11 @@ public struct SessionSheet: Codable, Equatable, Sendable {
 
 public enum NextUp: Equatable, Sendable {
     case lift(UUID), wod(Int), finish
+}
+
+/// Where a step back or on leads in the one-set view: another set of the same lift, or another lift.
+public enum SessionStep: Equatable, Sendable {
+    case set(UUID, number: Int), lift(UUID, name: String)
 }
 
 /// One lift or WOD at the top of the one-set view, with a line for each set.
