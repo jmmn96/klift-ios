@@ -24,7 +24,7 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
         let log = try log(runs: [run(1, "2026-12-22", 8200, seconds: 2706)], planned: [planned(1, "2026-12-29", runKind: "intervals", steps: steps)], profile: profile)
         #expect(log.runs[0].pace == "5:30 /km" && log.runs[0].avgHr == 150 && kilometres(8200) == "8.2 km" && clock(3725) == "1:02:05")
         #expect(log.planned[0].body.stepText == "Warm-up 1.5 km · 6 × (400 m, 1:30 easy) · Cool-down 1 km" && log.planned[0].body.name == "Intervals 5 km")
-        #expect(log.profile?.goal == .half && log.profile?.crossfitDays == [1, 3, 5] && log.showsRuns && log.plansRuns)
+        #expect(log.profile?.goal == .half && log.profile?.wodDays == [1, 3, 5] && log.showsRuns && log.plansRuns)
         #expect(try !KliftKitTests.log().showsRuns)
         // a kind from a newer server is just a run
         #expect(try API.decoder.decode(Log.self, from: Data(json(runs: [run(1, "2026-12-22", 5).replacingOccurrences(of: "easy", with: "trail")]).utf8)).runs[0].kind == .other)
@@ -54,7 +54,7 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
             planned(1, "2026-12-22"), planned(2, "2026-12-21", "gym"), planned(3, "2026-12-21", "crossfit"), planned(4, "2026-12-26", status: "skipped"), planned(5, "2026-12-28"), planned(6, "2026-12-30"),
         ])
         #expect(log.planned.map(log.isDone) == [true, true, false, false, false, false]) // lifts that day, but no WOD
-        #expect(log.toDo(on: "2026-12-21").map(\.body.kind) == [.crossfit] && log.toDo(on: "2026-12-26").isEmpty)
+        #expect(log.toDo(on: "2026-12-21").map(\.body.kind) == [.wod] && log.toDo(on: "2026-12-26").isEmpty)
         #expect(log.nextPlanned(now: noon)?.day == "2026-12-28" && log.hasRunPlan(now: noon))
     }
 
@@ -128,7 +128,7 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
         var body = saved
         body.change(to: .gym, saved: saved, in: log)
         #expect(body.name == "Gym" && body.notes.isEmpty && body.source == "self") // the next run plan would delete one of Klift's
-        body.change(to: .crossfit, saved: saved, in: log)
+        body.change(to: .wod, saved: saved, in: log)
         #expect(body.name == "WOD" && body.source == "self")
         body.change(to: .run, saved: saved, in: log)
         #expect(body == saved)
@@ -185,7 +185,7 @@ private let steps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1500,"
             change(&wrong)
             #expect(throws: DraftProblem(message: message)) { try wrong.body() }
         }
-        #expect(try draft().body() == RunBody(performedOn: "2026-12-25", distanceM: 8000, durationS: 2700, rpe: 6.5))
+        #expect(try draft().body() == RunBody(performedOn: "2026-12-25", distanceM: 8000, durationS: 2700, rpe: 6.5, feel: 0))
     }
 
     @Test func editingKeepsWhatYouDontSee() throws {

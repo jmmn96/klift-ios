@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075 first.
 
 ## Rules
 
@@ -31,7 +31,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   app and the widgets. Your colour (`YourColour`, never red) is on the lifter's suit and on days that are done, never on a button. `model.me` has it with your name: only on this phone, never sent.
 - `Lifter` is drawn from `LifterData` and says something: bar on the floor = to do, a pull = going on, standing with it = done, hanging = pull-ups or a WOD. Never show it standing with the bar for a free day.
   `ThreeLights` are for a real record only, never as decoration.
-- Never show the name CrossFit: it is a trademark (klift ADR 0073). The app says WOD; `crossfit` stays in the code and the API only.
+- No brand names for a kind of training, on the screen or in the code (klift ADR 0073, 0075): the app says WOD and Functional fitness, `.wod` and `.functional` in Swift. Only the values in the API keep the old words (`crossfit`, `crossfit_days`, `hyrox`), for installed apps.
 - Weights and other results are shown with `board("115 kg × 5")`, and errors with `Problem`. Plate colours are for weights only.
 - An open session has two views, and you choose (klift ADR 0072): the list (`LiveSession`) and one set at a time (`OneAtATime`). The choice is `Me.sessionLook`: asked once (`SessionLookQuestion`), then in Settings and the "…" of a session;
   `SessionView` is the one place that picks. Both read `SessionSheet` and change it through the same calls of `AppModel`. `OneAtATime` has no saving, draft or queue of its own and never waits or is disabled by `isBusy`
@@ -55,7 +55,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Today (`TodayView`) is a dark top with one thing (`TodayCard`), and a light sheet under it (`HomeSections.swift`): the week as a bar, the session, the lift that grew most (`Log.bestTrend`), the muscles, what is
   coming up. `Log.firstCard` decides what is on top: an open session, else what is planned today (a run counts as much as the gym), else Klift's suggestion, but none on a day you trained. Its rules are
   tested in `TodayTests`. The main button is in view without scrolling, on an iPhone SE too. All else that can be started is behind "Swap".
-  A planned WOD day (`crossfit` in the code) has two ways in: the red "Log WOD", and "Log session" for a class with strength first (#121). The plan is done when there is a WOD, not a lift.
+  A planned WOD day (`.wod`) has two ways in: the red "Log WOD", and "Log session" for a class with strength first (#121). The plan is done when there is a WOD, not a lift.
 - An open session has no tab bar. A running rest is `RestBar` at the bottom; "Finish session" is there only once every set is done, and "Finish" is always in the bar at the top and asks about sets that are not done.
   Elsewhere `LiveBar` leads back; a running rest timer takes its place. Finishing shows `SessionSummary` once. A sheet takes over the look of where it is opened: never open one inside the dark card.
 - A session with nothing new for 3 hours is `Forgotten` (klift ADR 0042): Today, the session and `LiveBar` ask "Still training?", and the suggested end
@@ -104,7 +104,7 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - Runs and the schedule (klift ADR 0033, 0034): `Runs.swift`, `Schedule.swift`. No profile = the card on Today asks. `HelpLevel.coach`
   is the AI level: never offered yet. The server plans; `RunPlanView` shows it and saves only what is accepted. A planned day is done
   when it is marked, or when there is a run, lift or WOD that day. `raceGap` warns when the longest run is under 60% of the race.
-- Pilates, yoga, HYROX and others are `Activity` (klift ADR 0046): a trained day, and nothing for records, muscles or kilometres. `ActivityDraft` makes the
+- Pilates, yoga, functional fitness and others are `Activity` (klift ADR 0046): a trained day, and nothing for records, muscles or kilometres. `ActivityDraft` makes the
   id, so saving twice stores one. The question about training days (`HelpForm`) has a line for each day; `TrainingProfile.otherDays` is nil when the
   server doesn't know it, and then it isn't sent. A log without `activities` still opens.
 - Stretching (klift ADR 0068): `Stretching.swift` has the stretches, the stages and the rules. The last two measurements choose the stage, `nextHold` the seconds. Never say when someone will get there, and never work out a cm.
@@ -127,6 +127,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   `closesOn` at 10:00, and the banner on Today until that day (the soonest above the card, others below: Start stays in view); never for a race that is full. Which races you follow is a `KeptFile`: never send it. Every
   new list goes through `AppModel.use`, which moves or drops them. In the background that only works while the iPhone is unlocked: the tokens can't be read otherwise.
   No day from the organiser = no reminder, and the app says so. `testRaceReminder` needs a race that closes within a week, or it is skipped.
+- Race predictions (klift ADR 0074): `Predictions.swift` shows what `GET /runs/predictions` says, next to the goal; the server works it out, never the app. `AppModel.predictionBasis` decides when to ask again. Never show one as a record.
+  `RunQuestion` asks about the newest run from a watch (`Log.runToRate`), for three days. `RunFeel` is `Run.feel`; `RunBody.feel` nil leaves it, 0 takes it off. Save an answer with `API.rate`, not with a `RunDraft`, which rounds the distance.
 - A race is a `Run` of kind `race` with a `title`. `Log.races` has all of them: `runs` goes back 400 days, `olderRaces` has the ones from before. The scoreboard shows real times:
   the best is the fastest race within 3% of the distance (`RaceDistance`), never one worked out from another distance.
 - Paces (klift ADR 0035) come from the server with the plan: a range in s/km on a run, or on its steps. `GoalCheck` is what they are based

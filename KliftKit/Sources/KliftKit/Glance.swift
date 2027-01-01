@@ -127,7 +127,7 @@ public struct Glance: Codable, Equatable, Sendable {
         case .gym:
             guard let routine = log.routines.first(where: { $0.id == body.routineId }) else { return Day(day: day, title: body.name, figure: .floor) }
             return lift(body.name, log.plan(of: routine), log, on: day, isRoutine: true)
-        case .crossfit: return Day(day: day, title: body.name, figure: .hang)
+        case .wod: return Day(day: day, title: body.name, figure: .hang)
         case .other: return Day(day: day, title: body.name)
         }
     }

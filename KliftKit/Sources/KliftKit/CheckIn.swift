@@ -101,7 +101,7 @@ extension Log {
         return max(load, wod)
     }
 
-    /// The first day later this week for a run: no other run, and for a hard or long one no CrossFit and a day between it and the next
+    /// The first day later this week for a run: no other run, and for a hard or long one no WOD and a day between it and the next
     /// hard or long run. Nil when there is none, or a race within five days.
     func freeDay(for workout: PlannedWorkout, now: Date) -> String? {
         let today = calendarDay(now), week = thisWeek(now), isBig = workout.body.isBig
@@ -110,7 +110,7 @@ extension Log {
         return week.enumerated().first { index, day in
             guard day > today, !others.contains(where: { $0.body.plannedOn == day }) else { return false }
             guard isBig else { return true }
-            guard profile?.crossfitDays.contains(index + 1) != true, let date = calendarDate(day) else { return false }
+            guard profile?.wodDays.contains(index + 1) != true, let date = calendarDate(day) else { return false }
             let near = [calendarDay(date, addingDays: -1), calendarDay(date, addingDays: 1)]
             return !others.contains { $0.body.isBig && near.contains($0.body.plannedOn) }
         }?.element

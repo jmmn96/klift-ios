@@ -15,8 +15,8 @@ private func week(_ days: [(Int, String?)], source: String = "self", since: Stri
     "[" + days.map { #"{"weekday":\#($0),"routine_id":\#($1.map { "\"\($0)\"" } ?? "null"),"source":"\#(source)","starts_on":"\#(since)"}"# }.joined(separator: ",") + "]"
 }
 
-private func made(_ planned: [String] = [], gym: [Int] = [1, 3], crossfit: [Int] = [], gymWeek: String? = week([(1, legs), (3, nil), (6, push)]), level: String = "runs", entries: [String] = [], sets: String = "[]") throws -> Log {
-    let profile = #"{"level":"\#(level)","gym_days":\#(gym),"crossfit_days":\#(crossfit),"runs_per_week":0,"weekly_run_m":null,"longest_run_m":null,"goal":"none","goal_on":null,"goal_time_s":null,"watch":"none"}"#
+private func made(_ planned: [String] = [], gym: [Int] = [1, 3], wods: [Int] = [], gymWeek: String? = week([(1, legs), (3, nil), (6, push)]), level: String = "runs", entries: [String] = [], sets: String = "[]") throws -> Log {
+    let profile = #"{"level":"\#(level)","gym_days":\#(gym),"crossfit_days":\#(wods),"runs_per_week":0,"weekly_run_m":null,"longest_run_m":null,"goal":"none","goal_on":null,"goal_time_s":null,"watch":"none"}"#
     let more = rest.replacingOccurrences(of: #""profile":null,"runs":[],"planned":[]"#, with: #""profile":\#(profile),"runs":[],"planned":[\#(planned.joined(separator: ","))]\#(gymWeek.map { ",\"gym_week\":\($0)" } ?? "")"#)
         .replacingOccurrences(of: #""routines":[]"#, with: #""routines":[\#(routines.replacingOccurrences(of: #""sets":[]"#, with: #""sets":\#(sets)"#))]"#)
     return try API.decoder.decode(Log.self, from: Data(#"{"bests":{},\#(more),"exercises":[\#(lift)],"sessions":[\#(session(early, "2026-12-10", title: "Old"))],"entries":[\#(entries.joined(separator: ","))],"results":[]}"#.utf8))
@@ -47,8 +47,8 @@ private func text(_ workouts: [PlannedWorkout]) -> [String] { workouts.map { "\(
         #expect(try text(made([planned(1, "2026-12-30", for: "2026-12-28", title: "Legs")]).toDo(on: "2026-12-30")) == ["12-30 Legs", "12-30 Gym"])
     }
 
-    @Test func crossFitDaysToo() throws {
-        let log = try made([planned(1, "2026-12-28", "crossfit", for: "2026-12-28", status: "skipped")], crossfit: [1, 2])
+    @Test func wodDaysToo() throws {
+        let log = try made([planned(1, "2026-12-28", "crossfit", for: "2026-12-28", status: "skipped")], wods: [1, 2])
         #expect(text(Array(log.upcoming(now: noon).prefix(3))) == ["12-28 Legs", "12-29 WOD", "12-30 Gym"])
     }
 

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import KliftKit
 
-/// noon is Friday 25 December 2026. These tests use Tuesday the 22nd as today, with CrossFit on Monday, Wednesday and Friday.
+/// noon is Friday 25 December 2026. These tests use Tuesday the 22nd as today, with a WOD on Monday, Wednesday and Friday.
 private let tuesday = noon.addingTimeInterval(-3 * 86_400)
 private func run(_ n: Int, _ day: String, _ kind: String, _ metres: Int, steps: String = "", status: String = "planned") -> String {
     #"{"id":"00000000-0000-0000-0002-00000000000\#(n)","planned_on":"\#(day)","kind":"run","title":"T","notes":"","routine_id":null,"run_kind":"\#(kind)","distance_m":\#(metres),"duration_s":null,"pace_fast_s":\#(steps.isEmpty ? "350" : "null"),"pace_slow_s":\#(steps.isEmpty ? "380" : "null"),"source":"klift","status":"\#(status)","steps":[\#(steps)],"created_at":"\#(day)T10:00:00Z"}"#
@@ -46,7 +46,7 @@ private func me(_ change: (inout CheckIn) -> Void) -> CheckIn { var c = CheckIn(
     }
 
     /// The mornings of the experiment (helpers/coach.swift), as far as rules can know them. "move" is not possible here: with a long run on
-    /// Saturday and CrossFit on Wednesday and Friday, Thursday and Sunday are the free days, and Thursday has a run.
+    /// Saturday and a WOD on Wednesday and Friday, Thursday and Sunday are the free days, and Thursday has a run.
     @Test func theTwentyMornings() throws {
         let thursday = run(3, "2026-12-24", "easy", 5000), week = [thursday, saturday]
         #expect(try advice(hard, week, me { _ in }).change == .keep)
@@ -74,10 +74,10 @@ private func me(_ change: (inout CheckIn) -> Void) -> CheckIn { var c = CheckIn(
     }
 
     @Test func movesToAFreeDayWithADayBetween() throws {
-        // Thursday is free, and Friday has CrossFit but no run: the hard run fits there
+        // Thursday is free, and Friday has a WOD but no run: the hard run fits there
         #expect(try advice(hard, [saturday], me { $0.legs = .heavy }).change == .move("2026-12-24"))
         #expect(try advice(hard, [run(2, "2026-12-25", "long", 16_000)], me { $0.legs = .heavy }).change == .move("2026-12-27")) // not next to Friday's
-        // an easy run may go on a CrossFit day
+        // an easy run may go on a WOD day
         #expect(try advice(easy, [], me { $0.isIll = true }).others == [.move("2026-12-23")])
         // not with a race in five days, and not into the next week
         #expect(try advice(hard, [run(2, "2026-12-27", "race", 10_000)], me { $0.legs = .heavy }).change == .easier(7000))

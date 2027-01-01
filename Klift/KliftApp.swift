@@ -58,7 +58,7 @@ struct CalendarSpot: Equatable {
 }
 
 /// The screens that open on top of a tab.
-enum Route: Hashable { case stretching, counting, month(Int), session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
+enum Route: Hashable { case stretching, counting, month(Int), session(UUID), exercise(Int), records(Int), bestByReps(Int), percentages(Int), allRecords, muscle(Muscle), muscles, weight, week(Int), gymWeek, runPlan, allRuns, predictions, plannedRuns, allRaces, raceLists, raceSeries(String), listedRace(series: String, race: String) }
 
 /// Four tabs: what to do, when, how it goes, and what there is (klift ADR 0037), and one for running for who runs with Klift (klift ADR 0053). The system draws the bar in Liquid Glass from iOS 26.
 struct RootView: View {
@@ -104,6 +104,7 @@ struct RootView: View {
         }
         .sheet(isPresented: Binding { model.routineDraft != nil && !model.isRoutineForPlan } set: { if !$0 { model.routineDraft = nil } }) { RoutineEditor() }
         .sheet(isPresented: Binding { model.runDraft != nil } set: { if !$0 { model.runDraft = nil } }) { RunEditor() }
+        .sheet(item: $model.ratingRun, onDismiss: { model.problem = nil }) { RunRatingView(run: $0) }
         .sheet(isPresented: Binding { model.activityDraft != nil } set: { if !$0 { model.activityDraft = nil } }) { ActivityEditor() }
         // The list of a session, then its player. Only the model closes it: Close, saved or thrown away. Measuring comes once it is gone
         .fullScreenCover(isPresented: Binding { model.stretchClock != nil || model.stretchToSee != nil } set: { _ in }, onDismiss: model.measureNext) { StretchCover() }
@@ -180,6 +181,7 @@ private struct Routes: ViewModifier {
                 case .gymWeek: GymWeekView()
                 case .runPlan: RunPlanView()
                 case .allRuns: AllRunsView()
+                case .predictions: PredictionsView()
                 case .plannedRuns: PlannedRunsView()
                 case .allRaces: AllRacesView()
                 case .raceLists: RaceListsView()

@@ -43,6 +43,7 @@ struct RunTab: View {
                 withAnimation { scroll.scrollTo(RaceRows.dayRow, anchor: .center) }
             }
         }
+        .task(id: model.predictionBasis) { await model.loadPredictions() }
         .task(id: model.run.part) { if model.run.part == .races { await model.loadRaces() } } // not on a row: a list only wakes the ones on screen
         .listSectionSpacing(20)
         .contentMargins(.top, 4, for: .scrollContent)
@@ -78,6 +79,7 @@ private struct RunRows: View {
     var body: some View {
         let stats = RunStats(log, now: model.now), ahead = log.upcoming(now: model.now).filter { $0.body.kind == .run }, runs = log.latestRuns
         Section { WeekBoard(stats: stats) }.listRowBackground(Color.rubber)
+        RunQuestion()
         Section { RunWeekView(log: log) }
         Section("Coming up") {
             ForEach(ahead.prefix(3)) { PlannedRow(workout: $0, log: log, day: dayText($0.body.plannedOn)) }
@@ -86,6 +88,7 @@ private struct RunRows: View {
             if log.plansRuns { NavigationLink(value: Route.runPlan) { Label(log.hasRunPlan(now: .now) ? "Plan runs again" : "See the runs Klift proposes", systemImage: "figure.run") } }
             Button("Plan a run", systemImage: "calendar.badge.plus", action: onPlan)
         }
+        PredictionRows()
         Section("Latest runs") {
             ForEach(runs.prefix(3)) { RunRow(run: $0, title: $0.name, day: dayText($0.performedOn)) }
             if runs.isEmpty { Text("No runs yet").foregroundStyle(Color.quiet) }
