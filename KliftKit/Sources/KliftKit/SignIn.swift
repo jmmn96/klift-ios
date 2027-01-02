@@ -74,10 +74,10 @@ public struct SignInAttempt: Sendable {
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard callback.scheme == Self.scheme, callback.host() == "auth", value("state") == state else {
-            throw KliftError.signInFailed("the answer did not match the request.")
+            throw KliftError.signInFailed(tr("the answer did not match the request."))
         }
         if let error = value("error") { throw KliftError.signInFailed(value("error_description") ?? error) }
-        guard let code = value("code"), !code.isEmpty else { throw KliftError.signInFailed("no code came back.") }
+        guard let code = value("code"), !code.isEmpty else { throw KliftError.signInFailed(tr("no code came back.")) }
         return code
     }
 
@@ -88,7 +88,7 @@ public struct SignInAttempt: Sendable {
     private static func random(_ count: Int) throws -> String {
         var bytes = Data(count: count)
         let status = bytes.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, count, $0.baseAddress!) }
-        guard status == errSecSuccess else { throw KliftError.signInFailed("no secure random numbers.") }
+        guard status == errSecSuccess else { throw KliftError.signInFailed(tr("no secure random numbers.")) }
         return base64URL(bytes)
     }
 

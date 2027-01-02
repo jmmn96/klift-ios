@@ -22,7 +22,7 @@ struct BodyMap: View {
                     .onTapGesture { onTap(muscle) }
                     .accessibilityElement()
                     .accessibilityLabel(muscle.name)
-                    .accessibilityValue("\(plain(sets)) sets")
+                    .accessibilityValue("\(shown(sets)) sets")
                     .accessibilityAddTraits(selected == muscle ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { onTap(muscle) }
             }

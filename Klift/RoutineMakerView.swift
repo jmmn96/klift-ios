@@ -3,7 +3,7 @@ import SwiftUI
 
 extension RoutineMaker.Setup {
     var name: String {
-        switch self { case .gym: "A gym"; case .dumbbells: "Dumbbells and a bench"; case .none: "No equipment" }
+        switch self { case .gym: String(localized: "A gym"); case .dumbbells: String(localized: "Dumbbells and a bench"); case .none: String(localized: "No equipment") }
     }
 }
 
@@ -39,7 +39,7 @@ struct RoutineMakerView: View {
 
     private func show(_ new: Int) { (index, sent, saved, model.problem) = (new, nil, nil, nil) }
 
-    private var mainTitle: String { onUse == nil ? "Start now" : "Use this routine" }
+    private var mainTitle: String { onUse == nil ? String(localized: "Start now") : String(localized: "Use this routine") }
 
     private func use(_ made: RoutineMaker) async {
         if saved == nil { saved = await model.save(sent ?? RoutineDraft(made)) { sent = $0 } }
@@ -86,7 +86,7 @@ struct RoutineMakerView: View {
                 Button { Task { await use(made) } } label: {
                     VStack(spacing: 2) {
                         Text(mainTitle).font(.title3.weight(.semibold))
-                        Text("\(counted(made.items.count, "exercise")) · about \(duration(made.minutes))").font(.subheadline) // they can be below the screen
+                        Text("\(counted(made.items.count, .exercise)) · about \(duration(made.minutes))").font(.subheadline) // they can be below the screen
                     }
                     .frame(maxWidth: .infinity, minHeight: 40)
                 }
@@ -121,18 +121,18 @@ struct RoutineMakerView: View {
                 ForEach(made.items) { item in
                     HStack(spacing: 12) {
                         LiftPicture(exercise: item.exercise)
-                        InfoRow(title: item.exercise.name, detail: item.text)
+                        InfoRow(title: item.exercise.shownName, detail: item.text)
                     }
                     .accessibilityElement(children: .combine)
                 }
             } header: {
-                LabeledContent("Your routine", value: "About \(duration(made.minutes))")
+                LabeledContent("Your routine", value: String(localized: "About \(duration(made.minutes))"))
             } footer: {
                 Note {
                     VStack(alignment: .leading, spacing: 8) {
                         if !made.notOneSided.isEmpty { Text("There are too few exercises for one side at a time for \(names(made.notOneSided)), so these are the usual ones.") }
                         ForEach(made.trainedLately, id: \.muscle) { muscle, sets in
-                            Text("\(muscle.name) had \(plain(sets)) sets in the last 7 days, so this has fewer.")
+                            Text("\(muscle.name) had \(shown(sets)) sets in the last 7 days, so this has fewer.")
                         }
                         if isHeavy { Text("Warm up with lighter sets first. Take a weight you could lift 2 more times. Runners who did this 2 or 3 times a week used a little less energy at the same pace.") }
                         else { Text("Take a weight you could lift 2 or 3 more times. For growth, train a muscle about twice a week.") }
@@ -146,7 +146,7 @@ struct RoutineMakerView: View {
 
     private var isHeavy: Bool { log.routineGroups.contains { $0.isHeavy && groups.contains($0.key) } }
 
-    private func names(_ groups: [RoutineGroup]) -> String { groups.map { $0.name.lowercased() }.formatted(.list(type: .and).locale(Locale(identifier: "en_GB"))) }
+    private func names(_ groups: [RoutineGroup]) -> String { listed(groups.map { $0.shownName.lowercased() }) }
 
     private func chip(_ group: RoutineGroup) -> some View {
         let isOn = groups.contains(group.key)
@@ -155,7 +155,7 @@ struct RoutineMakerView: View {
             if group.isHeavy { groups.remove("legs") } else if group.key == "legs" { groups.subtract(log.routineGroups.filter(\.isHeavy).map(\.key)) } // the same lifts, with other reps
             groups.insert(group.key)
         } label: {
-            Text(group.name).fontWeight(.semibold).foregroundStyle(isOn ? Color.onAccent : Color.primary)
+            Text(group.shownName).fontWeight(.semibold).foregroundStyle(isOn ? Color.onAccent : Color.primary)
                 .frame(maxWidth: .infinity, minHeight: 44).background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.tertiary), in: .rect(cornerRadius: 10))
         }
         .buttonStyle(.borderless)

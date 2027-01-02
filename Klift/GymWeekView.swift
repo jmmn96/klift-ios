@@ -89,7 +89,7 @@ struct GymWeekView: View {
     }
 }
 
-func weekdayName(_ weekday: Int) -> String { (calendarDate(thisWeek(.now)[weekday - 1]) ?? .now).formatted(.dateTime.weekday(.wide)) }
+func weekdayName(_ weekday: Int) -> String { (calendarDate(thisWeek(.now)[weekday - 1]) ?? .now).formatted(.dateTime.weekday(.wide)).firstUppercased } // Spanish days are lower case
 
 private struct GymDayRow: View {
     private enum Choice: Hashable { case free, gym, routine(UUID) }
@@ -100,8 +100,8 @@ private struct GymDayRow: View {
     let today: String
 
     var body: some View {
-        let day = days.first { $0.weekday == weekday }, routine = day.flatMap(log.routine), others = (log.profile?.training(on: weekday) ?? []).filter { $0 != "Lifting" }
-        let value = day == nil ? "No gym" : routine?.name ?? "Gym, no routine"
+        let day = days.first { $0.weekday == weekday }, routine = day.flatMap(log.routine), others = (log.profile?.training(on: weekday) ?? []).filter { $0 != tr("Lifting") }
+        let value = day == nil ? String(localized: "No gym") : routine?.name ?? String(localized: "Gym, no routine")
         Menu {
             Picker(weekdayName(weekday), selection: choice) {
                 Text("No gym").tag(Choice.free)
@@ -113,7 +113,7 @@ private struct GymDayRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(weekdayName(weekday)).font(.headline)
-                    if !others.isEmpty { Text(others.formatted(.list(type: .and))).font(.subheadline).foregroundStyle(Color.quiet) }
+                    if !others.isEmpty { Text(listed(others)).font(.subheadline).foregroundStyle(Color.quiet) }
                 }
                 Spacer(minLength: 0)
                 Text(value).multilineTextAlignment(.trailing).foregroundStyle(day == nil ? AnyShapeStyle(Color.quiet) : AnyShapeStyle(.primary))
@@ -210,13 +210,13 @@ private struct GymWeekMakerView: View {
 
     private var split: String {
         switch days.count {
-        case 0: "Choose your days, and the routines show below."
-        case 1: "Your whole body in one session."
-        case 2, 3: "Your whole body every time, with other exercises on each day."
-        case 4: "Upper and lower body in turn, so each gets two days."
-        case 5: "Upper and lower body, then chest and shoulders, back and arms, and legs."
-        case 6: "Chest and shoulders, back and arms, and legs, each on two days."
-        default: "Six days with a routine. The seventh has none: rest is part of training."
+        case 0: String(localized: "Choose your days, and the routines show below.")
+        case 1: String(localized: "Your whole body in one session.")
+        case 2, 3: String(localized: "Your whole body every time, with other exercises on each day.")
+        case 4: String(localized: "Upper and lower body in turn, so each gets two days.")
+        case 5: String(localized: "Upper and lower body, then chest and shoulders, back and arms, and legs.")
+        case 6: String(localized: "Chest and shoulders, back and arms, and legs, each on two days.")
+        default: String(localized: "Six days with a routine. The seventh has none: rest is part of training.")
         }
     }
 
@@ -238,7 +238,7 @@ private struct GymWeekMakerView: View {
                 ForEach(made.routine.items) { item in
                     HStack(spacing: 12) {
                         LiftPicture(exercise: item.exercise)
-                        InfoRow(title: item.exercise.name, detail: item.text)
+                        InfoRow(title: item.exercise.shownName, detail: item.text)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -256,7 +256,7 @@ private struct GymWeekMakerView: View {
                 Text(day.kind == nil ? "No routine. A day to rest, or to do what you like." : "There are too few exercises for this day with what you have.").foregroundStyle(Color.quiet)
             }
         } header: {
-            LabeledContent(day.name.isEmpty ? weekdayName(day.weekday) : "\(weekdayName(day.weekday)): \(day.name)", value: day.made.map { "About \(duration($0.routine.minutes))" } ?? "")
+            LabeledContent(day.name.isEmpty ? weekdayName(day.weekday) : "\(weekdayName(day.weekday)): \(day.name)", value: day.made.map { String(localized: "About \(duration($0.routine.minutes))") } ?? "")
         }
     }
 
@@ -266,7 +266,7 @@ private struct GymWeekMakerView: View {
             Button { Task { if await model.accept(week) { dismiss() } } } label: {
                 VStack(spacing: 2) {
                     Text("Save gym week").font(.title3.weight(.semibold))
-                    Text(counted(week.days.count { $0.made != nil }, "routine")).font(.subheadline)
+                    Text(counted(week.days.count { $0.made != nil }, .routine)).font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, minHeight: 40)
             }

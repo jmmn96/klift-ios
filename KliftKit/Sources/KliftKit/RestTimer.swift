@@ -15,7 +15,7 @@ public struct RestTimer: Codable, Hashable, Sendable {
     public let doneText: String
 
     /// Nil for 0 seconds: that means no timer.
-    public init?(seconds: Int, label: String, doneText: String = "Rest over", now: Date) {
+    public init?(seconds: Int, label: String, doneText: String = tr("Rest over"), now: Date) {
         guard seconds > 0 else { return nil }
         (total, self.label, self.doneText) = (TimeInterval(seconds), label, doneText)
         phase = .running(until: now.addingTimeInterval(total))

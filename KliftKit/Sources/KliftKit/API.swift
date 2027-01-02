@@ -93,7 +93,7 @@ public actor API {
     /// before another try the log is read again: if the lift is there, that one is used. `keep` stores the
     /// draft before the first try, so this also holds when the app is closed in between.
     public func save(_ draft: LiftDraft, in log: Log, keep: @Sendable (LiftDraft) async throws -> Void) async throws -> Entry {
-        guard let exercise = draft.exercise else { throw DraftProblem(message: "Pick an exercise") }
+        guard let exercise = draft.exercise else { throw DraftProblem(message: tr("Pick an exercise")) }
         let body = EntryBody(sessionId: draft.sessionId, exerciseId: exercise.id, notes: draft.notes.trimmed, sets: try draft.setsToSave())
         if let id = draft.entryId { return try await update(id, body) }
 
@@ -411,7 +411,7 @@ public actor API {
             return answer.body
         case 401: throw KliftError.notSignedIn
         case 500, 502, 503, 504: throw KliftError.notConfirmed
-        case 409, 422: throw (try? JSONDecoder().decode(Refusal.self, from: answer.body)).map { KliftError.refused($0.detail) } ?? .server(answer.status)
+        case 409, 422: throw (try? JSONDecoder().decode(Refusal.self, from: answer.body)).map { KliftError.refused(ServerText.refusal($0.detail)) } ?? .server(answer.status)
         default: throw KliftError.server(answer.status)
         }
     }

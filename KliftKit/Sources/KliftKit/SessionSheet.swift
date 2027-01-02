@@ -195,12 +195,12 @@ public struct SessionSheet: Codable, Equatable, Sendable {
         let sets = lifts[at].draft.sets
         if let i = sets.firstIndex(where: { $0.id == set }), sets.indices.contains(i + by) { return .set(sets[i + by].id, number: i + by + 1) }
         guard lifts.indices.contains(at + by) else { return nil }
-        return .lift(lifts[at + by].id, name: lifts[at + by].draft.exercise?.name ?? "")
+        return .lift(lifts[at + by].id, name: lifts[at + by].draft.exercise?.shownName ?? "")
     }
 
     /// The whole session at a glance: the lifts, then the WODs, those with a result first. `results` and `wods` are their names.
     public func marks(results: [String] = [], wods: [String] = []) -> [SessionMark] {
-        lifts.map { SessionMark(id: $0.id.uuidString, name: $0.draft.exercise?.name ?? "", lift: $0.id, sets: $0.draft.sets.map(\.isDone)) }
+        lifts.map { SessionMark(id: $0.id.uuidString, name: $0.draft.exercise?.shownName ?? "", lift: $0.id, sets: $0.draft.sets.map(\.isDone)) }
             + results.enumerated().map { SessionMark(id: "result \($0.offset)", name: $0.element, lift: nil, sets: [true]) }
             + wods.enumerated().map { SessionMark(id: "wod \($0.offset)", name: $0.element, lift: nil, sets: [false]) }
     }

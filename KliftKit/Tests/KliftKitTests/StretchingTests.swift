@@ -41,6 +41,31 @@ private func first(_ log: Log) -> String {
 }
 private func also(_ log: Log) -> [String] { log.alsoToday(DueMuscles(log, now: noon), now: noon).map(\.body.name) }
 
+/// Whatever the language, what is stored, sent and compared stays English (klift ADR 0077).
+@Suite struct SpanishDataTests {
+    @Test func nothingSentChangesWithTheLanguage() throws {
+        func sent() throws -> [String] {
+            let log = try made(plan(since: "2026-12-23"), planned: [planned(1, friday, "gym", title: ""), planned(2, friday, "run", title: "")])
+            let day = log.toDo(on: "2026-12-28")[0], gym = log.planned[0].body, run = log.planned[1].body
+            let coder = JSONEncoder()
+            coder.outputFormatting = .sortedKeys
+            return [String(decoding: try coder.encode(day.body.checked()), as: UTF8.self), gym.apiName, run.apiName]
+        }
+        let english = try Language.$override.withValue(.english) { try sent() }
+        let spanish = try Language.$override.withValue(.spanish) { try sent() }
+        #expect(english == spanish)
+        #expect(english[0].contains(#""title":"Stretching""#) && english[1] == "Gym" && english[2] == "Easy run")
+    }
+
+    @Test func aStretchingDayIsStillOneInSpanish() throws {
+        try Language.$override.withValue(.spanish) {
+            let today = try made(plan(since: "2026-12-23")).toDo(on: friday)
+            #expect(today.map(\.body.isStretching) == [true])
+            #expect(today.map(try made(plan(since: "2026-12-23"), activities: [stretched(1)]).isDone) == [true])
+        }
+    }
+}
+
 @Suite struct StretchRuleTests {
     @Test func theStageFollowsWhatIsLeft() {
         #expect([15.1, 15, 5.1, 5, 0].map(StretchGoal.toeTouch.stage) == [1, 2, 2, 3, 3])

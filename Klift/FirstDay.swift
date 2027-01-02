@@ -8,9 +8,10 @@ struct FirstDayView: View {
     private enum Lift: String, CaseIterable, Identifiable {
         case squat = "Back squat", bench = "Bench press", deadlift = "Deadlift"
         var id: String { rawValue }
-        var verb: String { switch self { case .squat: "squat"; case .bench: "bench"; case .deadlift: "deadlift" } }
+        var short: String { switch self { case .squat: String(localized: "Squat"); case .bench: String(localized: "Bench"); case .deadlift: String(localized: "Deadlift") } }
+        var question: String { switch self { case .squat: String(localized: "What can you squat?"); case .bench: String(localized: "What can you bench?"); case .deadlift: String(localized: "What can you deadlift?") } }
     }
-    private static let days = [(0, "Today"), (1, "Yesterday"), (7, "Last week"), (30, "Last month")]
+    private static var days: [(Int, String)] { [(0, String(localized: "Today")), (1, String(localized: "Yesterday")), (7, String(localized: "Last week")), (30, String(localized: "Last month"))] }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
@@ -82,11 +83,11 @@ struct FirstDayView: View {
 
     private var train: some View {
         VStack(alignment: .leading, spacing: 0) {
-            heading("What do you train?", "Pick all that fit. It decides which tabs and questions you get.")
+            heading(String(localized: "What do you train?"), String(localized: "Pick all that fit. It decides which tabs and questions you get."))
             VStack(spacing: 10) {
-                card("Lifting", "Sets, plates, records", $lifts) { Lifter(pose: .floor, suit: .steel).frame(height: isShort ? 88 : 122) }
-                card("WODs", "Workouts and their scores", $wods) { Lifter(pose: .hang, suit: .steel).frame(height: isShort ? 96 : 134) }
-                card("Running", "Around your lifts", $runs) { bars.foregroundStyle(runs ? Color.rubber : Color(hex: 0x6b7078)) }
+                card(String(localized: "Lifting"), String(localized: "Sets, plates, records"), $lifts) { Lifter(pose: .floor, suit: .steel).frame(height: isShort ? 88 : 122) }
+                card(String(localized: "WODs"), String(localized: "Workouts and their scores"), $wods) { Lifter(pose: .hang, suit: .steel).frame(height: isShort ? 96 : 134) }
+                card(String(localized: "Running"), String(localized: "Around your lifts"), $runs) { bars.foregroundStyle(runs ? Color.rubber : Color(hex: 0x6b7078)) }
             }
             .padding(.horizontal, 20).padding(.top, isShort ? 14 : 22)
         }
@@ -126,12 +127,12 @@ struct FirstDayView: View {
 
     private var best: some View {
         VStack(alignment: .leading, spacing: isShort ? 12 : 20) {
-            heading("What can you \(lift.verb)?", "A set you really did. Klift starts from it.")
-            Picker("Lift", selection: $lift) { ForEach(Lift.allCases) { Text($0.verb.firstUppercased).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 20)
+            heading(lift.question, String(localized: "A set you really did. Klift starts from it."))
+            Picker("Lift", selection: $lift) { ForEach(Lift.allCases) { Text($0.short).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 20)
             HStack {
-                round("minus", "2.5 kg less") { change(-2.5) }
-                BigNumber(plain(weight), size: isShort ? 96 : 132).frame(maxWidth: .infinity).contentTransition(.numericText(value: weight)).accessibilityLabel("\(plain(weight)) kg")
-                round("plus", "2.5 kg more") { change(2.5) }
+                round("minus", String(localized: "2.5 kg less")) { change(-2.5) }
+                BigNumber(shown(weight), size: isShort ? 96 : 132).frame(maxWidth: .infinity).contentTransition(.numericText(value: weight)).accessibilityLabel("\(shown(weight)) kg")
+                round("plus", String(localized: "2.5 kg more")) { change(2.5) }
             }
             .padding(.horizontal, 20).padding(.top, isShort ? 0 : 12)
             VStack(spacing: isShort ? 10 : 16) {
@@ -139,7 +140,7 @@ struct FirstDayView: View {
                 BarView(plates: PlateLoad(total: weight, bar: 20)?.plates ?? []) { change(-2 * $0) }
                 PlatePills { change(2 * $0) }
                 HStack(spacing: 8) {
-                    RepsStepper(text: reps == 1 ? "1 rep" : "\(reps) reps", less: "One rep less", more: "One rep more") { reps = min(30, max(1, reps + $0)) }
+                    RepsStepper(text: counted(reps, .rep), less: String(localized: "One rep less"), more: String(localized: "One rep more")) { reps = min(30, max(1, reps + $0)) }
                     Menu {
                         Picker("Day", selection: $daysAgo) { ForEach(Self.days, id: \.0) { Text($0.1).tag($0.0) } }
                     } label: {
@@ -161,7 +162,7 @@ struct FirstDayView: View {
 
     private var colour: some View {
         VStack(alignment: .leading, spacing: 0) {
-            heading("Pick your colour", "Your lifter wears it, and your days get it.")
+            heading(String(localized: "Pick your colour"), String(localized: "Your lifter wears it, and your days get it."))
             if !isTyping, !textSize.isAccessibilitySize {
                 Lifter(pose: .low, suit: model.me.colour.color).frame(height: isShort ? 180 : 276).frame(maxWidth: .infinity).padding(.top, 10)
                 Floor()
@@ -180,7 +181,7 @@ struct FirstDayView: View {
         VStack(spacing: 2) {
             if step == .colour, let problem = model.problem { Problem(problem).font(.callout).padding(.bottom, 8) }
             Button { next(isSkipped: false) } label: {
-                Group { if model.isBusy { ProgressView() } else { Text(step == .colour ? "Go to today" : "Next") } }.font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 64).background(Color.kliftRed.opacity(canGoOn ? 1 : 0.35), in: .capsule).contentShape(.capsule)
+                Group { if model.isBusy { ProgressView() } else { Text(step == .colour ? String(localized: "Go to today") : String(localized: "firstDay.next", defaultValue: "Next")) } }.font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 64).background(Color.kliftRed.opacity(canGoOn ? 1 : 0.35), in: .capsule).contentShape(.capsule)
             }
             .buttonStyle(.plain)
             .disabled(!canGoOn || model.isBusy)
@@ -203,7 +204,7 @@ struct FirstDayView: View {
             level = isSkipped ? nil : runs ? .journal : .lifts
             step = steps[1]
         case .best:
-            set = isSkipped ? nil : model.log?.exercises.first { $0.name == lift.rawValue }.map {
+            set = isSkipped ? nil : model.log?.exercises.first { $0.name == lift.rawValue }.map { // data
                 FirstSet($0, weightKg: weight, reps: reps, day: calendarDay(Calendar.current.date(byAdding: .day, value: -daysAgo, to: .now) ?? .now))
             }
             step = .colour

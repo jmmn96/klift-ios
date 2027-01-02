@@ -149,7 +149,8 @@ struct OneAtATime: View {
             ScrollView {
                 VStack(spacing: isShort ? 8 : 12) {
                     marks(current: set.id)
-                    heading(lift, exercise, "Set \(number) of \(draft.sets.count)\(set.isWarmup ? ", warm-up" : ""). \(lastTime(draft))", size: isShort ? nameSize * 0.75 : nameSize)
+                    heading(lift, exercise, set.isWarmup ? String(localized: "Set \(number) of \(draft.sets.count), warm-up. \(lastTime(draft))")
+                                : String(localized: "Set \(number) of \(draft.sets.count). \(lastTime(draft))"), size: isShort ? nameSize * 0.75 : nameSize)
                     Spacer(minLength: 0)
                     weight(lift, exercise, set, size: isShort ? (textSize.isAccessibilitySize ? 74 : 88) : space.size.height < 600 ? 104 : 128, width: space.size.width - 40)
                     if !isTyping {
@@ -166,7 +167,7 @@ struct OneAtATime: View {
         }
         .safeAreaInset(edge: .bottom) {
             if !isTyping {
-                mainButton(set.isDone ? "Set \(number) not done" : "Set \(number) done", style: set.isDone ? .quiet : .red) {
+                mainButton(set.isDone ? String(localized: "Set \(number) not done") : String(localized: "Set \(number) done"), style: set.isDone ? .quiet : .red) {
                     toggle(set, number: number, of: lift)
                 } under: {
                     StepRow(back: sheet.back(from: set.id, of: lift.id), forward: sheet.forward(from: set.id, of: lift.id), onOpen: { open($0, from: lift.id) }) {
@@ -202,7 +203,7 @@ struct OneAtATime: View {
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(exercise.name).font(.system(size: size, weight: .semibold).width(.condensed)).lineLimit(1).minimumScaleFactor(0.5)
+                        Text(exercise.shownName).font(.system(size: size, weight: .semibold).width(.condensed)).lineLimit(1).minimumScaleFactor(0.5)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.quietOnDark)
                     }
                     // One line on a set: a second one pushes the row above the main button under it
@@ -212,7 +213,7 @@ struct OneAtATime: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(exercise.name)
+            .accessibilityLabel(exercise.shownName)
             .accessibilityValue(line)
             .accessibilityHint("Shows how it's done")
             .accessibilityAddTraits(.isHeader)
@@ -221,7 +222,7 @@ struct OneAtATime: View {
     }
 
     private func lastTime(_ draft: LiftDraft) -> String {
-        guard let last = log.source(of: draft, before: session) else { return "Nothing logged before this" }
+        guard let last = log.source(of: draft, before: session) else { return String(localized: "Nothing logged before this") }
         return "\(dayText(last.performedOn)): \(last.summary)"
     }
 
@@ -231,13 +232,13 @@ struct OneAtATime: View {
     }
 
     private func weight(_ lift: SessionSheet.Lift, _ exercise: Exercise, _ set: DraftSet, size: Double, width: Double) -> some View {
-        let step = exercise.step ?? 2.5, text = set.weight.isEmpty ? "0" : set.weight
+        let step = exercise.step ?? 2.5, text = set.weight.isEmpty ? "0" : Binding.constant(set.weight).number.wrappedValue
         let fitting = Self.size(of: text, upTo: size, width: width - 2 * (Self.round + 8))
         let id = lift.id
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
-                round("minus", "\(plain(step)) kg less") { nudge(id, set, by: -step) }
-                TextField("0", text: Binding { model.sheet?.lift(id)?.draft.sets.first { $0.id == set.id }?.weight ?? "" } set: { text in model.edit(id) { $0.type(text, in: .weight, of: set.id) } })
+                round("minus", String(localized: "\(shown(step)) kg less")) { nudge(id, set, by: -step) }
+                TextField("0", text: Binding { model.sheet?.lift(id)?.draft.sets.first { $0.id == set.id }?.weight ?? "" } set: { text in model.edit(id) { $0.type(text, in: .weight, of: set.id) } }.number)
                     .font(.system(size: fitting, weight: .semibold).width(.condensed))
                     .monospacedDigit()
                     .multilineTextAlignment(.center)
@@ -256,7 +257,7 @@ struct OneAtATime: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                round("plus", "\(plain(step)) kg more") { nudge(id, set, by: step) }
+                round("plus", String(localized: "\(shown(step)) kg more")) { nudge(id, set, by: step) }
             }
             HStack(spacing: 10) { // always here, so nothing under it moves
                 Text("kg").foregroundStyle(Color.quietOnDark)
@@ -299,7 +300,8 @@ struct OneAtATime: View {
             }
         } else {
             if !isShort { MoveView(exercise: exercise, height: 170).id(exercise.id) }
-            if let caption = ["dumbbell": "Weight per hand", "kettlebell": "Weight per bell", "bodyweight": "Add kg only if you load it"][exercise.equipment] {
+            if let caption = ["dumbbell": String(localized: "Weight per hand"), "kettlebell": String(localized: "Weight per bell"),
+                              "bodyweight": String(localized: "Add kg only if you load it")][exercise.equipment] {
                 Text(caption).font(.subheadline).foregroundStyle(Color.quietOnDark)
             }
         }
@@ -309,13 +311,14 @@ struct OneAtATime: View {
     private func repsAndMarks(_ lift: SessionSheet.Lift, _ exercise: Exercise, _ set: DraftSet) -> some View {
         let id = lift.id
         return HStack(spacing: 8) {
-            RepsStepper(text: set.reps.isEmpty ? exercise.countName.capitalized : "\(set.reps) \(exercise.timed ? "s" : set.reps == "1" ? "rep" : "reps")",
-                        less: exercise.timed ? "\(LiftDraft.secondsStep) seconds less" : "One rep less", more: exercise.timed ? "\(LiftDraft.secondsStep) seconds more" : "One rep more") { steps in
+            RepsStepper(text: set.reps.isEmpty ? exercise.countName.capitalized : "\(set.reps) \(exercise.timed ? "s" : set.reps == "1" ? String(localized: "rep") : String(localized: "reps"))",
+                        less: exercise.timed ? String(localized: "\(LiftDraft.secondsStep) seconds less") : String(localized: "One rep less"),
+                        more: exercise.timed ? String(localized: "\(LiftDraft.secondsStep) seconds more") : String(localized: "One rep more")) { steps in
                 model.edit(id) { $0.nudgeReps(set.id, by: steps) }
             }
-            mark("Warm-up", isOn: set.isWarmup) { model.edit(id) { $0.toggleWarmup(set.id) } }
+            mark(String(localized: "Warm-up"), isOn: set.isWarmup) { model.edit(id) { $0.toggleWarmup(set.id) } }
             if exercise.unilateral {
-                mark(set.side == .left ? "Left" : set.side == .right ? "Right" : "Both", isOn: set.side != nil) { model.edit(id) { $0.nextSide(set.id) } }
+                mark(set.side == .left ? String(localized: "Left") : set.side == .right ? String(localized: "Right") : String(localized: "Both"), isOn: set.side != nil) { model.edit(id) { $0.nextSide(set.id) } }
                     .accessibilityLabel(set.side == .left ? "Left side" : set.side == .right ? "Right side" : "Both sides")
             }
         }
@@ -353,9 +356,9 @@ struct OneAtATime: View {
                     Spacer(minLength: 0)
                     if let last { effort(lift.id, last) }
                     HStack(spacing: 10) {
-                        control("−15 s", "15 seconds less") { clock.add(-15) }
-                        control("+15 s", "15 seconds more") { clock.add(15) }.accessibilityIdentifier("rest-more")
-                        control(timer.isPaused ? "Resume" : "Pause", timer.isPaused ? "Resume" : "Pause") { clock.togglePause() }
+                        control("−15 s", String(localized: "15 seconds less")) { clock.add(-15) }
+                        control("+15 s", String(localized: "15 seconds more")) { clock.add(15) }.accessibilityIdentifier("rest-more")
+                        control(timer.isPaused ? String(localized: "Resume") : String(localized: "Pause"), timer.isPaused ? String(localized: "Resume") : String(localized: "Pause")) { clock.togglePause() }
                     }
                     nextSet(lift, exercise, next, after: last)
                 }
@@ -367,7 +370,7 @@ struct OneAtATime: View {
         }
         .safeAreaInset(edge: .bottom) {
             // In the place of "Set done", so it has the same guard: a double tap there must not skip the rest
-            mainButton("Skip the rest", style: .white) { clock.stop() } under: {
+            mainButton(String(localized: "Skip the rest"), style: .white) { clock.stop() } under: {
                 // To the set just done, to put it right. What comes next is the line over the buttons
                 StepRow(back: sheet.back(from: next.set.id, of: lift.id), onOpen: { open($0, from: lift.id) }) { EmptyView() }
             }
@@ -392,12 +395,12 @@ struct OneAtATime: View {
                 ForEach([7, 7.5, 8, 8.5, 9, 9.5, 10], id: \.self) { rpe in
                     let isOn = parseNumber(set.rpe) == rpe
                     Button { model.edit(lift) { $0.rate(set.id, rpe: rpe) } } label: {
-                        Text(plain(rpe)).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                        Text(shown(rpe)).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundStyle(isOn ? Color.rubber : .white)
                             .frame(maxWidth: .infinity).frame(height: 44)
                             .background(isOn ? Color.white : .white.opacity(0.1), in: .capsule)
                     }
-                    .accessibilityLabel("RPE \(plain(rpe))")
+                    .accessibilityLabel("RPE \(shown(rpe))")
                     .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
@@ -444,7 +447,7 @@ struct OneAtATime: View {
                 VStack(alignment: .leading, spacing: gap) {
                   VStack(alignment: .leading, spacing: gap) {
                     marks(current: nil)
-                    heading(lift, exercise, "All sets done. Tap a set to change it", size: nameSize * 0.75, lines: 2) // two at large text
+                    heading(lift, exercise, String(localized: "All sets done. Tap a set to change it"), size: nameSize * 0.75, lines: 2) // two at large text
                     LazyVGrid(columns: SetCell.columns(lift.draft.sets.count), spacing: 6) {
                         ForEach(Array(lift.draft.sets.enumerated()), id: \.element.id) { index, set in
                             let weight = parseNumber(set.weight) ?? 0, reps = Int(parseNumber(set.reps) ?? 0)
@@ -475,7 +478,7 @@ struct OneAtATime: View {
     private var unsent: some View {
         HStack(spacing: 12) { // as the note is laid out
             ProgressView()
-            Text("2 lifts not sent yet. Klift keeps trying.")
+            Text("\(counted(2, .lift)) not sent yet. Klift keeps trying.")
         }
         .hidden()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -494,48 +497,51 @@ struct OneAtATime: View {
                 let isDrawn = !textSize.isAccessibilitySize && !exercise.custom && height >= max(90, worded)
                 let drawing = width * 0.4, lines = details(lift, exercise)
                 HStack(alignment: .bottom, spacing: 12) {
-                    nextName(exercise.name, lines, size: nameSize, lines: isDrawn ? 4 : 2)
+                    nextName(exercise.shownName, lines, size: nameSize, lines: isDrawn ? 4 : 2)
                     // Its own drawing, moving: a new one for each exercise
                     if isDrawn { MoveView(exercise: exercise, height: height).id(exercise.id).frame(width: drawing) }
                 }
                 // Measured apart, as they are beside a drawing: or leaving it out would make room for it again
                 .background(alignment: .topLeading) {
-                    nextName(exercise.name, lines, size: nameSize, lines: 4).frame(width: max(0, width - drawing - 12)).fixedSize(horizontal: false, vertical: true)
+                    nextName(exercise.shownName, lines, size: nameSize, lines: 4).frame(width: max(0, width - drawing - 12)).fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { worded = $0 }
                         .hidden()
                 }
             }
         case .wod(let id):
-            if let wod = log.wod(id) { nextName(wod.name, [firstLines(wod.description)], size: nameSize) }
+            if let wod = log.wod(id) { nextName(wod.name, [Detail(text: firstLines(wod.description))], size: nameSize) }
         case .finish:
             Text("Every set is done.").foregroundStyle(Color.quietOnDark)
         }
     }
 
-    private func nextName(_ name: String, _ details: [String], size: CGFloat, lines: Int = 2) -> some View {
+    /// A line about what comes next. Last time is quiet.
+    private struct Detail { let text: String; var isQuiet = false }
+
+    private func nextName(_ name: String, _ details: [Detail], size: CGFloat, lines: Int = 2) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Next").foregroundStyle(Color.quietOnDark)
+            Text(String(localized: "oneSet.next", defaultValue: "Next")).foregroundStyle(Color.quietOnDark)
             Text(name).font(.system(size: size, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.4)
-            ForEach(details, id: \.self) { Text($0).foregroundStyle($0.hasPrefix("Last") ? Color.quietOnDark : .white).lineLimit(lines).fixedSize(horizontal: false, vertical: true) } // never cut to make room
+            ForEach(details, id: \.text) { Text($0.text).foregroundStyle($0.isQuiet ? Color.quietOnDark : .white).lineLimit(lines).fixedSize(horizontal: false, vertical: true) } // never cut to make room
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
     /// "3 sets of 8" and "Last time Mon 21 Dec: 8, 8, 7"
-    private func details(_ lift: SessionSheet.Lift, _ exercise: Exercise) -> [String] {
+    private func details(_ lift: SessionSheet.Lift, _ exercise: Exercise) -> [Detail] {
         let work = lift.draft.numbers.filter { !$0.isWarmup }, last = log.source(of: lift.draft, before: session)
         let top = work.max { ($0.weight, $0.reps) < ($1.weight, $1.reps) }
-        return [top.map { "\(counted(work.count, "set")) of \($0.weight > 0 ? exercise.text($0.weight, $0.reps) : exercise.times($0.reps))" },
-                last.map { "Last time \(dayText($0.performedOn)): \($0.summary)" }].compactMap(\.self)
+        return [top.map { Detail(text: String(localized: "\(counted(work.count, .set)) of \($0.weight > 0 ? exercise.text($0.weight, $0.reps) : exercise.times($0.reps))")) },
+                last.map { Detail(text: String(localized: "Last time \(dayText($0.performedOn)): \($0.summary)"), isQuiet: true) }].compactMap(\.self)
     }
 
     /// The button that goes on. It only changes what is on screen: the lift is on its way already.
     private func goOn(_ after: NextUp, from lift: UUID?) -> some View {
         let title = switch after {
-        case .lift(let id): "Next: \(sheet.lift(id)?.draft.exercise?.name ?? "")"
-        case .wod: "Log WOD"
-        case .finish: "Finish session"
+        case .lift(let id): String(localized: "Next: \(sheet.lift(id)?.draft.exercise?.shownName ?? "")")
+        case .wod: String(localized: "Log WOD")
+        case .finish: String(localized: "Finish session")
         }
         return mainButton(title) {
             switch after {
@@ -584,7 +590,7 @@ struct OneAtATime: View {
             .padding(.vertical, 8)
         }
         .safeAreaInset(edge: .bottom) {
-            if isEmpty { mainButton("Add lift", style: .quiet) { isAdding = true } under: { addingWod } } else { goOn(after, from: nil) }
+            if isEmpty { mainButton(String(localized: "Add lift"), style: .quiet) { isAdding = true } under: { addingWod } } else { goOn(after, from: nil) }
         }
     }
 }
@@ -639,7 +645,7 @@ private struct StepRow<Middle: View, Trailing: View>: View {
 
     private func step(_ step: SessionStep, isBack: Bool) -> some View {
         let name = switch step {
-        case .set(_, let number): "Set \(number)"
+        case .set(_, let number): String(localized: "Set \(number)")
         case .lift(_, let name): name
         }
         return Button { onOpen(step) } label: {
@@ -699,7 +705,7 @@ private struct SessionMarks: View {
                         let lines = HStack(spacing: 4) { ForEach(Array(mark.sets.prefix(12).enumerated()), id: \.offset) { bar($0.element ? .white : .white.opacity(0.26)) } }
                             .background { if other >= 52 { name } }
                             .frame(width: other)
-                        let label = "\(mark.name), \(mark.sets.count(where: \.self)) of \(counted(mark.sets.count, "set")) done"
+                        let label = String(localized: "\(mark.name), \(mark.sets.count(where: \.self)) of \(counted(mark.sets.count, .set)) done")
                         if let opens = mark.lift {
                             Button { onOpen(opens, nil) } label: { lines.contentShape(.rect) }
                                 .buttonStyle(.plain)

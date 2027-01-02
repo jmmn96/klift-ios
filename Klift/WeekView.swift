@@ -35,7 +35,7 @@ struct WeekView: View {
             Button("Earlier week", systemImage: "chevron.left") { number -= 1 }.disabled(number <= log.firstWeek(now: .now))
             Spacer()
             VStack(spacing: 2) {
-                Text(number == 0 ? "This week" : number == -1 ? "Last week" : number == 1 ? "Next week" : number > 1 ? "In \(number) weeks" : "\(-number) weeks ago").font(.headline)
+                Text(number == 0 ? "This week" : number == -1 ? "Last week" : number == 1 ? "Next week" : number > 1 ? "In \(number) weeks" : "\(-number) weeks ago").font(.headline) // two keys
                 Text("\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))").font(.subheadline).foregroundStyle(Color.quiet)
             }
             .accessibilityElement(children: .combine)
@@ -53,7 +53,7 @@ struct WeekView: View {
         return Section {
             ForEach(full) { TrainingRows(day: $0, log: log, showsDay: true) }
             if full.isEmpty { Text(number > 0 ? "Nothing planned" : number == 0 ? "Nothing yet this week" : "No training this week").foregroundStyle(Color.quiet) }
-            else if !rest.isEmpty { Text(counted(rest.count, "rest day")).foregroundStyle(Color.quiet).accessibilityLabel("Rest on \(names.formatted(.list(type: .and)))") }
+            else if !rest.isEmpty { Text(counted(rest.count, .restDay)).foregroundStyle(Color.quiet).accessibilityLabel("Rest on \(listed(names))") }
             if log.hasSchedule, number >= 0 { Button("Add to schedule", systemImage: "calendar.badge.plus") { isPlanning = true } }
         } header: {
             HStack(alignment: .firstTextBaseline) {
@@ -66,15 +66,16 @@ struct WeekView: View {
 
     /// Two named columns, so no number has to say what it is compared with.
     private func comparison(_ week: TrainingWeek, _ before: TrainingWeek) -> some View {
-        let names = number == 0 ? ("This week", "Last week") : number == -1 ? ("Last week", "Week before") : ("This one", "Week before")
+        let names = number == 0 ? (String(localized: "This week"), String(localized: "Last week"))
+            : number == -1 ? (String(localized: "Last week"), String(localized: "Week before")) : (String(localized: "This one"), String(localized: "Week before"))
         let rows: [(name: String, now: String, before: String, shows: Bool)] = [
-            ("Days trained", "\(week.trainedDays)", "\(before.trainedDays)", true),
-            ("Working sets", "\(week.sets)", "\(before.sets)", week.sets + before.sets > 0),
-            ("WODs", "\(week.wods)", "\(before.wods)", week.wods + before.wods > 0),
-            ("Running", kilometres(week.runM), kilometres(before.runM), week.runM + before.runM > 0),
-            ("Other activities", "\(week.activities)", "\(before.activities)", week.activities + before.activities > 0),
-            ("Stretching", "\(week.stretches)", "\(before.stretches)", week.stretches + before.stretches > 0),
-            ("Time", week.minutes > 0 ? duration(week.minutes) : "–", before.minutes > 0 ? duration(before.minutes) : "–", week.minutes + before.minutes > 0),
+            (String(localized: "Days trained"), "\(week.trainedDays)", "\(before.trainedDays)", true),
+            (String(localized: "Working sets"), "\(week.sets)", "\(before.sets)", week.sets + before.sets > 0),
+            (String(localized: "WODs"), "\(week.wods)", "\(before.wods)", week.wods + before.wods > 0),
+            (String(localized: "Running"), kilometres(week.runM), kilometres(before.runM), week.runM + before.runM > 0),
+            (String(localized: "Other activities"), "\(week.activities)", "\(before.activities)", week.activities + before.activities > 0),
+            (String(localized: "Stretching"), "\(week.stretches)", "\(before.stretches)", week.stretches + before.stretches > 0),
+            (String(localized: "Time"), week.minutes > 0 ? duration(week.minutes) : "–", before.minutes > 0 ? duration(before.minutes) : "–", week.minutes + before.minutes > 0),
         ]
         return Section {
             if !textSize.isAccessibilitySize {
@@ -114,7 +115,8 @@ struct WeekView: View {
                 .accessibilityHidden(true) // the rows under it say the same
             }
             ForEach(week.groups) { hit in
-                let sets = "\(plain((hit.sets * 10).rounded() / 10)) \(hit.sets == 1 ? "set" : "sets")", days = "on \(counted(hit.days, "day"))"
+                let amount = shown((hit.sets * 10).rounded() / 10)
+                let sets = hit.sets == 1 ? String(localized: "1 set") : String(localized: "\(amount) sets"), days = String(localized: "week.onDays", defaultValue: "on \(counted(hit.days, .day))")
                 VStack(alignment: .leading, spacing: 6) {
                     let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
                     layout {
@@ -130,7 +132,7 @@ struct WeekView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(hit.group.name): \(sets) \(days)")
             }
-            if !week.missed.isEmpty { Text("Not worked: \(week.missed.map { $0.name.lowercased() }.formatted(.list(type: .and)))").foregroundStyle(Color.quiet) }
+            if !week.missed.isEmpty { Text("Not worked: \(listed(week.missed.map { $0.name.lowercased() }))").foregroundStyle(Color.quiet) }
         } header: {
             Text("Muscles")
         }

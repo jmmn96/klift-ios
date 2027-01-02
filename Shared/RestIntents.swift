@@ -2,9 +2,9 @@ import AppIntents
 
 /// The buttons on the Live Activity. `LiveActivityIntent` runs in the app, without opening it.
 struct AddRestIntent: LiveActivityIntent {
-    nonisolated static let title: LocalizedStringResource = "Change the rest time"
+    nonisolated static let title: LocalizedStringResource = LocalizedStringResource("Change the rest time", table: "Shared")
     nonisolated static let isDiscoverable = false
-    @Parameter(title: "Seconds") var seconds: Int
+    @Parameter(title: LocalizedStringResource("Seconds", table: "Shared")) var seconds: Int
 
     init() {}
     init(_ seconds: Int) { self.seconds = seconds }
@@ -17,7 +17,7 @@ struct AddRestIntent: LiveActivityIntent {
 }
 
 struct PauseRestIntent: LiveActivityIntent {
-    nonisolated static let title: LocalizedStringResource = "Pause or resume the rest"
+    nonisolated static let title: LocalizedStringResource = LocalizedStringResource("Pause or resume the rest", table: "Shared")
     nonisolated static let isDiscoverable = false
 
     @MainActor func perform() async throws -> some IntentResult {
@@ -28,7 +28,7 @@ struct PauseRestIntent: LiveActivityIntent {
 }
 
 struct StopRestIntent: LiveActivityIntent {
-    nonisolated static let title: LocalizedStringResource = "Skip the rest"
+    nonisolated static let title: LocalizedStringResource = LocalizedStringResource("Skip the rest", table: "Shared")
     nonisolated static let isDiscoverable = false
 
     @MainActor func perform() async throws -> some IntentResult {
@@ -40,7 +40,7 @@ struct StopRestIntent: LiveActivityIntent {
 
 /// Ticks the next set. The rest starts, as when you tick it in the app.
 struct DoneSetIntent: LiveActivityIntent {
-    nonisolated static let title: LocalizedStringResource = "Set done"
+    nonisolated static let title: LocalizedStringResource = LocalizedStringResource("Set done", table: "Shared")
     nonisolated static let isDiscoverable = false
 
     @MainActor func perform() async throws -> some IntentResult {
@@ -51,9 +51,9 @@ struct DoneSetIntent: LiveActivityIntent {
 }
 
 struct NudgeSetIntent: LiveActivityIntent {
-    nonisolated static let title: LocalizedStringResource = "Change the weight"
+    nonisolated static let title: LocalizedStringResource = LocalizedStringResource("Change the weight", table: "Shared")
     nonisolated static let isDiscoverable = false
-    @Parameter(title: "kg") var kg: Double
+    @Parameter(title: LocalizedStringResource("kg", table: "Shared")) var kg: Double
 
     init() {}
     init(_ kg: Double) { self.kg = kg }
@@ -67,7 +67,7 @@ struct NudgeSetIntent: LiveActivityIntent {
 
 /// Saves the lift. iOS asks for Face ID first when the iPhone is locked: the sign-in tokens can't be read before that.
 struct SaveLiftIntent: LiveActivityIntent {
-    nonisolated static let title: LocalizedStringResource = "Save the lift"
+    nonisolated static let title: LocalizedStringResource = LocalizedStringResource("Save the lift", table: "Shared")
     nonisolated static let isDiscoverable = false
     nonisolated static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 

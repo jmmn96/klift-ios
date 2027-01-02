@@ -80,8 +80,8 @@ struct LiveSession: View {
             ToolbarItemGroup(placement: .keyboard) {
                 if let focus, focus.field == .weight, let lift = sheet.lifts.first(where: { $0.draft.sets.contains { $0.id == focus.set } }) {
                     let step = lift.draft.exercise?.step ?? 2.5
-                    Button("−\(plain(step))") { model.edit(lift.id) { $0.nudge(focus.set, by: -step, bar: bar) } }.accessibilityLabel("\(plain(step)) kg less")
-                    Button("+\(plain(step))") { model.edit(lift.id) { $0.nudge(focus.set, by: step, bar: bar) } }.accessibilityLabel("\(plain(step)) kg more")
+                    Button("−\(shown(step))") { model.edit(lift.id) { $0.nudge(focus.set, by: -step, bar: bar) } }.accessibilityLabel("\(shown(step)) kg less")
+                    Button("+\(shown(step))") { model.edit(lift.id) { $0.nudge(focus.set, by: step, bar: bar) } }.accessibilityLabel("\(shown(step)) kg more")
                 }
                 Spacer()
                 RestCount()
@@ -103,7 +103,7 @@ struct LiveSession: View {
                 SessionClock(started: started).font(.system(.title, weight: .semibold).width(.condensed))
             }
             Spacer(minLength: 12)
-            Text("\(progress.done) of \(counted(progress.planned, "set"))").font(.headline).monospacedDigit()
+            Text("\(progress.done) of \(counted(progress.planned, .set))").font(.headline).monospacedDigit()
                 .accessibilityLabel("\(progress.done) of \(progress.planned) sets done")
         }
     }
@@ -174,7 +174,7 @@ private struct LiftSection: View {
                 }
                 if let problem = draft.problem, isFlagged || !isAt || draft.sets.contains(where: \.isDone) { Problem(problem).font(.callout) }
                 Button("Add set", systemImage: "plus") { model.addSet(to: lift.id) }
-                    .accessibilityIdentifier("Add set \(exercise.name)")
+                    .accessibilityIdentifier("Add set \(exercise.name)") // not shown
             }
         }
     }
@@ -215,14 +215,14 @@ private struct LiftSection: View {
             extra = .details
         } label: {
             HStack(alignment: .top, spacing: 10) {
-                if Drawings.shared.pictures[exercise.name] != nil, !exercise.custom {
+                if Drawings.shared.pictures[exercise.name] != nil, !exercise.custom { // data
                     LiftPicture(exercise: exercise)
                 } else {
                     Image(systemName: "dumbbell").foregroundStyle(Color.quiet).frame(width: 44, height: 44).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     // In one text, so the arrow stays with the last word of a long name
-                    Text("\(exercise.name)\u{00A0}\(Text(Image(systemName: "chevron.right")).font(.footnote).foregroundStyle(Color.quiet))")
+                    Text("\(exercise.shownName)\u{00A0}\(Text(Image(systemName: "chevron.right")).font(.footnote).foregroundStyle(Color.quiet))")
                         .font(.headline).foregroundStyle(Color.primary)
                     Text(lastTime(exercise)).font(.footnote).foregroundStyle(Color.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 2) // large text: all of it
                 }
@@ -233,15 +233,15 @@ private struct LiftSection: View {
             .contentShape(.rect)
         }
         .buttonStyle(.borderless) // or a tap on the row presses every button in it
-        .accessibilityLabel(exercise.name)
+        .accessibilityLabel(exercise.shownName)
         .accessibilityValue(lastTime(exercise))
         .accessibilityHint("Shows how it's done")
         .accessibilityAddTraits(.isHeader)
     }
 
     private func lastTime(_ exercise: Exercise) -> String {
-        guard let last = model.log?.source(of: draft, before: session) else { return "Nothing logged before this" }
-        return "Last time \(dayText(last.performedOn)): \(last.summary)"
+        guard let last = model.log?.source(of: draft, before: session) else { return String(localized: "Nothing logged before this") }
+        return String(localized: "Last time \(dayText(last.performedOn)): \(last.summary)")
     }
 
     /// What goes on the bar for the next set. A tap opens the bar, to change it by plates.
@@ -285,7 +285,7 @@ struct LiftMenu: View {
                 Button("Note", systemImage: "note.text") { extra = .note }
                 if let settings = model.log?.settings {
                     Picker("Rest after each set", systemImage: "timer", selection: Binding { settings.exerciseRest[exercise.id] } set: { rest in Task { await model.setRest(rest, of: exercise.id) } }) {
-                        Text("Default (\(settings.restS == 0 ? "off" : clockText(Double(settings.restS))))").tag(Int?.none)
+                        Text("Default (\(settings.restS == 0 ? String(localized: "off") : clockText(Double(settings.restS))))").tag(Int?.none)
                         Text("Off").tag(Int?.some(0))
                         ForEach(Set(Settings.restSteps + [settings.exerciseRest[exercise.id] ?? 0]).subtracting([0]).sorted(), id: \.self) {
                             Text(clockText(Double($0))).tag(Int?.some($0))
@@ -301,7 +301,7 @@ struct LiftMenu: View {
                 Image(systemName: "ellipsis").font(.headline).frame(width: 44, height: 44).contentShape(.rect)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Options for \(exercise.name)")
+            .accessibilityLabel("Options for \(exercise.shownName)")
         }
     }
 }
@@ -328,7 +328,7 @@ struct LiftSheets: ViewModifier {
                     }
                 }
             }
-            .confirmationDialog("Remove \(lift?.draft.exercise?.name ?? "")?", isPresented: $isRemoving, titleVisibility: .visible) {
+            .confirmationDialog("Remove \(lift?.draft.exercise?.shownName ?? "")?", isPresented: $isRemoving, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) { if let lift { model.removeLift(lift.id) } }
             }
     }
@@ -336,10 +336,11 @@ struct LiftSheets: ViewModifier {
 
 /// "20 kg bar + 25 · 10 each side"
 func plateLine(_ weight: Double?, bar: Double) -> String {
-    guard let weight else { return "Tap for the plates" }
-    guard let load = PlateLoad(total: weight, bar: bar) else { return "Lighter than the \(plain(bar)) kg bar" }
-    return (load.plates.isEmpty ? "Empty \(plain(bar)) kg bar" : "\(plain(bar)) kg bar + \(load.plates.map(plain).joined(separator: " · ")) each side")
-        + (load.left > 0 ? " (\(plain(load.left)) kg won't load)" : "")
+    guard let weight else { return String(localized: "Tap for the plates") }
+    guard let load = PlateLoad(total: weight, bar: bar) else { return String(localized: "Lighter than the \(shown(bar)) kg bar") }
+    let line = load.plates.isEmpty ? String(localized: "Empty \(shown(bar)) kg bar")
+        : String(localized: "\(shown(bar)) kg bar + \(load.plates.map { shown($0) }.joined(separator: " · ")) each side")
+    return load.left > 0 ? String(localized: "\(line) (\(shown(load.left)) kg won't load)") : line
 }
 
 /// The bar of the next set, with plates to tap.
@@ -356,7 +357,7 @@ private struct PlateSheet: View {
                 if let draft = model.sheet?.lift(lift)?.draft, let set = draft.sets.first(where: { $0.id == chosen }) ?? draft.next?.set ?? draft.sets.last {
                     let weight = parseNumber(set.weight), plates = weight.flatMap { PlateLoad(total: $0, bar: bar) }
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(weight.map(plain) ?? "–").font(.board(.largeTitle)).monospacedDigit()
+                        Text(weight.map { shown($0) } ?? "–").font(.board(.largeTitle)).monospacedDigit()
                         Text("kg").foregroundStyle(Color.quietOnDark)
                     }
                     BarView(plates: plates?.plates ?? []) { kilos in model.edit(lift) { $0.nudge(set.id, by: -2 * kilos, bar: bar) } }
@@ -365,8 +366,8 @@ private struct PlateSheet: View {
                     PlatePills { kilos in model.edit(lift) { $0.nudge(set.id, by: 2 * kilos, bar: bar) } }
                     HStack(spacing: 10) {
                         let step = draft.exercise?.step ?? 2.5
-                        Button("−\(plain(step))") { model.edit(lift) { $0.nudge(set.id, by: -step, bar: bar) } }.accessibilityLabel("\(plain(step)) kg less")
-                        Button("+\(plain(step))") { model.edit(lift) { $0.nudge(set.id, by: step, bar: bar) } }.accessibilityLabel("\(plain(step)) kg more")
+                        Button("−\(shown(step))") { model.edit(lift) { $0.nudge(set.id, by: -step, bar: bar) } }.accessibilityLabel("\(shown(step)) kg less")
+                        Button("+\(shown(step))") { model.edit(lift) { $0.nudge(set.id, by: step, bar: bar) } }.accessibilityLabel("\(shown(step)) kg more")
                     }
                     .buttonStyle(QuietButton())
                 }
@@ -376,7 +377,7 @@ private struct PlateSheet: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .background(Color.rubber.ignoresSafeArea())
-            .navigationTitle(model.sheet?.lift(lift)?.draft.exercise?.name ?? "")
+            .navigationTitle(model.sheet?.lift(lift)?.draft.exercise?.shownName ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -448,7 +449,7 @@ struct DoneLift: View {
     var body: some View {
         LiftBoard(exercise: entry.exercise, detail: [entry.effort, entry.notes].filter { !$0.isEmpty }.joined(separator: " · "),
                   sets: entry.sets.map { ($0.weightKg, $0.reps, $0.isWarmup) }) { model.open(entry) } trailing: {
-            Button("Change \(entry.exercise.name)", systemImage: "pencil") { model.open(entry) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+            Button("Change \(entry.exercise.shownName)", systemImage: "pencil") { model.open(entry) }.labelStyle(.iconOnly).buttonStyle(.borderless)
         }
     }
 }

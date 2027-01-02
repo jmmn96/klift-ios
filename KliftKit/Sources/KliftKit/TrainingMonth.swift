@@ -67,11 +67,11 @@ extension Log {
         var tops: [(name: String, text: String, exercise: Int, weight: Double)] = []
         for entry in entries(in: session) {
             let weight = entry.topWeight, reps = entry.sets.filter { !$0.isWarmup }.map(\.reps).max() ?? 0
-            let text = weight > 0 ? "\(plain(weight)) kg" : reps > 0 ? entry.exercise.count(reps) : ""
-            if let i = tops.firstIndex(where: { $0.exercise == entry.exercise.id }) { if weight > tops[i].weight { tops[i] = (entry.exercise.name, text, entry.exercise.id, weight) } } // the same lift twice
-            else { tops.append((entry.exercise.name, text, entry.exercise.id, weight)) }
+            let text = weight > 0 ? "\(shown(weight)) kg" : reps > 0 ? entry.exercise.count(reps) : ""
+            if let i = tops.firstIndex(where: { $0.exercise == entry.exercise.id }) { if weight > tops[i].weight { tops[i] = (entry.exercise.shownName, text, entry.exercise.id, weight) } } // the same lift twice
+            else { tops.append((entry.exercise.shownName, text, entry.exercise.id, weight)) }
         }
-        let shown = tops.prefix(most).map { [$0.name, $0.text].filter { !$0.isEmpty }.joined(separator: " ") }, wods = results(in: session).map { [$0.title, $0.score].filter { !$0.isEmpty }.joined(separator: " ") }
-        return (shown + (tops.count > most ? ["\(tops.count - most) more"] : []) + wods).joined(separator: ", ")
+        let lifts = tops.prefix(most).map { [$0.name, $0.text].filter { !$0.isEmpty }.joined(separator: " ") }, wods = results(in: session).map { [$0.title, ServerText.score($0.score)].filter { !$0.isEmpty }.joined(separator: " ") }
+        return (lifts + (tops.count > most ? [tr("\(tops.count - most) more")] : []) + wods).joined(separator: ", ")
     }
 }

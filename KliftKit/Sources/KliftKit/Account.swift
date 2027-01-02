@@ -38,7 +38,7 @@ public actor Account {
             "redirect_uri": SignInAttempt.redirect, "code_verifier": attempt.verifier,
         ]).accessToken
         guard let now = Claims(token), let me = try store.load()?.userId, now.sub == me else { throw KliftError.anotherAccount }
-        guard let made = now.iat, let typed = now.auth_time, made - typed < 300 else { throw KliftError.signInFailed("Klift needs a new sign-in for this. Nothing was deleted.") }
+        guard let made = now.iat, let typed = now.auth_time, made - typed < 300 else { throw KliftError.signInFailed(tr("Klift needs a new sign-in for this. Nothing was deleted.")) }
         return token
     }
 

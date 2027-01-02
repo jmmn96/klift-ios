@@ -3,7 +3,12 @@ import XCTest
 
 /// Taps through the app against a Klift server on this Mac (README.md: UI test). Skipped without one.
 final class KliftTests: XCTestCase {
-    @MainActor private lazy var app = XCUIApplication()
+    /// In English, whatever the Mac and the simulator are set to. The runner formats dates too: run with `-testLanguage en -testRegion GB` (README).
+    @MainActor private lazy var app: XCUIApplication = {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+        return app
+    }()
     private var isStarted = false
 
     @MainActor
@@ -220,7 +225,7 @@ final class KliftTests: XCTestCase {
     /// On Today too, and other exercises for the same muscles (klift #136)
     @MainActor
     func testOtherExercises() throws {
-        app.launchArguments = ["-makerOneSided", "NO"] // the switch stays on this phone, and another test turns it on
+        app.launchArguments += ["-makerOneSided", "NO"] // the switch stays on this phone, and another test turns it on
         try launch()
         let make = app.buttons["Suggest a routine"]
         XCTAssert(button(startingWith: "Start ").waitForExistence(timeout: 5))
@@ -3105,6 +3110,50 @@ final class KliftTests: XCTestCase {
 
     @MainActor private func button(containing text: String) -> XCUIElement {
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Spanish (klift ADR 0077): the main screens, with a screenshot of each to look at. Tabs by position, so the walk doesn't depend on their names.
+    @MainActor
+    func testSpanishScreens() async throws {
+        app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
+        try await send("PUT", "profile", ["level": "journal"])
+        try await send("POST", "planned", ["planned_on": Date.now.formatted(.iso8601.year().month().day()), "kind": "run", "run_kind": "easy", "distance_m": 8_000])
+        try launch(showing: app.tabBars.buttons["Hoy"])
+        sleep(4) // the pictures of the lifts
+        shot("es 1 today")
+        app.swipeUp()
+        shot("es 2 today below")
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast) // the bar of tabs comes back whole
+        for name in ["Calendario", "Correr", "Progreso", "Biblioteca"] {
+            app.tabBars.buttons[name].tap()
+            sleep(1)
+            shot("es 3 \(name)")
+            app.swipeUp()
+            shot("es 3 \(name) below")
+            app.swipeDown(velocity: .fast)
+        }
+        app.tabBars.buttons["Hoy"].tap()
+        app.navigationBars.buttons["Ajustes"].tap()
+        shot("es 4 settings")
+        app.buttons["Listo"].tap()
+        scrollTo(app.buttons["Empezar otra cosa"])
+        app.buttons["Empezar otra cosa"].tap()
+        shot("es 5 something else")
+        button(startingWith: "Pull day").tap()
+        sleep(2)
+        shot("es 6 session")
+        // A comma, and it is kept as a number
+        let weight = app.textFields.element(boundBy: 0)
+        weight.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() // the cursor goes after the number
+        weight.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "82,5")
+        shot("es 7 comma")
+        XCTAssertEqual(weight.value as? String, "82,5")
+        app.terminate()
+        app.launchEnvironment["KLIFT_SESSION_LOOK"] = "oneAtATime"
+        app.launch()
+        sleep(3)
+        shot("es 8 one set")
     }
 
     @MainActor

@@ -116,7 +116,7 @@ struct CalendarView: View {
     }
 
     private func totals(_ week: TrainingWeek) -> String {
-        [week.trainedDays == 0 && week.stretches > 0 ? "Stretching" : counted(week.trainedDays, "day"), week.sets > 0 ? counted(week.sets, "set") : nil, week.runM > 0 ? kilometres(week.runM) : nil].compactMap(\.self).joined(separator: ", ")
+        [week.trainedDays == 0 && week.stretches > 0 ? String(localized: "Stretching") : counted(week.trainedDays, .day), week.sets > 0 ? counted(week.sets, .set) : nil, week.runM > 0 ? kilometres(week.runM) : nil].compactMap(\.self).joined(separator: ", ")
     }
 }
 
@@ -149,7 +149,7 @@ private struct MonthGrid: View {
                 HStack(spacing: 0) { ForEach(week.days) { cell($0).frame(maxWidth: .infinity) } }
             }
             HStack(spacing: 16) {
-                key("Done") { Circle().fill(Color.accentColor) }
+                key(LocalizedStringKey(String(localized: "calendar.done", defaultValue: "Done"))) { Circle().fill(Color.accentColor) }
                 key("Planned") { Circle().strokeBorder(Color.quiet, lineWidth: 1.5) }
                 key("Today") { Circle().fill(Color.kliftRed.opacity(0.16)).strokeBorder(Color.kliftRed, lineWidth: 2.5) }
             }
@@ -163,7 +163,7 @@ private struct MonthGrid: View {
         return date.formatted(isThisYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
     }
 
-    private func step(_ label: String, _ symbol: String, _ by: Int) -> some View {
+    private func step(_ label: LocalizedStringKey, _ symbol: String, _ by: Int) -> some View {
         Button(label, systemImage: symbol) { spot = CalendarSpot(month: spot.month + by) }
             .labelStyle(.iconOnly).font(.body.weight(.semibold)).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
             .disabled(!range.contains(spot.month + by))
@@ -182,7 +182,7 @@ private struct MonthGrid: View {
         .accessibilityAddTraits(spot.day == day.day ? .isSelected : [])
     }
 
-    private func key(_ text: String, @ViewBuilder _ mark: () -> some View) -> some View {
+    private func key(_ text: LocalizedStringKey, @ViewBuilder _ mark: () -> some View) -> some View {
         HStack(spacing: 6) { mark().frame(width: 14, height: 14); Text(text).font(.footnote).foregroundStyle(Color.quiet) }
     }
 }
@@ -208,7 +208,7 @@ struct TrainingRows: View {
                             Spacer(minLength: 8)
                             Text(name).font(.subheadline).foregroundStyle(Color.quiet)
                         }
-                        Text(line.isEmpty ? "Nothing logged in this session" : line).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 2)
+                        Text(line.isEmpty ? String(localized: "Nothing logged in this session") : line).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(textSize.isAccessibilitySize ? nil : 2)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -227,7 +227,7 @@ private struct SkippedRow: View {
 
     var body: some View {
         HStack {
-            Text("\(workout.body.name) skipped").foregroundStyle(Color.quiet)
+            Text("Skipped: \(workout.body.name)").foregroundStyle(Color.quiet)
             Spacer()
             Button("Bring back") { Task { await model.mark(workout, "planned") } }.buttonStyle(.bordered).disabled(model.isBusy).accessibilityLabel("Bring back \(workout.body.name)")
         }

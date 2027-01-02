@@ -5,10 +5,11 @@ import PackageDescription
 // so `swift test` runs without a simulator.
 let package = Package(
     name: "KliftKit",
+    defaultLocalization: "en",
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: [.library(name: "KliftKit", targets: ["KliftKit"])],
     targets: [
-        .target(name: "KliftKit"),
+        .target(name: "KliftKit", resources: [.process("Localizable.xcstrings")]),
         .testTarget(name: "KliftKitTests", dependencies: ["KliftKit"]),
     ]
 )

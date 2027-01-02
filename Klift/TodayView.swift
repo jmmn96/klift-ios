@@ -68,14 +68,14 @@ struct TodayView: View {
     private var start: TodayBar.Start? {
         guard let log = model.log else { return nil }
         switch log.firstCard(DueMuscles(log, now: model.now), now: model.now, wentOn: model.wentOn, touched: model.touched) {
-        case .open(let session): return .init(name: session.name, detail: "", title: "Continue") { model.show(session.id) }
+        case .open(let session): return .init(name: session.name, detail: "", title: String(localized: "Continue")) { model.show(session.id) }
         case .suggestion(let suggestion):
-            return .init(name: suggestion.name, detail: log.preview(log.plan(of: suggestion), now: model.now).main?.top ?? "", title: "Start") { await model.start(suggestion) }
+            return .init(name: suggestion.name, detail: log.preview(log.plan(of: suggestion), now: model.now).main?.top ?? "", title: String(localized: "Start")) { await model.start(suggestion) }
         case .planned(let plan):
-            if plan.body.kind == .run { return .init(name: plan.body.name, detail: "", title: "Log") { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now), races: model.raceList) } }
-            if plan.body.isStretching { return .init(name: plan.body.name, detail: "", title: "Start") { model.startStretching(log.stretchToStart(now: .now)) } }
+            if plan.body.kind == .run { return .init(name: plan.body.name, detail: "", title: String(localized: "Log")) { model.runDraft = RunDraft(doing: plan, today: calendarDay(.now), races: model.raceList) } }
+            if plan.body.isStretching { return .init(name: plan.body.name, detail: "", title: String(localized: "Start")) { model.startStretching(log.stretchToStart(now: .now)) } }
             guard plan.body.kind == .gym, let routine = log.routines.first(where: { $0.id == plan.body.routineId }) else { return nil }
-            return .init(name: plan.body.name, detail: log.preview(log.plan(of: routine), now: model.now).main?.top ?? "", title: "Start") { await model.start(routine) }
+            return .init(name: plan.body.name, detail: log.preview(log.plan(of: routine), now: model.now).main?.top ?? "", title: String(localized: "Start")) { await model.start(routine) }
         default: return nil
         }
     }
@@ -132,7 +132,7 @@ struct TodayView: View {
         let plans = log.alsoToday(due, now: model.now, wentOn: model.wentOn)
         let offersLifting = log.offersLiftingToday(due, now: model.now, wentOn: model.wentOn)
         if !plans.isEmpty || offersLifting {
-            HomeSection("Also today") {
+            HomeSection(String(localized: "Also today")) {
                 ForEach(plans) { plan in
                     VStack(alignment: .leading, spacing: 4) {
                         PlannedRow(workout: plan, log: log, onCheckIn: { checking = plan })
@@ -202,7 +202,7 @@ private struct TodayBar: ToolbarContent {
                 Text(start.name).font(.system(.title2, weight: .semibold).width(.condensed)).foregroundStyle(.white)
                 if !start.detail.isEmpty { Text(start.detail).font(.subheadline).foregroundStyle(Color.quietOnDark) }
             } else {
-                Text(model.now.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.subheadline.weight(.medium)).foregroundStyle(Color.quietOnDark)
+                Text(model.now.formatted(.dateTime.weekday(.wide).day().month(.wide)).firstUppercased).font(.subheadline.weight(.medium)).foregroundStyle(Color.quietOnDark)
             }
         }
         .lineLimit(1).fixedSize()

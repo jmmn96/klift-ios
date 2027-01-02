@@ -100,7 +100,7 @@ struct LiftPicture: View {
     var size = 44.0
 
     var body: some View {
-        if let picture = Drawings.shared.pictures[exercise.name], !exercise.custom {
+        if let picture = Drawings.shared.pictures[exercise.name], !exercise.custom { // data
             Image(uiImage: picture).renderingMode(.original).resizable().scaledToFit().padding(3)
                 .frame(width: size, height: size)
                 .background(Color.rubber, in: .rect(cornerRadius: size / 4))

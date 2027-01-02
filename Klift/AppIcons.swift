@@ -6,7 +6,7 @@ enum AppIcon: String, CaseIterable, Identifiable {
     case platform = "AppIcon", chalk = "IconChalk", red = "IconRed", blue = "IconBlue", yellow = "IconYellow", steel = "IconSteel"
 
     var id: String { rawValue }
-    var name: String { switch self { case .platform: "Platform"; case .chalk: "Chalk"; case .red: "Red plate"; case .blue: "Blue plate"; case .yellow: "Yellow plate"; case .steel: "Steel" } }
+    var name: String { switch self { case .platform: String(localized: "Platform"); case .chalk: String(localized: "Chalk"); case .red: String(localized: "Red plate"); case .blue: String(localized: "Blue plate"); case .yellow: String(localized: "Yellow plate"); case .steel: String(localized: "Steel") } }
     /// What iOS calls it: nil is the one the app comes with.
     var file: String? { self == .platform ? nil : rawValue }
 
@@ -51,7 +51,7 @@ struct AppIcons: View {
             do {
                 try await UIApplication.shared.setAlternateIconName(icon.file)
                 (chosen, problem) = (icon, nil)
-            } catch { problem = "iOS didn't change the icon. Try again." }
+            } catch { problem = String(localized: "iOS didn't change the icon. Try again.") }
         }
     }
 }

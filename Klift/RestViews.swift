@@ -17,7 +17,7 @@ struct RestBar: View {
                         } else {
                             RestTime(timer: timer).font(.title3.weight(.semibold)).lineLimit(1).fixedSize().frame(minWidth: 52, alignment: .leading) // large text broke it in two
                         }
-                        Text(timer.isPaused ? "Paused" : timer.label).font(.footnote).foregroundStyle(Color.quiet).lineLimit(1)
+                        Text(timer.isPaused ? String(localized: "Paused") : timer.label).font(.footnote).foregroundStyle(Color.quiet).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
@@ -118,8 +118,8 @@ struct TimerView: View {
                         }
                     }
                     HStack(spacing: 0) {
-                        wheel("Minutes", $minutes, 0..<100, "min")
-                        wheel("Seconds", $seconds, 0..<60, "s")
+                        wheel(String(localized: "Minutes"), $minutes, 0..<100, "min")
+                        wheel(String(localized: "Seconds"), $seconds, 0..<60, "s")
                     }
                     .frame(height: 120)
                     Button("Start", systemImage: "play.fill") { start(minutes * 60 + seconds) }.disabled(minutes * 60 + seconds == 0)
@@ -150,7 +150,7 @@ struct TimerView: View {
     }
 
     private func start(_ time: Int) {
-        clock.start(time, "Timer", doneText: "Time's up")
+        clock.start(time, String(localized: "Timer"), doneText: String(localized: "Time's up"))
         dismiss()
     }
 }

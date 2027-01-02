@@ -1,0 +1,3106 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido: %@."
+          }
+        }
+      }
+    },
+    "%@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a %2$@"
+          }
+        }
+      }
+    },
+    "%@ done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecho: %@"
+          }
+        }
+      }
+    },
+    "%@ each side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por lado"
+          }
+        }
+      }
+    },
+    "%@ easy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fácil"
+          }
+        }
+      }
+    },
+    "%@ faster" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ más rápido"
+          }
+        }
+      }
+    },
+    "%@ kg less" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg menos"
+          }
+        }
+      }
+    },
+    "%@ kg less on each side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg menos por lado"
+          }
+        }
+      }
+    },
+    "%@ kg more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg más"
+          }
+        }
+      }
+    },
+    "%@ kg more on each side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg más por lado"
+          }
+        }
+      }
+    },
+    "%@ reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reps"
+          }
+        }
+      }
+    },
+    "%@ to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a %2$@"
+          }
+        }
+      }
+    },
+    "%@ to go, %@ per km. That is a lot for now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan %1$@, %2$@ por km. Es mucho por ahora."
+          }
+        }
+      }
+    },
+    "%@ to go, %@ per km. Within reach." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan %1$@, %2$@ por km. Está a tu alcance."
+          }
+        }
+      }
+    },
+    "%@ to go. That is a lot for now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan %@. Es mucho por ahora."
+          }
+        }
+      }
+    },
+    "%@ to go. Within reach." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan %@. Está a tu alcance."
+          }
+        }
+      }
+    },
+    "%@, %@ and %lld more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ y %lld más"
+          }
+        }
+      }
+    },
+    "%@: a week left to enter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: queda una semana para inscribirte"
+          }
+        }
+      }
+    },
+    "%@: add the reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: añade las reps"
+          }
+        }
+      }
+    },
+    "%@: add the seconds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: añade los segundos"
+          }
+        }
+      }
+    },
+    "%@: check the weight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: revisa el peso"
+          }
+        }
+      }
+    },
+    "%@: sets run from 1 to 20" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: las series van de 1 a 20"
+          }
+        }
+      }
+    },
+    "%@: up to 20 lines" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: hasta 20 líneas"
+          }
+        }
+      }
+    },
+    "%lld WODs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld WODs"
+          }
+        }
+      }
+    },
+    "%lld days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld días"
+          }
+        }
+      }
+    },
+    "%lld easy runs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld carreras fáciles"
+          }
+        }
+      }
+    },
+    "%lld exercises" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ejercicios"
+          }
+        }
+      }
+    },
+    "%lld hidden characters" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld caracteres ocultos"
+          }
+        }
+      }
+    },
+    "%lld lifts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ejercicios"
+          }
+        }
+      }
+    },
+    "%lld more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más"
+          }
+        }
+      }
+    },
+    "%lld new exercises" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ejercicios nuevos"
+          }
+        }
+      }
+    },
+    "%lld reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld repeticiones"
+          }
+        }
+      }
+    },
+    "%lld rest days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld días de descanso"
+          }
+        }
+      }
+    },
+    "%lld rounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld rondas"
+          }
+        }
+      }
+    },
+    "%lld routines" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld rutinas"
+          }
+        }
+      }
+    },
+    "%lld runs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld carreras"
+          }
+        }
+      }
+    },
+    "%lld s each" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s cada uno"
+          }
+        }
+      }
+    },
+    "%lld sessions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sesiones"
+          }
+        }
+      }
+    },
+    "%lld sets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld series"
+          }
+        }
+      }
+    },
+    "%lld stretches" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld estiramientos"
+          }
+        }
+      }
+    },
+    "%lld workouts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entrenos"
+          }
+        }
+      }
+    },
+    "+%@ warm-up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%@ de calentamiento"
+          }
+        }
+      }
+    },
+    "+1 rep" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+1 rep"
+          }
+        }
+      }
+    },
+    "1 WOD" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 WOD"
+          }
+        }
+      }
+    },
+    "1 day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 día"
+          }
+        }
+      }
+    },
+    "1 easy run" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 carrera fácil"
+          }
+        }
+      }
+    },
+    "1 exercise" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ejercicio"
+          }
+        }
+      }
+    },
+    "1 hidden character" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 carácter oculto"
+          }
+        }
+      }
+    },
+    "1 lift" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ejercicio"
+          }
+        }
+      }
+    },
+    "1 new exercise" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ejercicio nuevo"
+          }
+        }
+      }
+    },
+    "1 rep" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 repetición"
+          }
+        }
+      }
+    },
+    "1 rest day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 día de descanso"
+          }
+        }
+      }
+    },
+    "1 routine" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 rutina"
+          }
+        }
+      }
+    },
+    "1 run" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 carrera"
+          }
+        }
+      }
+    },
+    "1 session" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 sesión"
+          }
+        }
+      }
+    },
+    "1 set" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 serie"
+          }
+        }
+      }
+    },
+    "1 workout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 entreno"
+          }
+        }
+      }
+    },
+    "10 km" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 km"
+          }
+        }
+      }
+    },
+    "5 km" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 km"
+          }
+        }
+      }
+    },
+    "A bit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un poco"
+          }
+        }
+      }
+    },
+    "A routine holds up to 40 lifts and WODs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una rutina admite hasta 40 ejercicios y WODs"
+          }
+        }
+      }
+    },
+    "Activity" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actividad"
+          }
+        }
+      }
+    },
+    "Add at least one lift or WOD" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade al menos un ejercicio o WOD"
+          }
+        }
+      }
+    },
+    "Add reps to at least one set" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade reps en al menos una serie"
+          }
+        }
+      }
+    },
+    "Add seconds to at least one set" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade segundos en al menos una serie"
+          }
+        }
+      }
+    },
+    "Add the reps first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade primero las reps"
+          }
+        }
+      }
+    },
+    "Add the reps for set %lld, or remove it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade las reps de la serie %lld o quítala"
+          }
+        }
+      }
+    },
+    "Add the seconds first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade primero los segundos"
+          }
+        }
+      }
+    },
+    "Add the seconds for set %lld, or remove it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade los segundos de la serie %lld o quítala"
+          }
+        }
+      }
+    },
+    "Add the weight first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade primero el peso"
+          }
+        }
+      }
+    },
+    "Add the weight for set %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade el peso de la serie %lld"
+          }
+        }
+      }
+    },
+    "After a run or a leg day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de correr o de un día de pierna"
+          }
+        }
+      }
+    },
+    "All you had" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tope"
+          }
+        }
+      }
+    },
+    "All your runs and workouts are in Klift." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas tus carreras y entrenos están en Klift."
+          }
+        }
+      }
+    },
+    "All your runs are in Klift." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas tus carreras están en Klift."
+          }
+        }
+      }
+    },
+    "All your workouts are in Klift." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos tus entrenos están en Klift."
+          }
+        }
+      }
+    },
+    "Arms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brazos"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espalda"
+          }
+        }
+      }
+    },
+    "Back and arms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espalda y brazos"
+          }
+        }
+      }
+    },
+    "Back and lats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espalda y dorsales"
+          }
+        }
+      }
+    },
+    "Back foot on the wall" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pie trasero en la pared"
+          }
+        }
+      }
+    },
+    "Between 0 and 150 cm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre 0 y 150 cm"
+          }
+        }
+      }
+    },
+    "Blue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azul"
+          }
+        }
+      }
+    },
+    "Butterfly" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mariposa"
+          }
+        }
+      }
+    },
+    "Calf stretch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estiramiento de gemelos"
+          }
+        }
+      }
+    },
+    "Calories" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calorías"
+          }
+        }
+      }
+    },
+    "Calves" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemelos"
+          }
+        }
+      }
+    },
+    "Calves and hamstrings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemelos e isquiotibiales"
+          }
+        }
+      }
+    },
+    "Check the distance" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa la distancia"
+          }
+        }
+      }
+    },
+    "Check the extra reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa las reps extra"
+          }
+        }
+      }
+    },
+    "Check the heart rate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa las pulsaciones"
+          }
+        }
+      }
+    },
+    "Check the hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa las horas"
+          }
+        }
+      }
+    },
+    "Check the minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa los minutos"
+          }
+        }
+      }
+    },
+    "Check the reps of set %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa las reps de la serie %lld"
+          }
+        }
+      }
+    },
+    "Check the seconds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa los segundos"
+          }
+        }
+      }
+    },
+    "Check the seconds of set %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa los segundos de la serie %lld"
+          }
+        }
+      }
+    },
+    "Check the time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa el tiempo"
+          }
+        }
+      }
+    },
+    "Check the weight of set %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa el peso de la serie %lld"
+          }
+        }
+      }
+    },
+    "Chest" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pecho"
+          }
+        }
+      }
+    },
+    "Chest and shoulders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pecho y hombros"
+          }
+        }
+      }
+    },
+    "Chest on the wall" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pecho en la pared"
+          }
+        }
+      }
+    },
+    "Child's pose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postura del niño"
+          }
+        }
+      }
+    },
+    "Cool-down %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelta a la calma %@"
+          }
+        }
+      }
+    },
+    "Core" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core"
+          }
+        }
+      }
+    },
+    "Cycling" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciclismo"
+          }
+        }
+      }
+    },
+    "Distance (m)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distancia (m)"
+          }
+        }
+      }
+    },
+    "Downward dog" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perro boca abajo"
+          }
+        }
+      }
+    },
+    "Easy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fácil"
+          }
+        }
+      }
+    },
+    "Easy run" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carrera fácil"
+          }
+        }
+      }
+    },
+    "Easy, you could talk" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fácil, podías hablar"
+          }
+        }
+      }
+    },
+    "Enter the calories" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe las calorías"
+          }
+        }
+      }
+    },
+    "Enter the distance in km" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la distancia en km"
+          }
+        }
+      }
+    },
+    "Enter the load in kg" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la carga en kg"
+          }
+        }
+      }
+    },
+    "Enter the metres" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe los metros"
+          }
+        }
+      }
+    },
+    "Enter the reps you finished" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe las reps que terminaste"
+          }
+        }
+      }
+    },
+    "Enter the rounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe las rondas"
+          }
+        }
+      }
+    },
+    "Enter the time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el tiempo"
+          }
+        }
+      }
+    },
+    "Enter the total reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe las reps totales"
+          }
+        }
+      }
+    },
+    "Enter your time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu tiempo"
+          }
+        }
+      }
+    },
+    "Entries close on %@. %@ The race is on %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las inscripciones cierran el %1$@. %2$@ La carrera es el %3$@."
+          }
+        }
+      }
+    },
+    "Entries usually close on %@. %@ The race is on %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las inscripciones suelen cerrar el %1$@. %2$@ La carrera es el %3$@."
+          }
+        }
+      }
+    },
+    "Fill in how many cm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe cuántos cm"
+          }
+        }
+      }
+    },
+    "Fingertips to the floor, with straight legs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las yemas en el suelo, con las piernas rectas"
+          }
+        }
+      }
+    },
+    "Fold with soft knees" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexión con rodillas sueltas"
+          }
+        }
+      }
+    },
+    "Front split" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spagat frontal"
+          }
+        }
+      }
+    },
+    "Full body" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuerpo entero"
+          }
+        }
+      }
+    },
+    "Functional fitness" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrenamiento funcional"
+          }
+        }
+      }
+    },
+    "Get fitter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponerte en forma"
+          }
+        }
+      }
+    },
+    "Give it a name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre"
+          }
+        }
+      }
+    },
+    "Give the WOD a title" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un título al WOD"
+          }
+        }
+      }
+    },
+    "Give the routine a name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre a la rutina"
+          }
+        }
+      }
+    },
+    "Go down as far as you can hold. Measure from your hips to the floor. 0 is all the way down." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baja hasta donde puedas aguantar. Mide desde la cadera hasta el suelo. 0 es abajo del todo."
+          }
+        }
+      }
+    },
+    "Go down as far as you can hold. Measure from your hips to the floor. 0 is all the way down. Left is with your left leg in front." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baja hasta donde puedas aguantar. Mide desde la cadera hasta el suelo. 0 es abajo del todo. Izquierda es con la pierna izquierda delante."
+          }
+        }
+      }
+    },
+    "Going on now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En marcha"
+          }
+        }
+      }
+    },
+    "Good" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bien"
+          }
+        }
+      }
+    },
+    "Green" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde"
+          }
+        }
+      }
+    },
+    "Gym" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gimnasio"
+          }
+        }
+      }
+    },
+    "Half marathon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media maratón"
+          }
+        }
+      }
+    },
+    "Half split" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medio spagat"
+          }
+        }
+      }
+    },
+    "Hamstrings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isquiotibiales"
+          }
+        }
+      }
+    },
+    "Hamstrings and back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isquiotibiales y espalda"
+          }
+        }
+      }
+    },
+    "Hamstrings and calves" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isquiotibiales y gemelos"
+          }
+        }
+      }
+    },
+    "Hamstrings and hip flexors" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isquiotibiales y flexores de cadera"
+          }
+        }
+      }
+    },
+    "Hands and feet on the floor, hips high. Push your heels towards the floor." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manos y pies en el suelo, cadera alta. Empuja los talones hacia el suelo."
+          }
+        }
+      }
+    },
+    "Hands on a wall, one foot back. Keep that heel down and the knee straight." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manos en la pared y un pie atrás. Mantén ese talón en el suelo y la rodilla recta."
+          }
+        }
+      }
+    },
+    "Hard" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duro"
+          }
+        }
+      }
+    },
+    "Heavy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesado"
+          }
+        }
+      }
+    },
+    "Heel on a step" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talón en un escalón"
+          }
+        }
+      }
+    },
+    "Hidden text" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto oculto"
+          }
+        }
+      }
+    },
+    "Hip flexors" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexores de cadera"
+          }
+        }
+      }
+    },
+    "Hip flexors and quads" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexores de cadera y cuádriceps"
+          }
+        }
+      }
+    },
+    "How hard it was runs from 1 to 10" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El esfuerzo va del 1 al 10"
+          }
+        }
+      }
+    },
+    "Inner thighs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cara interna del muslo"
+          }
+        }
+      }
+    },
+    "Inner thighs and hamstrings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cara interna del muslo e isquiotibiales"
+          }
+        }
+      }
+    },
+    "Intervals" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalos"
+          }
+        }
+      }
+    },
+    "It is race day: start slower than planned." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es día de carrera: sal más despacio de lo previsto."
+          }
+        }
+      }
+    },
+    "It stands still with %lld days a week. One day more can help." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No avanzas con %lld días a la semana. Un día más puede ayudar."
+          }
+        }
+      }
+    },
+    "Klift can't be reached. Check your connection and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede conectar con Klift. Revisa tu conexión y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Klift can't delete accounts from the app yet. Write to the address in the privacy notice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift aún no puede borrar cuentas desde la app. Escribe a la dirección del aviso de privacidad."
+          }
+        }
+      }
+    },
+    "Klift can't read the lift you were logging yet. Unlock the iPhone and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift aún no puede leer el ejercicio que estabas apuntando. Desbloquea el iPhone y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Klift didn't confirm that this was saved. It is still on your phone: try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift no ha confirmado que esto se haya guardado. Sigue en tu teléfono: vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Klift didn't confirm that your data was deleted. Try again: it does no harm if it was." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift no ha confirmado que tus datos se hayan borrado. Vuelve a intentarlo: si ya se borraron, no pasa nada."
+          }
+        }
+      }
+    },
+    "Klift doesn't know if there are places left." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift no sabe si quedan plazas."
+          }
+        }
+      }
+    },
+    "Klift needs a new sign-in for this. Nothing was deleted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para esto Klift necesita que inicies sesión de nuevo. No se ha borrado nada."
+          }
+        }
+      }
+    },
+    "Klift took too long to answer. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift ha tardado demasiado en responder. Vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Kneel with your back shin up against a wall and the other foot in front. Bring your upper body up as far as you can." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De rodillas, con la espinilla trasera contra la pared y el otro pie delante. Sube el tronco todo lo que puedas."
+          }
+        }
+      }
+    },
+    "Kneel, sit back on your heels and reach your arms far in front of you." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De rodillas, siéntate sobre los talones y estira los brazos muy hacia delante."
+          }
+        }
+      }
+    },
+    "Kneeling lunge" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zancada de rodillas"
+          }
+        }
+      }
+    },
+    "L" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I"
+          }
+        }
+      }
+    },
+    "Left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izquierda"
+          }
+        }
+      }
+    },
+    "Left and right" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izquierda y derecha"
+          }
+        }
+      }
+    },
+    "Left hand on the wall" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mano izquierda en la pared"
+          }
+        }
+      }
+    },
+    "Left leg back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna izquierda atrás"
+          }
+        }
+      }
+    },
+    "Left leg bent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna izquierda flexionada"
+          }
+        }
+      }
+    },
+    "Left leg in front" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna izquierda delante"
+          }
+        }
+      }
+    },
+    "Left leg straight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna izquierda recta"
+          }
+        }
+      }
+    },
+    "Left leg up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna izquierda arriba"
+          }
+        }
+      }
+    },
+    "Leg up with a towel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna arriba con toalla"
+          }
+        }
+      }
+    },
+    "Legs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piernas"
+          }
+        }
+      }
+    },
+    "Legs and core" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piernas y core"
+          }
+        }
+      }
+    },
+    "Legs open on the wall" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piernas abiertas en la pared"
+          }
+        }
+      }
+    },
+    "Legs out to both sides" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las piernas abiertas a los lados"
+          }
+        }
+      }
+    },
+    "Legs straight. Bend from your hips and reach for the floor. Sink a little on every breath out." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piernas rectas. Flexiónate desde la cadera y busca el suelo. Baja un poco en cada espiración."
+          }
+        }
+      }
+    },
+    "Lie on your back with a towel around one foot. Raise that leg, straight, until it pulls. The other leg stays on the floor." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túmbate boca arriba con una toalla en un pie. Sube esa pierna, recta, hasta que tire. La otra se queda en el suelo."
+          }
+        }
+      }
+    },
+    "Lie on your back with your legs up against a wall. Let them fall open to the sides." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túmbate boca arriba con las piernas contra la pared. Deja que se abran hacia los lados."
+          }
+        }
+      }
+    },
+    "Lift" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejercicio"
+          }
+        }
+      }
+    },
+    "Lifting" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesas"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligero"
+          }
+        }
+      }
+    },
+    "Load (kg)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carga (kg)"
+          }
+        }
+      }
+    },
+    "Long" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Larga"
+          }
+        }
+      }
+    },
+    "Long run" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirada larga"
+          }
+        }
+      }
+    },
+    "Lower body" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tren inferior"
+          }
+        }
+      }
+    },
+    "Marathon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maratón"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medio"
+          }
+        }
+      }
+    },
+    "Middle split" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spagat lateral"
+          }
+        }
+      }
+    },
+    "Moderate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderado"
+          }
+        }
+      }
+    },
+    "Next: %@, %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente: %@, %@"
+          }
+        }
+      }
+    },
+    "No" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
+    "No goal" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin objetivo"
+          }
+        }
+      }
+    },
+    "No runs found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han encontrado carreras. Comprueba que Klift puede leer los entrenos en la app Salud y que la app de tu reloj los guarda allí."
+          }
+        }
+      }
+    },
+    "No runs or workouts found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han encontrado carreras ni entrenos. Comprueba que Klift puede leer los entrenos en la app Salud y que la app de tu reloj los guarda allí."
+          }
+        }
+      }
+    },
+    "No workouts found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han encontrado entrenos. Comprueba que Klift puede leer los entrenos en la app Salud y que la app de tu reloj los guarda allí."
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada"
+          }
+        }
+      }
+    },
+    "Normal" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Nothing planned" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada planificado"
+          }
+        }
+      }
+    },
+    "Nothing stands in the way." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada lo impide."
+          }
+        }
+      }
+    },
+    "On one knee, with the other leg straight in front of you. Lean forward from your hips with a long back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre una rodilla, con la otra pierna recta delante. Inclínate desde la cadera con la espalda larga."
+          }
+        }
+      }
+    },
+    "One hand on a wall behind you, at the height of your shoulder. Turn your chest away from it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una mano en la pared detrás de ti, a la altura del hombro. Gira el pecho hacia el otro lado."
+          }
+        }
+      }
+    },
+    "One knee on the floor, the other foot in front. Tighten your buttocks and push your hips forward." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una rodilla en el suelo y el otro pie delante. Aprieta los glúteos y lleva la cadera hacia delante."
+          }
+        }
+      }
+    },
+    "One leg in front, one behind" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una pierna delante y otra detrás"
+          }
+        }
+      }
+    },
+    "One leg in front, one behind, hips facing forward. Go down slowly, with your hands on the floor." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una pierna delante y otra detrás, con la cadera al frente. Baja despacio, con las manos en el suelo."
+          }
+        }
+      }
+    },
+    "Other" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro"
+          }
+        }
+      }
+    },
+    "Pick an exercise" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un ejercicio"
+          }
+        }
+      }
+    },
+    "Pilates" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilates"
+          }
+        }
+      }
+    },
+    "Pink" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosa"
+          }
+        }
+      }
+    },
+    "Pull day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día de tirón"
+          }
+        }
+      }
+    },
+    "Push day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día de empuje"
+          }
+        }
+      }
+    },
+    "Put one heel on a step or a low chair, with that leg straight. Lean forward from your hips with a long back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apoya un talón en un escalón o una silla baja, con esa pierna recta. Inclínate desde la cadera con la espalda larga."
+          }
+        }
+      }
+    },
+    "Quads" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuádriceps"
+          }
+        }
+      }
+    },
+    "R" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D"
+          }
+        }
+      }
+    },
+    "RPE runs from 1 to 10" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El RPE va del 1 al 10"
+          }
+        }
+      }
+    },
+    "Race" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Competición"
+          }
+        }
+      }
+    },
+    "Rest over" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin del descanso"
+          }
+        }
+      }
+    },
+    "Right" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derecha"
+          }
+        }
+      }
+    },
+    "Right hand on the wall" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mano derecha en la pared"
+          }
+        }
+      }
+    },
+    "Right leg back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna derecha atrás"
+          }
+        }
+      }
+    },
+    "Right leg bent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna derecha flexionada"
+          }
+        }
+      }
+    },
+    "Right leg in front" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna derecha delante"
+          }
+        }
+      }
+    },
+    "Right leg straight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna derecha recta"
+          }
+        }
+      }
+    },
+    "Right leg up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierna derecha arriba"
+          }
+        }
+      }
+    },
+    "Rounds + reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rondas + reps"
+          }
+        }
+      }
+    },
+    "Row %lld, %@: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fila %lld, %@: %@"
+          }
+        }
+      }
+    },
+    "Row %lld: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fila %lld: %@"
+          }
+        }
+      }
+    },
+    "Run" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carrera"
+          }
+        }
+      }
+    },
+    "Same weight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mismo peso"
+          }
+        }
+      }
+    },
+    "Scaled" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scaled"
+          }
+        }
+      }
+    },
+    "Seated fold" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexión sentado"
+          }
+        }
+      }
+    },
+    "Seconds run from 0 to 59" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los segundos van del 0 al 59"
+          }
+        }
+      }
+    },
+    "Session" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión"
+          }
+        }
+      }
+    },
+    "Shoulders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hombros"
+          }
+        }
+      }
+    },
+    "Shoulders and back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hombros y espalda"
+          }
+        }
+      }
+    },
+    "Side lunge" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zancada lateral"
+          }
+        }
+      }
+    },
+    "Sign in to continue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión para continuar."
+          }
+        }
+      }
+    },
+    "Sign-in did not finish: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha terminado de iniciar sesión: %@"
+          }
+        }
+      }
+    },
+    "Sit with both legs straight. Lean forward from your hips and reach for your feet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siéntate con las dos piernas rectas. Inclínate desde la cadera y busca los pies."
+          }
+        }
+      }
+    },
+    "Sit with the soles of your feet together. Let your knees sink. Don't push them down." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siéntate con las plantas de los pies juntas. Deja caer las rodillas. No las empujes."
+          }
+        }
+      }
+    },
+    "Sit with your legs wide. Put your hands in front of you and lean forward from your hips." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siéntate con las piernas abiertas. Pon las manos delante e inclínate desde la cadera."
+          }
+        }
+      }
+    },
+    "Slide both feet out to the sides, with your weight on your hands. Go only as low as you can hold." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza los dos pies hacia los lados, con el peso en las manos. Baja solo hasta donde puedas aguantar."
+          }
+        }
+      }
+    },
+    "Slide your front heel forward and your back knee back. Carry your weight on your hands, on blocks or books." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza el talón delantero hacia delante y la rodilla trasera hacia atrás. Apoya el peso en las manos, sobre bloques o libros."
+          }
+        }
+      }
+    },
+    "Something else" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra cosa"
+          }
+        }
+      }
+    },
+    "Split with support" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spagat con apoyo"
+          }
+        }
+      }
+    },
+    "Stand and bend your knees a little. Let your upper body and your head hang." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pie, dobla un poco las rodillas. Deja colgar el tronco y la cabeza."
+          }
+        }
+      }
+    },
+    "Stand on one leg and pull the other heel to your buttock. Keep your knees together." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pie sobre una pierna, lleva el otro talón al glúteo. Mantén las rodillas juntas."
+          }
+        }
+      }
+    },
+    "Stand wide. Bend one knee and bring your hips over it. The other leg stays straight." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pie con las piernas separadas. Dobla una rodilla y lleva la cadera sobre ella. La otra pierna sigue recta."
+          }
+        }
+      }
+    },
+    "Stand with straight legs and reach down slowly. Measure from your fingertips to the floor. 0 is touching it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pie con las piernas rectas, baja las manos despacio. Mide desde las yemas de los dedos hasta el suelo. 0 es tocarlo."
+          }
+        }
+      }
+    },
+    "Standing fold" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flexión de pie"
+          }
+        }
+      }
+    },
+    "Standing quad stretch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuádriceps de pie"
+          }
+        }
+      }
+    },
+    "Start a session" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza una sesión"
+          }
+        }
+      }
+    },
+    "Steel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acero"
+          }
+        }
+      }
+    },
+    "Straddle" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piernas abiertas sentado"
+          }
+        }
+      }
+    },
+    "Stretching" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estiramientos"
+          }
+        }
+      }
+    },
+    "Strong" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuerte"
+          }
+        }
+      }
+    },
+    "Swimming" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natación"
+          }
+        }
+      }
+    },
+    "Tempo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo"
+          }
+        }
+      }
+    },
+    "Tempo run" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carrera tempo"
+          }
+        }
+      }
+    },
+    "That was another account. Nothing was deleted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Era otra cuenta. No se ha borrado nada."
+          }
+        }
+      }
+    },
+    "The database is still waking up. Try again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La base de datos aún se está despertando. Vuelve a intentarlo en un momento."
+          }
+        }
+      }
+    },
+    "The server answered with an error (%lld). Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor ha respondido con un error (%lld). Vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "The server sent something this version of the app can't read." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor ha enviado algo que esta versión de la app no puede leer."
+          }
+        }
+      }
+    },
+    "There were places left on %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El %@ quedaban plazas."
+          }
+        }
+      }
+    },
+    "Tick the sets you did first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca primero las series que hiciste"
+          }
+        }
+      }
+    },
+    "Time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo"
+          }
+        }
+      }
+    },
+    "Too much" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiado"
+          }
+        }
+      }
+    },
+    "Total reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reps totales"
+          }
+        }
+      }
+    },
+    "Touch your toes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocar la punta de los pies"
+          }
+        }
+      }
+    },
+    "Training" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entreno"
+          }
+        }
+      }
+    },
+    "Upper body" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tren superior"
+          }
+        }
+      }
+    },
+    "Use a shorter name for the race" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa un nombre más corto para la carrera"
+          }
+        }
+      }
+    },
+    "Very" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mucho"
+          }
+        }
+      }
+    },
+    "Very easy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy fácil"
+          }
+        }
+      }
+    },
+    "Very hard" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy duro"
+          }
+        }
+      }
+    },
+    "Very strong" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy fuerte"
+          }
+        }
+      }
+    },
+    "Very weak" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy flojo"
+          }
+        }
+      }
+    },
+    "Violet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violeta"
+          }
+        }
+      }
+    },
+    "WOD" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WOD"
+          }
+        }
+      }
+    },
+    "Warm-up %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calentamiento %@"
+          }
+        }
+      }
+    },
+    "Weak" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flojo"
+          }
+        }
+      }
+    },
+    "Whole body" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo el cuerpo"
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amarillo"
+          }
+        }
+      }
+    },
+    "Yoga" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yoga"
+          }
+        }
+      }
+    },
+    "You are ill. Rest until you feel well again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás enfermo. Descansa hasta que te encuentres bien."
+          }
+        }
+      }
+    },
+    "You are tired, and your legs have worked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes cansancio, y tus piernas ya han trabajado."
+          }
+        }
+      }
+    },
+    "You did %lld of the %lld planned sessions. That is most likely why it stands still." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has hecho %1$lld de las %2$lld sesiones planificadas. Seguramente por eso no avanzas."
+          }
+        }
+      }
+    },
+    "You have %lld minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes %lld minutos."
+          }
+        }
+      }
+    },
+    "You have pain. Don't run on it. If it stays, let someone look at it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes dolor. No corras así. Si no se quita, que te lo miren."
+          }
+        }
+      }
+    },
+    "You slept %@ hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has dormido %@ horas."
+          }
+        }
+      }
+    },
+    "You slept less than you need." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has dormido menos de lo que necesitas."
+          }
+        }
+      }
+    },
+    "Your data is deleted, but your sign-in and email address aren't yet. Sign in, and choose Delete account in Settings again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus datos están borrados, pero tu acceso y tu correo aún no. Inicia sesión y vuelve a elegir «Borrar cuenta» en Ajustes."
+          }
+        }
+      }
+    },
+    "Your legs are very sore." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes muchas agujetas en las piernas."
+          }
+        }
+      }
+    },
+    "Your legs worked hard in the gym." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus piernas han trabajado duro en el gimnasio."
+          }
+        }
+      }
+    },
+    "Your runs point to %@ faster than your goal, %@ per km." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus carreras apuntan a %1$@ menos que tu objetivo, %2$@ por km."
+          }
+        }
+      }
+    },
+    "Your runs point to %@ faster than your goal." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus carreras apuntan a %@ menos que tu objetivo."
+          }
+        }
+      }
+    },
+    "Your runs point to exactly your goal." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus carreras apuntan justo a tu objetivo."
+          }
+        }
+      }
+    },
+    "no code came back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no ha llegado ningún código."
+          }
+        }
+      }
+    },
+    "no secure random numbers." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no hay números aleatorios seguros."
+          }
+        }
+      }
+    },
+    "reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "reps"
+          }
+        }
+      }
+    },
+    "seconds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "segundos"
+          }
+        }
+      }
+    },
+    "set done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "serie hecha"
+          }
+        }
+      }
+    },
+    "sets done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "series hechas"
+          }
+        }
+      }
+    },
+    "the answer did not match the request." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la respuesta no corresponde a la petición."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

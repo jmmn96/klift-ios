@@ -68,6 +68,5 @@ extension Log {
 /// "Chest", "Chest and triceps", "Chest, side delts and triceps"
 public func list(_ muscles: [Muscle]) -> String {
     let names = muscles.enumerated().map { $0.offset == 0 ? $0.element.name : $0.element.name.lowercased() }
-    guard let last = names.last, names.count > 1 else { return names.first ?? "" }
-    return names.dropLast().joined(separator: ", ") + " and " + last
+    return listed(names)
 }

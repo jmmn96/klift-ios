@@ -14,11 +14,11 @@ struct ForgottenButtons: View {
     var body: some View {
         VStack(spacing: 10) {
             if let end = forgotten.lastLogged {
-                main("Finish at \(clockTime(end))") { onFinish(end) }
+                main(String(localized: "Finish at \(clockTime(end))")) { onFinish(end) }
             } else if isEmpty {
-                main("Delete session", onDelete)
+                main(String(localized: "Delete session"), onDelete)
             } else {
-                main("Set when it ended", onEdit)
+                main(String(localized: "Set when it ended"), onEdit)
             }
             HStack(spacing: 10) {
                 Button("Carry on") { model.goOn(with: session) }
@@ -36,10 +36,13 @@ struct ForgottenButtons: View {
 extension Forgotten {
     /// "Pull day has nothing new since 19:12 yesterday."
     func reason(_ session: TrainingSession, isEmpty: Bool, now: Date) -> String {
-        func moment(_ date: Date) -> String { clockTime(date) + (calendarDay(date) == calendarDay(now) ? "" : " yesterday") } // it is open for a day at most
-        let name = session.title.isEmpty ? "This session" : session.title, start = "\(name) started at \(moment(session.startedAt ?? now))."
-        if let lastLogged { return "\(name) has nothing new since \(moment(lastLogged))." }
-        return isEmpty ? start + " Nothing is logged in it." : start + " When did it end?"
+        func moment(_ date: Date) -> String { // it is open for a day at most
+            let time = clockTime(date)
+            return calendarDay(date) == calendarDay(now) ? time : String(localized: "\(time) yesterday")
+        }
+        let name = session.title.isEmpty ? String(localized: "This session") : session.title, start = String(localized: "\(name) started at \(moment(session.startedAt ?? now)).")
+        if let lastLogged { return String(localized: "\(name) has nothing new since \(moment(lastLogged)).") }
+        return start + " " + (isEmpty ? String(localized: "Nothing is logged in it.") : String(localized: "When did it end?"))
     }
 }
 
@@ -52,15 +55,18 @@ struct DeleteSessionAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         let lifts = session.flatMap { model.log?.entries(in: $0.id).count } ?? 0, wods = session.flatMap { model.log?.results(in: $0.id).count } ?? 0
-        content.alert("Delete \(session?.name ?? "session")?", isPresented: $isPresented, presenting: session) { session in
+        content.alert("Delete \(session?.name ?? String(localized: "session"))?", isPresented: $isPresented, presenting: session) { session in
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 onDelete()
                 model.delete(session)
             }
         } message: { _ in
-            Text(lifts + wods == 0 ? "Nothing is logged in it."
-                : "This also deletes \([lifts == 0 ? nil : counted(lifts, "lift"), wods == 0 ? nil : counted(wods, "WOD")].compactMap(\.self).joined(separator: " and ")). It can't be undone.")
+            if lifts + wods == 0 {
+                Text("Nothing is logged in it.")
+            } else {
+                Text("This also deletes \(listed([lifts == 0 ? nil : counted(lifts, .lift), wods == 0 ? nil : counted(wods, .wod)].compactMap(\.self))). It can't be undone.")
+            }
         }
     }
 }
@@ -74,10 +80,11 @@ struct UnsentNote: View {
     var body: some View {
         if model.isWaiting {
             ForEach(model.unsent.filter { $0.isSession && (session == nil || $0.id == session) }) { item in
-                note("\(item.name) is \(item.isDelete ? "deleted" : "finished") on this iPhone, but not saved yet. Klift keeps trying.")
+                note(item.isDelete ? String(localized: "\(item.name) is deleted on this iPhone, but not saved yet. Klift keeps trying.")
+                    : String(localized: "\(item.name) is finished on this iPhone, but not saved yet. Klift keeps trying."))
             }
             let lifts = model.unsent.count { !$0.isSession && (session == nil || $0.draft?.sessionId == session) }
-            if lifts > 0 { note("\(counted(lifts, "lift")) not sent yet. Klift keeps trying.") }
+            if lifts > 0 { note(String(localized: "\(counted(lifts, .lift)) not sent yet. Klift keeps trying.")) }
         }
     }
 

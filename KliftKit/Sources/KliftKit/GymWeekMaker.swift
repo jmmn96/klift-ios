@@ -8,12 +8,12 @@ public struct GymWeekPlan: Sendable {
 
         var name: String {
             switch self {
-            case .fullBody: "Full body"
-            case .upper: "Upper body"
-            case .lower: "Lower body"
-            case .chestShoulders: "Chest and shoulders"
-            case .backArms: "Back and arms"
-            case .legs: "Legs and core"
+            case .fullBody: tr("Full body")
+            case .upper: tr("Upper body")
+            case .lower: tr("Lower body")
+            case .chestShoulders: tr("Chest and shoulders")
+            case .backArms: tr("Back and arms")
+            case .legs: tr("Legs and core")
             }
         }
         /// Keys of `RoutineGroup`.

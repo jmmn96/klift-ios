@@ -44,7 +44,12 @@ public struct LiftStatus: Codable, Hashable, Sendable {
         public var isTimed: Bool?
 
         /// "102.5 kg × 5"
-        public var text: String { [weight.isEmpty ? "" : "\(weight) kg", reps.isEmpty ? "" : weight.isEmpty ? "\(reps)\(isTimed == true ? " s" : " reps")" : "× \(reps)\(isTimed == true ? " s" : "")"].filter { !$0.isEmpty }.joined(separator: " ") }
+        public var text: String {
+            let kg = Language.current == .spanish ? weight.replacingOccurrences(of: ".", with: ",") : weight
+            let unit = isTimed == true ? "s" : weight.isEmpty ? tr("reps") : ""
+            let count = [weight.isEmpty ? reps : "× \(reps)", unit].filter { !$0.isEmpty }.joined(separator: " ")
+            return [kg.isEmpty ? "" : "\(kg) kg", reps.isEmpty ? "" : count].filter { !$0.isEmpty }.joined(separator: " ")
+        }
     }
 
     public let exercise: String
@@ -110,7 +115,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
 
     /// Throws what keeps it from being saved.
     public func check() throws {
-        guard exercise != nil else { throw DraftProblem(message: "Pick an exercise") }
+        guard exercise != nil else { throw DraftProblem(message: tr("Pick an exercise")) }
         _ = try setsToSave()
     }
 
@@ -195,8 +200,8 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     /// What a set still needs before it can be ticked. The list has a field for it; one set at a time says it instead.
     public func missing(_ id: UUID) -> String? {
         guard let exercise, let set = sets.first(where: { $0.id == id }) else { return nil }
-        if (parseNumber(set.reps) ?? 0) < 0.5 { return "Add the \(exercise.countName) first" }
-        if set.isSuggested, set.weight.isEmpty, exercise.step != nil { return "Add the weight first" }
+        if (parseNumber(set.reps) ?? 0) < 0.5 { return exercise.timed ? tr("Add the seconds first") : tr("Add the reps first") }
+        if set.isSuggested, set.weight.isEmpty, exercise.step != nil { return tr("Add the weight first") }
         return nil
     }
 
@@ -209,7 +214,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     /// Nil unless a new lift is being logged.
     func status(rest: Int) -> LiftStatus? {
         guard let exercise else { return nil }
-        return LiftStatus(exercise: exercise.name, count: sets.count, next: next.map { number, set in
+        return LiftStatus(exercise: exercise.shownName, count: sets.count, next: next.map { number, set in
             .init(number: number, weight: set.weight, reps: set.reps, isWarmup: set.isWarmup, step: exercise.step ?? 2.5, isTimed: exercise.timed)
         }, toSave: countToSave, rest: rest)
     }
@@ -237,7 +242,7 @@ public struct LiftDraft: Codable, Equatable, Sendable {
     /// The exercise a changed lift had when it was opened.
     public var exerciseBefore: Int? { original?.exercise }
 
-    private var countName: String { exercise?.countName ?? "reps" }
+    private var isTimed: Bool { exercise?.timed == true }
 
     public var countToSave: Int { sets.count(where: \.counts) }
 
@@ -256,23 +261,23 @@ public struct LiftDraft: Codable, Equatable, Sendable {
         let ready = try sets.enumerated().filter(\.element.counts).map { index, set in
             let n = index + 1
             guard set.weight.trimmed.isEmpty || parseNumber(set.weight).map({ (0...1000).contains($0) }) == true else {
-                throw DraftProblem(message: "Check the weight of set \(n)")
+                throw DraftProblem(message: tr("Check the weight of set \(n)"))
             }
             if set.isSuggested, set.weight.isEmpty, exercise?.step != nil {
-                throw DraftProblem(message: "Add the weight for set \(n)")
+                throw DraftProblem(message: tr("Add the weight for set \(n)"))
             }
-            guard let reps = parseNumber(set.reps), reps <= 1000 else { throw DraftProblem(message: "Check the \(countName) of set \(n)") }
+            guard let reps = parseNumber(set.reps), reps <= 1000 else { throw DraftProblem(message: isTimed ? tr("Check the seconds of set \(n)") : tr("Check the reps of set \(n)")) }
             guard set.rpe.trimmed.isEmpty || parseNumber(set.rpe).map({ (1...10).contains($0) }) == true else {
-                throw DraftProblem(message: "RPE runs from 1 to 10")
+                throw DraftProblem(message: tr("RPE runs from 1 to 10"))
             }
             return LiftSet(weightKg: parseNumber(set.weight) ?? 0, reps: Int(reps.rounded()), rpe: parseNumber(set.rpe),
                            side: set.side, isWarmup: set.isWarmup)
         }
         if let i = sets.firstIndex(where: { !$0.counts && !$0.isSuggested && !($0.weight + $0.reps).trimmed.isEmpty }) {
-            throw DraftProblem(message: "Add the \(countName) for set \(i + 1), or remove it")
+            throw DraftProblem(message: isTimed ? tr("Add the seconds for set \(i + 1), or remove it") : tr("Add the reps for set \(i + 1), or remove it"))
         }
         guard !ready.isEmpty else {
-            throw DraftProblem(message: sets.contains(where: \.isSuggested) ? "Tick the sets you did first" : "Add \(countName) to at least one set")
+            throw DraftProblem(message: sets.contains(where: \.isSuggested) ? tr("Tick the sets you did first") : isTimed ? tr("Add seconds to at least one set") : tr("Add reps to at least one set"))
         }
         return ready
     }

@@ -66,17 +66,17 @@ struct SetRow: View {
 
     @ViewBuilder private var numbers: some View {
         Group {
-            field("kg", .weight, "Set \(number) weight in kg")
+            field("kg", .weight, String(localized: "Set \(number) weight in kg"))
             Text("×").foregroundStyle(Color.quiet)
-            field(exercise?.timed == true ? "sec" : "reps", .reps, "Set \(number) \(exercise?.countName ?? "reps")")
+            field(exercise?.timed == true ? String(localized: "sec") : String(localized: "reps"), .reps, String(localized: "Set \(number) \(exercise?.countName ?? String(localized: "reps"))"))
         }
         .opacity(isFaded ? 0.45 : 1)
     }
 
     @ViewBuilder private var marks: some View {
-        field("RPE", .rpe, "Set \(number) RPE").opacity(isFaded ? 0.45 : 1)
+        field("RPE", .rpe, String(localized: "Set \(number) RPE")).opacity(isFaded ? 0.45 : 1)
         if exercise?.unilateral == true {
-            Button(set.side?.rawValue ?? "L/R", action: onSide)
+            Button(set.side == nil ? String(localized: "L/R") : set.side == .left ? String(localized: "L") : String(localized: "R"), action: onSide)
                 .foregroundStyle(set.side == nil ? Color.quiet : Color.primary)
                 .frame(minWidth: 34, minHeight: 44)
                 .accessibilityLabel("Set \(number) side")
@@ -94,7 +94,8 @@ struct SetRow: View {
     }
 
     private func field(_ hint: String, _ field: DraftSet.Field, _ label: String) -> some View {
-        TextField(hint, text: Binding { text(field) } set: { onType($0, field) })
+        let typed = Binding { text(field) } set: { onType($0, field) }
+        return TextField(hint, text: field == .reps ? typed : typed.number)
             .keyboardType(field == .reps ? .numberPad : .decimalPad)
             .multilineTextAlignment(.center)
             .monospacedDigit()

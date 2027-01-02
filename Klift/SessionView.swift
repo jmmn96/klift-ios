@@ -58,7 +58,8 @@ struct SessionView: View {
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Finish") { if sheet.setsNotDone > 0 { isAskingToFinish = true } else { finish(session, at: .now) } }
-                            .confirmationDialog("\(counted(sheet.setsNotDone, "set")) \(sheet.setsNotDone == 1 ? "is" : "are") not done. Finish anyway?", isPresented: $isAskingToFinish, titleVisibility: .visible) {
+                            .confirmationDialog(sheet.setsNotDone == 1 ? String(localized: "\(counted(sheet.setsNotDone, .set)) is not done. Finish anyway?")
+                                : String(localized: "\(counted(sheet.setsNotDone, .set)) are not done. Finish anyway?"), isPresented: $isAskingToFinish, titleVisibility: .visible) {
                                 Button("Finish anyway") { finish(session, at: .now) }
                             }
                     }
@@ -124,8 +125,8 @@ struct SessionView: View {
 extension Entry {
     /// "RPE 8, 8, 8.5", when any was given.
     var effort: String {
-        let rpes = sets.compactMap(\.rpe).map(plain)
-        return rpes.isEmpty ? "" : "RPE " + rpes.joined(separator: ", ")
+        let rpes = sets.compactMap(\.rpe).map { shown($0) }
+        return rpes.isEmpty ? "" : "RPE " + rpes.joined(separator: Language.current == .spanish ? " · " : ", ") // a comma is the decimal mark there
     }
 }
 
@@ -135,10 +136,10 @@ struct EntryRow: View {
     var body: some View {
         HStack {
             LiftPicture(exercise: entry.exercise, size: 36)
-            InfoRow(title: entry.exercise.name, detail: [entry.summary, entry.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+            InfoRow(title: entry.exercise.shownName, detail: [entry.summary, entry.notes].filter { !$0.isEmpty }.joined(separator: " · "))
             if entry.topWeight > 0 {
                 PlateStack(exercise: entry.exercise, weight: entry.topWeight)
-                board("\(plain(entry.topWeight)) kg")
+                board("\(shown(entry.topWeight)) kg")
             }
         }
         .accessibilityElement(children: .combine)
@@ -149,7 +150,7 @@ struct ResultRow: View {
     let result: WodResult
 
     var body: some View {
-        InfoRow(title: result.title, detail: [result.scaleName, result.notes].filter { !$0.isEmpty }.joined(separator: " · "), value: result.score)
+        InfoRow(title: result.title, detail: [result.scaleName, result.notes].filter { !$0.isEmpty }.joined(separator: " · "), value: result.shownScore)
     }
 }
 
@@ -181,8 +182,8 @@ struct SessionForm: View {
                 DatePicker("Date", selection: $day, displayedComponents: .date)
                 if session != nil {
                     Section("Times") {
-                        time("Started", $start)
-                        time("Finished", $end)
+                        time(String(localized: "Started"), $start)
+                        time(String(localized: "Finished"), $end)
                     }
                     Section("Notes") { TextField("Optional", text: $notes, axis: .vertical) }
                 }

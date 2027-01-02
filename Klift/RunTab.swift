@@ -6,6 +6,7 @@ struct RunSpot: Equatable {
     enum Part: String, CaseIterable, Identifiable {
         case runs = "Runs", races = "Races"
         var id: String { rawValue }
+        var name: String { self == .runs ? String(localized: "Runs") : String(localized: "Races") }
     }
     var part = Part.runs
     /// Of the race calendar: 0 is this month, and the day that was tapped.
@@ -62,7 +63,7 @@ struct RunTab: View {
                 }
             }
             ToolbarItem(placement: .principal) {
-                Picker("Show", selection: $model.run.part) { ForEach(RunSpot.Part.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).frame(width: 190)
+                Picker("Show", selection: $model.run.part) { ForEach(RunSpot.Part.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented).frame(width: Language.current == .spanish ? 240 : 190) // "Competiciones" is long
             }
         }
         .toolbarBackground(Color.rubber, for: .navigationBar)
@@ -124,19 +125,19 @@ private struct RunRows: View {
         // Today's run is on the dark top already
         let next = Array(ahead.filter { $0.body.plannedOn > calendarDay(model.now) }.prefix(3)), longest = next.compactMap(\.body.distanceM).max() ?? 0
         RunQuestion().sheetCard()
-        HomeSection("Coming up") {
+        HomeSection(String(localized: "Coming up")) {
             ForEach(next) { NextRunRow(workout: $0, longest: longest).homeRow() }
             if next.isEmpty { Text("Nothing planned").foregroundStyle(Color.quiet).homeRow() }
-            if ahead.count > 3 { SheetLink("All \(ahead.count) planned runs", to: .plannedRuns) }
-            if log.plansRuns { SheetLink(log.hasRunPlan(now: .now) ? "Plan runs again" : "See the runs Klift proposes", to: .runPlan) }
+            if ahead.count > 3 { SheetLink(String(localized: "All \(ahead.count) planned runs"), to: .plannedRuns) }
+            if log.plansRuns { SheetLink(log.hasRunPlan(now: .now) ? String(localized: "Plan runs again") : String(localized: "See the runs Klift proposes"), to: .runPlan) }
         }
         PredictionRows()
-        HomeSection("Latest runs") {
+        HomeSection(String(localized: "Latest runs")) {
             ForEach(runs.prefix(3)) { LatestRunRow(run: $0).homeRow() }
             if runs.isEmpty { Text("No runs yet").foregroundStyle(Color.quiet).homeRow() }
-            if runs.count > 3 { SheetLink("All \(runs.count) runs", to: .allRuns) }
+            if runs.count > 3 { SheetLink(String(localized: "All \(runs.count) runs"), to: .allRuns) }
         }
-        HomeSection("Km a week", detail: stats.averageWeekM.map { "\(oneDecimal($0)) km on average" } ?? "") { WeeksChart(weeks: stats.weeks, yours: model.me.colour).padding(.top, 14) }
+        HomeSection(String(localized: "Km a week"), detail: stats.averageWeekM.map { String(localized: "\(oneDecimal($0)) km on average") } ?? "") { WeeksChart(weeks: stats.weeks, yours: model.me.colour).padding(.top, 14) }
         if stats.runs > 0 { StatsRows(stats: stats) }
     }
 }
@@ -171,8 +172,8 @@ private struct NextRunRow: View {
 
     var body: some View {
         let plan = workout.body, date = calendarDate(plan.plannedOn) ?? .now, isLarge = textSize.isAccessibilitySize
-        let title = plan.title.isEmpty ? (plan.runKind ?? .other).name : plan.title // without the distance: that is next to it
-        let parts: [String] = [isLarge ? plan.distanceM.map(kilometres) ?? "" : "", plan.pace ?? "", plan.stepText, plan.notes]
+        let title = plan.title.isEmpty ? (plan.runKind ?? .other).name : plan.source == "self" ? plan.title : ServerText.planTitle(plan.title) // without the distance: that is next to it
+        let parts: [String] = [isLarge ? plan.distanceM.map(kilometres) ?? "" : "", plan.pace ?? "", plan.stepText, plan.shownNotes]
         let details = parts.filter { !$0.isEmpty }.joined(separator: " · ")
         let width: CGFloat = max(12, 72 * CGFloat(plan.distanceM ?? 0) / CGFloat(max(1, longest)))
         HStack(spacing: 14) {
@@ -237,7 +238,7 @@ private struct LatestRunRow: View {
                         Spacer(minLength: 8)
                         Text(dayText(run.performedOn)).font(.subheadline).foregroundStyle(Color.quiet)
                     }
-                    Text(([run.name == run.kind.name ? "" : run.kind.name, clock(run.durationS), run.pace] + (run.avgHr.map { ["\($0) bpm"] } ?? []) + [run.notes]).filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text(([run.name == run.kind.name ? "" : run.kind.name, clock(run.durationS), run.pace] + (run.avgHr.map { [String(localized: "\($0) bpm")] } ?? []) + [run.notes]).filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Color.quiet)
                 }
                 .multilineTextAlignment(.leading)
@@ -264,7 +265,7 @@ private struct WeeksChart: View {
                 ForEach(weeks) { week in
                     let isNow = week.number == 0, shown = week.doneM + week.toDoM
                     VStack(spacing: 4) {
-                        if shown > 0 { Text(plain((Double(shown) / 1000).rounded())).font(.board(.footnote)).monospacedDigit().foregroundStyle(isNow ? Color.primary : .quiet).fixedSize() }
+                        if shown > 0 { Text("\(Int((Double(shown) / 1000).rounded()))").font(.board(.footnote)).monospacedDigit().foregroundStyle(isNow ? Color.primary : .quiet).fixedSize() }
                         WeekColumn(week: week, height: 120 * Double(shown) / Double(most), fill: isNow ? yours.color : .primary, edge: isNow && yours.isLight ? .rubber : nil, outline: .quiet)
                     }
                     .frame(maxWidth: .infinity)
@@ -292,7 +293,7 @@ private struct WeeksChart: View {
     }
 
     private func spoken(_ week: RunStats.Week) -> String {
-        let done: String? = week.doneM > 0 || week.number <= 0 ? "\(oneDecimal(week.doneM)) km" : nil, toDo: String? = week.toDoM > 0 ? "\(oneDecimal(week.toDoM)) km planned" : nil
+        let done: String? = week.doneM > 0 || week.number <= 0 ? "\(oneDecimal(week.doneM)) km" : nil, toDo: String? = week.toDoM > 0 ? String(localized: "\(oneDecimal(week.toDoM)) km planned") : nil
         return [done, toDo].compactMap(\.self).joined(separator: ", ")
     }
 }
@@ -324,10 +325,10 @@ private struct StatsRows: View {
     let stats: RunStats
 
     var body: some View {
-        HomeSection("Last 12 months") {
-            Figures(items: [("Distance", "\(plain((Double(stats.metres) / 1000).rounded())) km"), ("Runs", "\(stats.runs)"), ("Time", stats.seconds < 3600 ? "\(stats.seconds / 60) min" : "\(stats.seconds / 3600) h")]).padding(.vertical, 12).homeRow()
-            if let pace = stats.paceS { InfoRow(title: "Average pace", detail: "The last 28 days", value: "\(clock(pace)) /km").padding(.vertical, 8).homeRow() }
-            if let longest = stats.longest { InfoRow(title: "Longest run", detail: "\(longest.name), \(dayText(longest.performedOn))", value: kilometres(longest.distanceM)).padding(.vertical, 8).homeRow() }
+        HomeSection(String(localized: "Last 12 months")) {
+            Figures(items: [(String(localized: "Distance"), "\(Int((Double(stats.metres) / 1000).rounded())) km"), (String(localized: "Runs"), "\(stats.runs)"), (String(localized: "Time"), stats.seconds < 3600 ? "\(stats.seconds / 60) min" : "\(stats.seconds / 3600) h")]).padding(.vertical, 12).homeRow()
+            if let pace = stats.paceS { InfoRow(title: String(localized: "Average pace"), detail: String(localized: "The last 28 days"), value: "\(clock(pace)) /km").padding(.vertical, 8).homeRow() }
+            if let longest = stats.longest { InfoRow(title: String(localized: "Longest run"), detail: "\(longest.name), \(dayText(longest.performedOn))", value: kilometres(longest.distanceM)).padding(.vertical, 8).homeRow() }
         }
     }
 }

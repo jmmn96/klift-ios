@@ -76,8 +76,8 @@ struct Problem: View {
 /// "Today", "Yesterday", "Sat 19 Dec", with the year when it is another one.
 func dayText(_ day: String) -> String {
     guard let date = calendarDate(day) else { return day }
-    if day == calendarDay(.now) { return "Today" }
-    if day == calendarDay(.now, addingDays: -1) { return "Yesterday" }
+    if day == calendarDay(.now) { return String(localized: "Today") }
+    if day == calendarDay(.now, addingDays: -1) { return String(localized: "Yesterday") }
     let style = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
     return date.formatted(day.prefix(4) == calendarDay(.now).prefix(4) ? style : style.year())
 }
@@ -90,15 +90,21 @@ func duration(_ minutes: Int) -> String {
     minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h" + (minutes % 60 > 0 ? " \(minutes % 60) min" : "")
 }
 
-func counted(_ count: Int, _ word: String) -> String { "\(count) \(word)\(count == 1 ? "" : "s")" }
-
 extension TrainingSession {
     /// "Sat 19 Dec · 17:30–18:44 · 1 h 14 min"
     var when: String {
         var parts = [dayText(performedOn)]
         if let startedAt, let endedAt, let minutes { parts += ["\(clockTime(startedAt))–\(clockTime(endedAt))", duration(minutes)] }
-        else if let startedAt { parts.append("Started \(clockTime(startedAt))") }
+        else if let startedAt { parts.append(String(localized: "Started \(clockTime(startedAt))")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+extension Binding where Value == String {
+    /// For a field with decimals: in Spanish it shows a comma, and what is kept always has a point (`plain`). In English it changes nothing.
+    var number: Binding<String> {
+        guard Language.current == .spanish else { return self }
+        return Binding { wrappedValue.replacingOccurrences(of: ".", with: ",") } set: { wrappedValue = $0.replacingOccurrences(of: ",", with: ".") }
     }
 }
 

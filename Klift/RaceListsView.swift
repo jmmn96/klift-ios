@@ -35,7 +35,8 @@ struct RaceListsView: View {
 
 extension SeriesProgress {
     /// "2 of 6", with what is next when you have started.
-    var summary: String { isComplete ? "Complete: \(done.count) of \(series.races.count) races" : "\(count) of \(series.needed)" + (series.needed < series.races.count ? ", from \(series.races.count) races" : "") }
+    var summary: String { isComplete ? String(localized: "Complete: \(done.count) of \(series.races.count) races")
+            : series.needed < series.races.count ? String(localized: "\(count) of \(series.needed), from \(series.races.count) races") : String(localized: "\(count) of \(series.needed)") }
 }
 
 /// A piece for every race it takes. Never without the words next to it.
@@ -81,7 +82,7 @@ struct RaceSeriesView: View {
                 } footer: {
                     Note {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(series.note)
+                            Text(ServerText.seriesNote(series.note))
                             if !series.organiser.isEmpty { Text("Klift isn't connected to \(series.organiser). They decide what counts for their medal.") }
                             Text("Dates come from the organisers. Klift last checked them on \((calendarDate(list.checkedOn) ?? .now).formatted(.dateTime.day().month(.wide).year())): look at their site before you enter.")
                         }
@@ -89,7 +90,7 @@ struct RaceSeriesView: View {
                 }
             }
         }
-        .navigationTitle(model.raceList?.series(id)?.name ?? "Race list")
+        .navigationTitle(model.raceList?.series(id)?.name ?? String(localized: "Race list"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadRaces() }
         .onAppear { model.problem = nil }
@@ -98,8 +99,8 @@ struct RaceSeriesView: View {
     private func link(_ item: SeriesProgress.Item, @ViewBuilder _ row: () -> some View) -> some View { NavigationLink(value: Route.listedRace(series: id, race: item.race.key), label: row) }
 
     private func detail(_ item: SeriesProgress.Item, _ log: Log) -> String {
-        [item.race.place, log.planned(item.race, now: model.now) != nil ? "In your plan" : nil, item.race.daysText(now: model.now), item.race.entryText(now: model.now),
-         item.early.map { "Your race of \(dayText($0.performedOn)) was too early to count" }].compactMap(\.self).joined(separator: " · ")
+        [item.race.place, log.planned(item.race, now: model.now) != nil ? String(localized: "In your plan") : nil, item.race.daysText(now: model.now), item.race.entryText(now: model.now),
+         item.early.map { String(localized: "Your race of \(dayText($0.performedOn)) was too early to count") }].compactMap(\.self).joined(separator: " · ")
     }
 }
 
@@ -131,15 +132,15 @@ extension SeriesRace {
     /// "Sun 3 Oct 2027", or two days.
     func daysText(now: Date) -> String {
         let days = days(now: now)
-        return days.isEmpty ? "No date yet" : days.map(dayText).joined(separator: " and ")
+        return days.isEmpty ? String(localized: "No date yet") : listed(days.map(dayText))
     }
 
     func entryText(now: Date) -> String? {
         guard !days(now: now).isEmpty else { return nil }
         switch entries {
-        case "open": return "Entries open"
-        case "full": return "Full"
-        case "later": return "Entries open later"
+        case "open": return String(localized: "Entries open")
+        case "full": return String(localized: "Full")
+        case "later": return String(localized: "Entries open later")
         default: return nil
         }
     }
@@ -207,7 +208,7 @@ struct ListedRaceView: View {
     }
 
     private func tooEarly(_ run: Run, _ race: SeriesRace, _ series: RaceSeries) -> String? {
-        race.countsFrom.flatMap { run.performedOn < $0 ? "Doesn't count for \(series.name): races count from \(dayText($0))" : nil }
+        race.countsFrom.flatMap { run.performedOn < $0 ? String(localized: "Doesn't count for \(series.name): races count from \(dayText($0))") : nil }
     }
 }
 

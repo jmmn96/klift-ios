@@ -6,7 +6,7 @@ extension TrainingWeek.Day {
     var spoken: String {
         let name = (calendarDate(day) ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
         let done = sessions.map(\.name) + runs.map(\.name) + activities.map(\.name), plans = day >= calendarDay(.now) ? planned.map(\.body.name) : []
-        return [name, day == calendarDay(.now) ? "today" : nil, done.isEmpty ? nil : "done: " + done.joined(separator: ", "), plans.isEmpty ? nil : "planned: " + plans.joined(separator: ", ")]
+        return [name, day == calendarDay(.now) ? String(localized: "today") : nil, done.isEmpty ? nil : String(localized: "done: \(done.joined(separator: ", "))"), plans.isEmpty ? nil : String(localized: "planned: \(plans.joined(separator: ", "))")]
             .compactMap(\.self).joined(separator: ", ")
     }
 }

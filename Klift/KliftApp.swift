@@ -83,7 +83,8 @@ struct RootView: View {
                     }
                     Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { NavigationStack(path: $model.calendarPath) { CalendarView().routes() }.modifier(RestInset()) }
                     if model.log?.showsRuns == true {
-                        Tab("Run", systemImage: "figure.run", value: AppTab.run) { NavigationStack(path: $model.runPath) { RunTab().routes() }.modifier(RestInset()) }
+                        // its own key: "Run" is also the noun, which is another word in Spanish
+                        Tab(String(localized: "tab.run", defaultValue: "Run"), systemImage: "figure.run", value: AppTab.run) { NavigationStack(path: $model.runPath) { RunTab().routes() }.modifier(RestInset()) }
                     }
                     Tab("Progress", systemImage: "chart.line.uptrend.xyaxis", value: AppTab.progress) { NavigationStack { ProgressTab().routes() }.modifier(RestInset()) }
                     Tab("Library", systemImage: "books.vertical", value: AppTab.library) { NavigationStack { LibraryView().routes() }.modifier(RestInset()) }

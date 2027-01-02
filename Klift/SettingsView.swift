@@ -26,7 +26,7 @@ struct SettingsView: View {
                 }
                 if let log = model.log {
                     Section {
-                        Button { isChangingHelp = true } label: { LabeledContent("Training", value: log.profile?.level.name ?? "Not set up").foregroundStyle(Color.primary) }
+                        Button { isChangingHelp = true } label: { LabeledContent("Training", value: log.profile?.level.name ?? String(localized: "Not set up")).foregroundStyle(Color.primary) }
                     }
                     HealthSection()
                 }

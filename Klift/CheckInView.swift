@@ -35,11 +35,11 @@ struct CheckInView: View {
             Section("Sore legs") {
                 Picker("Sore legs", selection: $me.soreness) { ForEach(Soreness.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented)
                 HStack(spacing: 8) {
-                    sign("Very tired", $me.isTired)
-                    sign("Pain", $me.hasPain)
-                    sign("Ill", $me.isIll)
+                    sign(String(localized: "Very tired"), $me.isTired)
+                    sign(String(localized: "Pain"), $me.hasPain)
+                    sign(String(localized: "Ill"), $me.isIll)
                 }
-                NavigationLink { more } label: { InfoRow(title: "Sleep, gym and time", detail: summary) }
+                NavigationLink { more } label: { InfoRow(title: String(localized: "Sleep, gym and time"), detail: summary) }
             }
             .listRowSeparator(.hidden)
             Section {
@@ -78,7 +78,7 @@ struct CheckInView: View {
 
     /// "Slept 7 h 30 min · Gym: heavy · 45 min to run"
     private var summary: String {
-        [me.sleep.map { "Slept \(hours($0))" }, "Gym for your legs: \(me.legs.name.lowercased())", me.minutes.map { "\(duration($0)) for a run" }].compactMap(\.self).joined(separator: " · ")
+        [me.sleep.map { String(localized: "Slept \(hours($0))") }, String(localized: "Gym for your legs: \(me.legs.name.lowercased())"), me.minutes.map { String(localized: "\(duration($0)) for a run") }].compactMap(\.self).joined(separator: " · ")
     }
 
     private var more: some View {
@@ -128,10 +128,10 @@ struct CheckInView: View {
     private func result(_ change: RunChange) -> (title: String, detail: String) {
         let run = workout.body.name
         return switch change {
-        case .keep: ("Run as planned", run)
-        case .easier(let metres), .shorter(let metres): ("Today: \(workout.body.after(change).runKind?.name.lowercased() ?? "run") of \(kilometres(metres))", "Instead of \(run)")
-        case .move(let day): ("Moved to \(nearDay(day))", "\(run) is on that day now. You see it under Coming up, and in Calendar.")
-        case .rest: ("Rest today", "\(run) is skipped.")
+        case .keep: (String(localized: "Run as planned"), run)
+        case .easier(let metres), .shorter(let metres): (String(localized: "Today: \(workout.body.after(change).runKind?.name.lowercased() ?? String(localized: "run")) of \(kilometres(metres))"), String(localized: "Instead of \(run)"))
+        case .move(let day): (String(localized: "Moved to \(nearDay(day))"), String(localized: "\(run) is on that day now. You see it under Coming up, and in Calendar."))
+        case .rest: (String(localized: "Rest today"), String(localized: "\(run) is skipped."))
         }
     }
 
@@ -150,8 +150,8 @@ struct CheckInView: View {
             Note {
                 VStack(alignment: .leading, spacing: 4) {
                     if sleepIsFromHealth {
-                        let usual = me.usualSleep.map { " Usual for you: \(hours($0))." } ?? ""
-                        Text("Your sleep comes from Apple Health." + usual)
+                        if let usual = me.usualSleep { Text("Your sleep comes from Apple Health. Usual for you: \(hours(usual)).") }
+                        else { Text("Your sleep comes from Apple Health.") }
                     }
                     Text("The gym comes from your log of yesterday and today. You can change both.")
                 }
@@ -161,11 +161,11 @@ struct CheckInView: View {
 
     private func name(_ change: RunChange) -> String {
         switch change {
-        case .keep: "Run as planned"
-        case .easier(let metres): "Easy run of \(kilometres(metres)) instead"
-        case .shorter(let metres): "Shorter: \(kilometres(metres))"
-        case .move(let day): "Move it to \(nearDay(day))"
-        case .rest: "Rest today"
+        case .keep: String(localized: "Run as planned")
+        case .easier(let metres): String(localized: "Easy run of \(kilometres(metres)) instead")
+        case .shorter(let metres): String(localized: "Shorter: \(kilometres(metres))")
+        case .move(let day): String(localized: "Move it to \(nearDay(day))")
+        case .rest: String(localized: "Rest today")
         }
     }
 
@@ -194,12 +194,12 @@ struct CheckInView: View {
             guard let feeling = try await FeelingReader.read(String(text.prefix(500))) else { return }
             let before = me
             me.add(feeling, from: text)
-            let found = [me.hasPain && !before.hasPain ? "pain" : nil, me.isIll && !before.isIll ? "ill" : nil,
-                         me.soreness != before.soreness ? (me.soreness == .very ? "very sore legs" : "a bit sore") : nil,
-                         me.isTired && !before.isTired ? "very tired" : nil, me.minutes != before.minutes ? me.minutes.map { "\(duration($0)) for a run" } : nil].compactMap(\.self)
-            note = found.isEmpty ? "Nothing new found in your words. Tap your answers yourself." : "Filled in: \(found.formatted(.list(type: .and))). Is that right? You can change it."
+            let found = [me.hasPain && !before.hasPain ? String(localized: "pain") : nil, me.isIll && !before.isIll ? String(localized: "ill") : nil,
+                         me.soreness != before.soreness ? (me.soreness == .very ? String(localized: "very sore legs") : String(localized: "a bit sore")) : nil,
+                         me.isTired && !before.isTired ? String(localized: "very tired") : nil, me.minutes != before.minutes ? me.minutes.map { String(localized: "\(duration($0)) for a run") } : nil].compactMap(\.self)
+            note = found.isEmpty ? String(localized: "Nothing new found in your words. Tap your answers yourself.") : String(localized: "Filled in: \(listed(found)). Is that right? You can change it.")
         } catch {
-            note = "The model could not read this. Tap your answers yourself."
+            note = String(localized: "The model could not read this. Tap your answers yourself.")
         }
     }
 

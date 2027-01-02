@@ -113,7 +113,8 @@ struct StretchRows: View {
         } footer: {
             Note {
                 VStack(alignment: .leading, spacing: 6) {
-                    if change != 0 { Text("Holds are \(abs(change)) s \(change > 0 ? "longer" : "shorter") than last time.") }
+                    if change > 0 { Text("Holds are \(change) s longer than last time.") }
+                    if change < 0 { Text("Holds are \(-change) s shorter than last time.") }
                     if log.stretchLater(now: model.now) { Text("You lift today. Stretch after it: long holds just before make you weaker for a while.") }
                 }
             }
@@ -121,7 +122,7 @@ struct StretchRows: View {
         Section {
             ForEach(session.stretches) { row($0, holds($0, session.holdS)) }
             Button { model.measuring = progress.goal } label: {
-                Label { InfoRow(title: "Measure", detail: progress.latest.map { ago($0.measuredOn) } ?? "") } icon: { Image(systemName: "ruler") }
+                Label { InfoRow(title: String(localized: "Measure"), detail: progress.latest.map { ago($0.measuredOn) } ?? "") } icon: { Image(systemName: "ruler") }
             }
             .tint(.primary)
             if let advice = progress.advice { Label(advice.text, systemImage: "lightbulb") }
@@ -135,12 +136,14 @@ struct StretchRows: View {
 
     private func ago(_ day: String) -> String {
         let days = daysBetween(day, calendarDay(model.now))
-        return days <= 0 ? "Today" : "\(counted(days, "day")) ago"
+        return days <= 0 ? String(localized: "Today") : String(localized: "\(counted(days, .day)) ago")
     }
 }
 
 /// "2 × 40 s on each side"
-func holds(_ stretch: Stretch, _ seconds: Int) -> String { "\(StretchSession.rounds) × \(seconds) s" + (stretch.sided == nil ? "" : " on each side") }
+func holds(_ stretch: Stretch, _ seconds: Int) -> String {
+    stretch.sided == nil ? "\(StretchSession.rounds) × \(seconds) s" : String(localized: "\(StretchSession.rounds) × \(seconds) s on each side")
+}
 
 private struct StretchRow: View {
     @Environment(AppModel.self) private var model
@@ -167,7 +170,7 @@ struct ToGo: View {
                 ForEach(values) { value in
                     VStack(alignment: .leading, spacing: 4) {
                         if let side = value.sideName { Text(side).font(.subheadline).foregroundStyle(Color.quiet) }
-                        BigNumber(plain(value.cm), size: number).fixedSize(horizontal: true, vertical: false)
+                        BigNumber(shown(value.cm), size: number).fixedSize(horizontal: true, vertical: false)
                     }
                 }
             }
@@ -181,9 +184,9 @@ struct ToGo: View {
     static func spoken(_ values: [StretchValue]) -> String {
         let parts = values.enumerated().map { i, value in
             let side = value.sideName.map { (i == 0 ? $0 : $0.lowercased()) + " " } ?? ""
-            return "\(side)\(plain(value.cm)) cm"
+            return "\(side)\(shown(value.cm)) cm"
         }
-        return parts.joined(separator: ", ") + " to go"
+        return String(localized: "\(parts.joined(separator: ", ")) to go")
     }
 }
 
@@ -193,10 +196,10 @@ extension StretchProgress {
         guard let closer, let day = first?.measuredOn else { return nil }
         let parts = closer.enumerated().map { i, value in
             let side = value.sideName.map { (i == 0 ? $0 : $0.lowercased()) + " " } ?? ""
-            return side + (value.cm > 0 ? "\(plain(value.cm)) cm closer" : value.cm < 0 ? "\(plain(-value.cm)) cm further" : "the same")
+            return side + (value.cm > 0 ? String(localized: "\(shown(value.cm)) cm closer") : value.cm < 0 ? String(localized: "\(shown(-value.cm)) cm further") : String(localized: "the same"))
         }
         let text = parts.joined(separator: ", ")
-        return text.prefix(1).uppercased() + text.dropFirst() + " since \(shortDay(day))"
+        return String(localized: "\(text.firstUppercased) since \(shortDay(day))")
     }
 }
 
@@ -208,7 +211,7 @@ private struct StretchChart: View {
         Chart(points) { point in
             LineMark(x: .value("Day", calendarDate(point.day) ?? .now), y: .value("cm", point.cm)).foregroundStyle(Color.primary).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
             PointMark(x: .value("Day", calendarDate(point.day) ?? .now), y: .value("cm", point.cm)).foregroundStyle(Color.primary)
-                .accessibilityLabel(shortDay(point.day)).accessibilityValue("\(plain(point.cm)) cm to go")
+                .accessibilityLabel(shortDay(point.day)).accessibilityValue("\(shown(point.cm)) cm to go")
         }
         .chartYScale(domain: 0...max(1, (points.map(\.cm).max() ?? 0) * 1.1))
         .chartXAxis(.hidden)
@@ -271,7 +274,7 @@ private struct StretchGoalForm: View {
                 } header: {
                     Text("How far are you now?")
                 } footer: {
-                    Note { Text("\(goal.measuring)\(goal.hasSides ? " One side is enough." : "") You can also leave it empty and measure after the first session, when you are warm.") }
+                    Note { Text(goal.measuring + (goal.hasSides ? " " + String(localized: "One side is enough.") : "") + " " + String(localized: "You can also leave it empty and measure after the first session, when you are warm.")) }
                 }
                 Section("Days") {
                     ForEach(1...7, id: \.self) { day in
@@ -309,7 +312,7 @@ private struct StretchGoalForm: View {
 
     private func save() async {
         problem = nil
-        guard !days.isEmpty else { problem = "Choose at least one day"; return }
+        guard !days.isEmpty else { problem = String(localized: "Choose at least one day"); return }
         var check: StretchCheck?
         do { if !draft.isEmpty { check = try draft.check(on: calendarDay(.now)) } } catch {
             problem = error.localizedDescription
@@ -334,10 +337,10 @@ private struct StretchFields: View {
 
     var body: some View {
         if draft.goal.hasSides {
-            field("Left", $draft.left, last?.leftCm)
-            field("Right", $draft.right, last?.rightCm)
+            field(String(localized: "Left"), $draft.left.number, last?.leftCm)
+            field(String(localized: "Right"), $draft.right.number, last?.rightCm)
         } else {
-            field("To go", $draft.cm, last?.cm)
+            field(String(localized: "To go"), $draft.cm.number, last?.cm)
         }
     }
 
@@ -350,7 +353,7 @@ private struct StretchFields: View {
             }
         } label: {
             Text(name)
-            if let last { Text("Last: \(plain(last))") }
+            if let last { Text("Last: \(shown(last))") }
         }
     }
 }
@@ -397,7 +400,7 @@ struct StretchMeasureView: View {
     }
 
     private func chips(_ range: Range<Int>) -> some View {
-        ForEach([("Knees", "45"), ("Mid-shin", "25"), ("Ankles", "10"), ("Floor", "0")][range], id: \.0) { name, cm in
+        ForEach([(String(localized: "Knees"), "45"), (String(localized: "Mid-shin"), "25"), (String(localized: "Ankles"), "10"), (String(localized: "Floor"), "0")][range], id: \.0) { name, cm in
             Button { draft.cm = cm } label: { Text("\(name) \(cm)").font(.subheadline).lineLimit(1).fixedSize() }
         }
     }

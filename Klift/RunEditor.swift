@@ -13,7 +13,7 @@ struct RunEditor: View {
                 form(draft)
                     .disabled(model.isBusy)
                     .scrollDismissesKeyboard(.interactively)
-                    .navigationTitle("\(draft.runId == nil ? "Log a" : "Change") \(draft.kind == .race ? "race" : "run")")
+                    .navigationTitle(draft.runId == nil ? draft.kind == .race ? String(localized: "Log a race") : String(localized: "Log a run") : draft.kind == .race ? String(localized: "Change race") : String(localized: "Change run"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
@@ -36,23 +36,23 @@ struct RunEditor: View {
             if let problem = model.problem { Problem(problem) }
             Section {
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.runDraft?.day = calendarDay($0) }, in: ...Date.now, displayedComponents: .date)
-                Picker("Kind", selection: Binding { draft.kind } set: { model.runDraft?.kind = $0 }) { ForEach(RunKind.allCases) { Text($0 == .other ? "Other" : $0.name).tag($0) } }
+                Picker("Kind", selection: Binding { draft.kind } set: { model.runDraft?.kind = $0 }) { ForEach(RunKind.allCases) { Text($0 == .other ? String(localized: "Other") : $0.name).tag($0) } }
                 if draft.kind == .race { TextField("Name of the race, such as Reading Half", text: text(\.title)) }
             }
             Section {
-                number("Distance in km", "8.2", \.distance, decimal: true)
+                number(String(localized: "Distance in km"), String(localized: "8.2"), \.distance, decimal: true)
                 LabeledContent("Time") {
                     HStack(spacing: 4) {
-                        part("h", "Hours", \.hours)
+                        part("h", String(localized: "Hours"), \.hours)
                         Text(":").foregroundStyle(Color.quiet)
-                        part("min", "Minutes", \.minutes)
+                        part("min", String(localized: "Minutes"), \.minutes)
                         Text(":").foregroundStyle(Color.quiet)
-                        part("sec", "Seconds", \.seconds)
+                        part(String(localized: "sec"), String(localized: "Seconds"), \.seconds)
                     }
                 }
             }
             Section("Optional") {
-                number("Average heart rate", "150", \.heartRate)
+                number(String(localized: "Average heart rate"), "150", \.heartRate)
                 number("RPE", "1–10", \.rpe, decimal: true)
                 Picker("How it felt", selection: Binding { draft.feel } set: { model.runDraft?.feel = $0 }) {
                     Text("Not said").tag(RunFeel?.none)
@@ -77,7 +77,7 @@ struct RunEditor: View {
 
     private func number(_ label: String, _ hint: String, _ field: WritableKeyPath<RunDraft, String>, decimal: Bool = false) -> some View {
         LabeledContent(label) {
-            TextField(hint, text: text(field)).keyboardType(decimal ? .decimalPad : .numberPad).multilineTextAlignment(.trailing).monospacedDigit()
+            TextField(hint, text: decimal ? text(field).number : text(field)).keyboardType(decimal ? .decimalPad : .numberPad).multilineTextAlignment(.trailing).monospacedDigit()
         }
     }
 
@@ -105,7 +105,7 @@ struct RunRow: View {
                         Spacer(minLength: 8)
                         if let day { Text(day).font(.subheadline).foregroundStyle(Color.quiet) } else { board(kilometres(run.distanceM)) }
                     }
-                    Text(([kind, day == nil ? "" : kilometres(run.distanceM), clock(run.durationS), run.pace] + (run.avgHr.map { ["\($0) bpm"] } ?? []) + [run.notes]).filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text(([kind, day == nil ? "" : kilometres(run.distanceM), clock(run.durationS), run.pace] + (run.avgHr.map { [String(localized: "\($0) bpm")] } ?? []) + [run.notes]).filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Color.quiet).multilineTextAlignment(.leading)
                 }
             }

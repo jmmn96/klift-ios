@@ -32,12 +32,12 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
     public var isBarbell: Bool { equipment == "barbell" }
 
     /// "8 reps", or "45 s". Never write "reps" next to a number by hand.
-    public func count(_ number: Int) -> String { timed ? "\(number) s" : "\(number) reps" }
+    public func count(_ number: Int) -> String { timed ? "\(number) s" : tr("\(String(number)) reps") }
     /// What comes after "×": "8", or "45 s".
     public func times(_ number: Int) -> String { timed ? "\(number) s" : "\(number)" }
-    public var countName: String { timed ? "seconds" : "reps" }
+    public var countName: String { timed ? tr("seconds") : tr("reps") }
     /// "102.5 kg × 5", "8 reps", "10 kg × 45 s"
-    public func text(_ weight: Double, _ number: Int) -> String { weight > 0 ? "\(plain(weight)) kg × \(times(number))" : count(number) }
+    public func text(_ weight: Double, _ number: Int) -> String { weight > 0 ? "\(shown(weight)) kg × \(times(number))" : count(number) }
 
     /// Without a weight, a planned set of it is not finished: someone has to choose one. Not for pull-ups, and not for "other".
     public var hasWeight: Bool { !["bodyweight", "other"].contains(equipment) }
@@ -70,13 +70,13 @@ public struct Entry: Codable, Identifiable, Equatable, Sendable {
         let work = sets.filter { !$0.isWarmup }, warmups = sets.count - work.count
         var parts: [(text: String, count: Int)] = []
         for set in work.isEmpty ? sets : work {
-            var text = set.weightKg > 0 ? "\(plain(set.weightKg))×\(exercise.times(set.reps))" : exercise.count(set.reps)
-            if let side = set.side { text += " \(side.rawValue)" }
-            if let rpe = set.rpe { text += " @\(plain(rpe))" }
+            var text = set.weightKg > 0 ? "\(shown(set.weightKg))×\(exercise.times(set.reps))" : exercise.count(set.reps)
+            if let side = set.side { text += " \(side == .left ? tr("L") : tr("R"))" }
+            if let rpe = set.rpe { text += " @\(shown(rpe))" }
             if parts.last?.text == text { parts[parts.count - 1].count += 1 } else { parts.append((text, 1)) }
         }
         return parts.map { $0.count > 1 ? "\($0.text) ×\($0.count)" : $0.text }.joined(separator: ", ")
-            + (warmups > 0 && !work.isEmpty ? " · +\(warmups) warm-up" : "")
+            + (warmups > 0 && !work.isEmpty ? " · " + tr("+\(String(warmups)) warm-up") : "")
     }
 }
 
@@ -103,7 +103,9 @@ public struct WodResult: Codable, Identifiable, Equatable, Sendable {
     public let primaryMuscles: [String]?
     public let secondaryMuscles: [String]?
 
-    public var scaleName: String { ["rx": "Rx", "rx_plus": "Rx+", "scaled": "Scaled"][scale] ?? scale }
+    public var scaleName: String { ["rx": "Rx", "rx_plus": "Rx+", "scaled": tr("Scaled")][scale] ?? scale }
+    /// `score` is the server's, in English: show this one.
+    public var shownScore: String { ServerText.score(score) }
 }
 
 public struct Wod: Codable, Identifiable, Hashable, Sendable {
@@ -147,7 +149,7 @@ public struct TrainingSession: Codable, Identifiable, Equatable, Sendable {
     public let endedAt: Date?
     public let createdAt: Date
 
-    public var name: String { title.isEmpty ? "Session" : title }
+    public var name: String { title.isEmpty ? tr("Session") : title }
 
     /// Noon on that day here, for showing it. Nil if the server sent something else.
     public var day: Date? { calendarDate(performedOn) }
@@ -240,14 +242,14 @@ public struct Log: Codable, Equatable, Sendable {
     /// Search by name or alias: exact first, then what starts with the words, then what contains them all.
     /// Ties go to the exercise used most, then the shorter name.
     public func search(_ text: String, limit: Int = 30) -> [Exercise] {
-        let query = Self.normal(text), words = query.split(separator: " ")
+        let query = Self.searchKey(text), words = query.split(separator: " ")
         guard !words.isEmpty else { return [] }
         let uses = Dictionary(entries.map { ($0.exercise.id, 1) }, uniquingKeysWith: +)
         return exercises.compactMap { exercise -> (rank: (Int, Int, Int), exercise: Exercise)? in
-            let scores = ([exercise.name] + exercise.aliases).map(Self.normal).compactMap { name in
+            let scores = Self.searchNames(exercise).compactMap { name in
                 name == query ? 0 : name.hasPrefix(query) ? 1 : words.allSatisfy { name.contains($0) } ? 2 : nil
             }
-            return scores.min().map { (($0, -(uses[exercise.id] ?? 0), exercise.name.count), exercise) }
+            return scores.min().map { (($0, -(uses[exercise.id] ?? 0), exercise.shownName.count), exercise) }
         }
         .sorted { $0.rank < $1.rank }.prefix(limit).map(\.exercise)
     }
@@ -293,10 +295,10 @@ public struct Log: Codable, Equatable, Sendable {
 
     /// Named WODs that match, those that start with the text first. Everything for no text.
     public func searchWods(_ text: String) -> [Wod] {
-        let query = Self.normal(text)
+        let query = Self.searchKey(text)
         if query.isEmpty { return wods }
-        let found = wods.filter { Self.normal($0.name).contains(query) }
-        return found.filter { Self.normal($0.name).hasPrefix(query) } + found.filter { !Self.normal($0.name).hasPrefix(query) }
+        let found = wods.filter { Self.searchKey($0.name).contains(query) }
+        return found.filter { Self.searchKey($0.name).hasPrefix(query) } + found.filter { !Self.searchKey($0.name).hasPrefix(query) }
     }
 
     public mutating func removeEntry(_ id: UUID) { entries.removeAll { $0.id == id } }
@@ -317,14 +319,23 @@ public struct Log: Codable, Equatable, Sendable {
     /// Sessions with their lifts and WODs, newest first. A filter keeps the sessions with that name whole,
     /// and of the others only the lifts and WODs that match.
     public func history(_ filter: String = "") -> [(session: TrainingSession, entries: [Entry], results: [WodResult])] {
-        let query = Self.normal(filter)
+        let query = Self.searchKey(filter)
         return latestSessions.compactMap { session in
             let entries = entries(in: session.id), results = results(in: session.id)
-            if query.isEmpty || Self.normal(session.title).contains(query) { return (session, entries, results) }
-            let lifts = entries.filter { Self.normal($0.exercise.name).contains(query) }
-            let wods = results.filter { Self.normal($0.title).contains(query) }
+            if query.isEmpty || Self.searchKey(session.title).contains(query) { return (session, entries, results) }
+            let lifts = entries.filter { Self.searchNames($0.exercise).contains { $0.contains(query) } }
+            let wods = results.filter { Self.searchKey($0.title).contains(query) }
             return lifts.isEmpty && wods.isEmpty ? nil : (session, lifts, wods)
         }
+    }
+
+    /// For what someone types to search: `normal` without accents, so "triceps" finds "tríceps".
+    static func searchKey(_ text: String) -> String { normal(text.folding(options: .diacriticInsensitive, locale: nil)) }
+
+    /// What an exercise is found by: its name, its aliases and its Spanish name, in both languages.
+    private static func searchNames(_ exercise: Exercise) -> [String] {
+        let spanish = exercise.custom ? nil : SpanishNames.exercises[exercise.name] ?? SpanishNames.searchOnly[exercise.name]
+        return ([exercise.name] + exercise.aliases + (spanish.map { [$0] } ?? [])).map(searchKey)
     }
 
     static func normal(_ text: String) -> String {

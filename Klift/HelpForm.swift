@@ -4,16 +4,16 @@ import SwiftUI
 extension HelpLevel {
     var name: String {
         switch self {
-        case .lifts: "Weights only"
-        case .journal: "Weights and runs"
-        case .runs, .coach: "Klift plans your runs"
+        case .lifts: String(localized: "Weights only")
+        case .journal: String(localized: "Weights and runs")
+        case .runs, .coach: String(localized: "Klift plans your runs")
         }
     }
     var detail: String {
         switch self {
-        case .lifts: "A journal for lifting and WODs, as now."
-        case .journal: "Log runs too, and plan your own week."
-        case .runs, .coach: "Runs that fit around the rest of your training. You see every plan before it is saved."
+        case .lifts: String(localized: "A journal for lifting and WODs, as now.")
+        case .journal: String(localized: "Log runs too, and plan your own week.")
+        case .runs, .coach: String(localized: "Runs that fit around the rest of your training. You see every plan before it is saved.")
         }
     }
 }
@@ -40,8 +40,8 @@ struct HelpForm: View {
         if profile.level == .coach { profile.level = .runs }
         if profile.runsPerWeek == 0 { profile.runsPerWeek = 3 }
         _profile = State(initialValue: profile)
-        _weekly = State(initialValue: profile.weeklyRunM.map { plain(Double($0) / 1000) } ?? "")
-        _longest = State(initialValue: profile.longestRunM.map { plain(Double($0) / 1000) } ?? "")
+        _weekly = State(initialValue: profile.weeklyRunM.map { plain(Double($0) / 1000) } ?? "") // data
+        _longest = State(initialValue: profile.longestRunM.map { plain(Double($0) / 1000) } ?? "") // data
         _raceDay = State(initialValue: profile.goalOn.flatMap(calendarDate))
         _goalHours = State(initialValue: profile.goalTimeS.map { String($0 / 3600) } ?? "")
         _goalMinutes = State(initialValue: profile.goalTimeS.map { String(format: "%02d", $0 / 60 % 60) } ?? "")
@@ -91,7 +91,7 @@ struct HelpForm: View {
                 TextField("What is \u{201C}Something else\u{201D}?", text: Binding { profile.otherDays?.first { $0.kind == .other }?.title ?? "" } set: { profile.setTitle($0) })
             }
             ForEach(ActivityKind.allCases.filter { $0.asksAboutLegs && profile.does($0) }) { kind in
-                Toggle("Tired legs after \(kind == .other ? "it" : kind.name.lowercased())?", isOn: Binding { profile.otherDays?.first { $0.kind == kind }?.tiredLegs == true } set: { profile.setTiredLegs($0, after: kind) })
+                Toggle(kind == .other ? String(localized: "Tired legs after it?") : String(localized: "Tired legs after \(kind.name.lowercased())?"), isOn: Binding { profile.otherDays?.first { $0.kind == kind }?.tiredLegs == true } set: { profile.setTiredLegs($0, after: kind) })
             }
         } header: {
             Text("What do you do on which day?")
@@ -101,9 +101,9 @@ struct HelpForm: View {
             }
         }
         Section {
-            Stepper("\(counted(profile.runsPerWeek, "run")) a week", value: $profile.runsPerWeek, in: 1...6)
-            number("Km a week now", "20", $weekly)
-            number("Longest run now, km", "8", $longest)
+            Stepper("\(counted(profile.runsPerWeek, .run)) a week", value: $profile.runsPerWeek, in: 1...6)
+            number(String(localized: "Km a week now"), "20", $weekly.number)
+            number(String(localized: "Longest run now, km"), "8", $longest.number)
         } header: {
             Text("Running")
         } footer: {
@@ -123,9 +123,9 @@ struct HelpForm: View {
                 .pickerStyle(.segmented)
                 .onChange(of: isPace) { convert() }
                 if isPace {
-                    pair("Pace per km", ("min", "Pace minutes", $paceMinutes), ("sec", "Pace seconds", $paceSeconds))
+                    pair(String(localized: "Pace per km"), ("min", String(localized: "Pace minutes"), $paceMinutes), (String(localized: "sec"), String(localized: "Pace seconds"), $paceSeconds))
                 } else {
-                    pair("Time", ("h", "Goal hours", $goalHours), ("min", "Goal minutes", $goalMinutes))
+                    pair(String(localized: "Time"), ("h", String(localized: "Goal hours"), $goalHours), ("min", String(localized: "Goal minutes"), $goalMinutes))
                 }
                 if case .some(.some(let time)) = goalTime, let pace = profile.goal.pace(forTime: time) {
                     Text(isPace ? "That is a time of \(clock(time))." : "That is \(clock(pace)) per km.").foregroundStyle(Color.quiet)
@@ -178,15 +178,15 @@ struct HelpForm: View {
         var answers = profile
         problem = nil
         if answers.level == .runs {
-            if answers.otherDays?.contains(where: { $0.kind == .other && $0.title.trimmingCharacters(in: .whitespaces).isEmpty }) == true { problem = "Say what \u{201C}Something else\u{201D} is, or take it off."; return }
+            if answers.otherDays?.contains(where: { $0.kind == .other && $0.title.trimmingCharacters(in: .whitespaces).isEmpty }) == true { problem = String(localized: "Say what \u{201C}Something else\u{201D} is, or take it off."); return }
             func metres(_ text: String, _ most: Double) -> Int?? {
                 if text.trimmingCharacters(in: .whitespaces).isEmpty { return .some(nil) }
                 return parseNumber(text).flatMap { (0...most).contains($0) ? .some(Int(($0 * 1000).rounded())) : nil }
             }
-            guard let a = metres(weekly, 300), let b = metres(longest, 100) else { problem = "Check the distances. A week goes up to 300 km and one run up to 100 km."; return }
+            guard let a = metres(weekly, 300), let b = metres(longest, 100) else { problem = String(localized: "Check the distances. A week goes up to 300 km and one run up to 100 km."); return }
             (answers.weeklyRunM, answers.longestRunM) = (a, b)
             answers.goalOn = answers.goal.isRace ? raceDay.map(calendarDay) : nil
-            guard let time = goalTime else { problem = isPace ? "Check the goal pace: minutes and seconds per km, such as 5 and 12." : "Check the goal time: hours and minutes, such as 1 and 50."; return }
+            guard let time = goalTime else { problem = isPace ? String(localized: "Check the goal pace: minutes and seconds per km, such as 5 and 12.") : String(localized: "Check the goal time: hours and minutes, such as 1 and 50."); return }
             answers.goalTimeS = time
         }
         if await model.save(answers) {
@@ -211,17 +211,17 @@ private struct DayRow: View {
             ForEach(ActivityKind.allCases.filter { $0 != .stretching }) { kind in Toggle(kind.name, isOn: Binding { profile.does(kind, on: day) } set: { _ in profile.toggle(kind, on: day) }) }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(name)
+                Text(name.firstUppercased)
                 Spacer(minLength: 0)
-                Text(chosen.isEmpty ? "Free" : chosen.formatted(.list(type: .and))).multilineTextAlignment(.trailing).foregroundStyle(chosen.isEmpty ? AnyShapeStyle(Color.quiet) : AnyShapeStyle(.primary))
+                Text(chosen.isEmpty ? String(localized: "Free") : listed(chosen)).multilineTextAlignment(.trailing).foregroundStyle(chosen.isEmpty ? AnyShapeStyle(Color.quiet) : AnyShapeStyle(.primary))
                 Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.quiet)
             }
             .contentShape(.rect)
         }
         .menuActionDismissBehavior(.disabled)
         .tint(.primary)
-        .accessibilityLabel(name)
-        .accessibilityValue(chosen.isEmpty ? "Free" : chosen.formatted(.list(type: .and)))
+        .accessibilityLabel(name.firstUppercased)
+        .accessibilityValue(chosen.isEmpty ? String(localized: "Free") : listed(chosen))
     }
 
     private func isOn(_ days: WritableKeyPath<TrainingProfile, [Int]>) -> Binding<Bool> {
@@ -260,11 +260,11 @@ struct HealthCard: View {
     var body: some View {
         if Health.isAvailable {
             if !model.hasAnsweredHealth {
-                card("Use Apple Health?", model.log?.showsRuns == true ? "Workouts and runs from your watch come in by themselves, and \"How are you today?\" knows how long you slept. Your sleep stays on this iPhone."
-                        : "Workouts from your watch come in by themselves.",
+                card(String(localized: "Use Apple Health?"), model.log?.showsRuns == true ? String(localized: "Workouts and runs from your watch come in by themselves, and \"How are you today?\" knows how long you slept. Your sleep stays on this iPhone.")
+                        : String(localized: "Workouts from your watch come in by themselves."),
                      turnOn: { await model.turnOnHealth() }, notNow: model.leaveHealthOff)
             } else if model.readsHealth, model.readsWorkouts == nil {
-                card("Your other workouts too?", "Strength training, cycling, yoga and more from Apple Health.",
+                card(String(localized: "Your other workouts too?"), String(localized: "Strength training, cycling, yoga and more from Apple Health."),
                      turnOn: { await model.setReadsWorkouts(true) }, notNow: { Task { await model.setReadsWorkouts(false) } })
             }
         }
@@ -313,8 +313,8 @@ struct HealthSection: View {
                 if let note = model.healthNote { Text(note).foregroundStyle(Color.quiet) }
             } footer: {
                 Note {
-                    Text("Garmin Connect and the Apple Watch can put your workouts there. Klift reads those of the last eight weeks, and new ones when you open the app: each only if its switch is on. Walks are left out."
-                         + (runs ? " Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept." : "") + " Klift writes nothing to Apple Health.")
+                    Text([String(localized: "Garmin Connect and the Apple Watch can put your workouts there. Klift reads those of the last eight weeks, and new ones when you open the app: each only if its switch is on. Walks are left out."),
+                          runs ? String(localized: "Your sleep is only read on this iPhone, when you open \"How are you today?\", and never sent or kept.") : "", String(localized: "Klift writes nothing to Apple Health.")].filter { !$0.isEmpty }.joined(separator: " "))
                 }
             }
         }

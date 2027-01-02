@@ -75,7 +75,7 @@ public enum RaceDistance: Int, CaseIterable, Identifiable, Sendable {
     case five = 5_000, ten = 10_000, fifteen = 15_000, half = 21_097, marathon = 42_195
 
     public var id: Int { rawValue }
-    public var name: String { switch self { case .half: "Half marathon"; case .marathon: "Marathon"; default: kilometres(rawValue) } }
+    public var name: String { switch self { case .half: tr("Half marathon"); case .marathon: tr("Marathon"); default: kilometres(rawValue) } }
 
     public init?(metres: Int) {
         guard let found = Self.allCases.first(where: { abs(metres - $0.rawValue) * 100 <= $0.rawValue * 3 }) else { return nil }

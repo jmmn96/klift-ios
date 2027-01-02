@@ -11,19 +11,19 @@ struct MoveView: View {
     var height = 230.0
 
     var body: some View {
-        if hasDrawing == false, let still = Drawings.shared.pictures[exercise.name] { // no connection: the still picture
+        if hasDrawing == false, let still = Drawings.shared.pictures[exercise.name] { // data: no connection, the still picture
             Image(uiImage: still).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: height).accessibilityHidden(true)
         } else if !exercise.custom, hasDrawing != false {
-            Drawing(name: exercise.name, web: model.web, hasDrawing: $hasDrawing)
+            Drawing(name: exercise.name, web: model.web, hasDrawing: $hasDrawing) // data
                 .frame(height: height)
                 .opacity(hasDrawing == true ? 1 : 0)
                 .overlay { // the still picture until it moves: at the gym that can take a while
                     if hasDrawing == nil {
-                        if let still = Drawings.shared.pictures[exercise.name] { Image(uiImage: still).resizable().scaledToFit().accessibilityHidden(true) } else { ProgressView().tint(.white) }
+                        if let still = Drawings.shared.pictures[exercise.name] { Image(uiImage: still).resizable().scaledToFit().accessibilityHidden(true) } else { ProgressView().tint(.white) } // data
                     }
                 }
                 .accessibilityElement()
-                .accessibilityLabel("\(exercise.name): a moving drawing of the lift")
+                .accessibilityLabel("\(exercise.shownName): a moving drawing of the lift")
         }
     }
 }
@@ -112,7 +112,7 @@ struct LiftDetailsSheet: View {
                     LiftDetails(exercise: exercise, last: log.session(session).flatMap { log.lastTime(exercise.id, before: $0) }, bests: log.bests[exercise.id])
                 }
             }
-            .navigationTitle(exercise.name)
+            .navigationTitle(exercise.shownName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

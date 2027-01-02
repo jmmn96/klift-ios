@@ -1,3 +1,4 @@
+import KliftKit
 import SwiftUI
 
 /// Everything Klift stores about you, gone (klift ADR 0041). You type DELETE first, as in the web app. The sign-in stays: `DeleteAccountView` deletes that too.
@@ -20,7 +21,7 @@ struct DeleteDataView: View {
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                 Button("Delete everything", systemImage: "trash", role: .destructive) { Task { await model.deleteAllData() } }
-                    .disabled(word.trimmingCharacters(in: .whitespaces).uppercased() != "DELETE")
+                    .disabled(!["DELETE", "BORRAR"].contains(word.trimmingCharacters(in: .whitespaces).uppercased())) // not shown
                 if let problem = model.problem { Problem(problem) } // here and not at the top, which can be out of view
             } footer: {
                 Note {
@@ -28,7 +29,7 @@ struct DeleteDataView: View {
                 }
             }
             Section {
-                Link(destination: model.web.appending(path: "privacy.html")) { Label("Privacy notice", systemImage: "safari") }
+                Link(destination: model.privacyPage) { Label("Privacy notice", systemImage: "safari") }
             } footer: {
                 Note {
                     Text("Your sign-in and email address stay. To delete those too, choose Delete account in Settings.")
@@ -40,5 +41,13 @@ struct DeleteDataView: View {
         .navigationTitle("Delete all data")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.problem = nil }
+    }
+}
+
+extension AppModel {
+    /// The notice has both languages on one page: `#es` is the Spanish one.
+    var privacyPage: URL {
+        let page = web.appending(path: "privacy.html")
+        return Language.current == .spanish ? URL(string: page.absoluteString + "#es") ?? page : page
     }
 }

@@ -4,7 +4,16 @@ public enum MuscleGroup: String, CaseIterable, Identifiable, Sendable {
     case legs, back, chest, shoulders, arms, core
 
     public var id: String { rawValue }
-    public var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    public var name: String {
+        switch self {
+        case .legs: tr("Legs")
+        case .back: tr("Back")
+        case .chest: tr("Chest")
+        case .shoulders: tr("Shoulders")
+        case .arms: tr("Arms")
+        case .core: tr("Core")
+        }
+    }
     public var muscles: [Muscle] {
         switch self {
         case .legs: [.quads, .hamstrings, .glutes, .adductors, .calves]

@@ -111,9 +111,8 @@ extension Array where Element == String {
     /// "Deadlift, Pull-up and Row", or "Deadlift, Pull-up and 3 more". Each one once.
     public var listed: String {
         let all = reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        if all.count > 3 { return "\(all[0]), \(all[1]) and \(all.count - 2) more" }
-        guard let last = all.last, all.count > 1 else { return all.first ?? "" }
-        return all.dropLast().joined(separator: ", ") + " and " + last
+        if all.count > 3 { return tr("\(all[0]), \(all[1]) and \(all.count - 2) more") }
+        return KliftKit.listed(all)
     }
 }
 

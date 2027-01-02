@@ -35,13 +35,13 @@ struct MuscleView: View {
                     .padding(.vertical, 8)
                 }
                 Section("What worked it") {
-                    ForEach(work.sources[muscle] ?? []) { SourceRow(source: $0, detail: [$0.kind.label, $0.isPrimary ? nil : "Counted half"].compactMap(\.self).joined(separator: " · ")) }
+                    ForEach(work.sources[muscle] ?? []) { SourceRow(source: $0, detail: [$0.kind.label, $0.isPrimary ? nil : String(localized: "Counted half")].compactMap(\.self).joined(separator: " · ")) }
                     if work.sources[muscle] == nil { Text("Nothing in the last 7 days").foregroundStyle(Color.quiet) }
                 }
                 Section("Exercises for it") {
                     ForEach(log.exercises(for: muscle).prefix(12)) { exercise in
                         NavigationLink(value: Route.exercise(exercise.id)) {
-                            InfoRow(title: exercise.name, value: log.bests[exercise.id]?.heaviest.map { exercise.text($0.weightKg, $0.reps) } ?? "")
+                            InfoRow(title: exercise.shownName, value: log.bests[exercise.id]?.heaviest.map { exercise.text($0.weightKg, $0.reps) } ?? "")
                         }
                     }
                 }
@@ -69,4 +69,4 @@ struct SourceRow: View {
 }
 
 /// Sets with one decimal at most.
-func setCount(_ value: Double) -> String { plain((value * 10).rounded() / 10) }
+func setCount(_ value: Double) -> String { shown((value * 10).rounded() / 10) }

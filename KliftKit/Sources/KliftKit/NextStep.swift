@@ -13,7 +13,7 @@ public struct NextStep: Codable, Equatable, Sendable {
 
     /// "+2.5 kg", "+1 rep" or "−5 kg"
     public var text: String {
-        switch change { case .up(let kg): "+\(plain(kg)) kg"; case .rep: "+1 rep"; case .down(let kg): "−\(plain(kg)) kg" }
+        switch change { case .up(let kg): "+\(shown(kg)) kg"; case .rep: tr("+1 rep"); case .down(let kg): "−\(shown(kg)) kg" }
     }
     public var isUp: Bool { if case .down = change { false } else { true } }
 

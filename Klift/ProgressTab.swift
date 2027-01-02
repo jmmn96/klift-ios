@@ -96,7 +96,7 @@ struct ProgressTab: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             board("\(oneDecimal(last.average)) kg", .title)
-                            Text(trend.fourWeekChange.map { "\(signed($0)) kg in 4 weeks" } ?? "Average of 7 days").font(.subheadline).foregroundStyle(Color.quiet)
+                            Text(trend.fourWeekChange.map { String(localized: "\(signed($0)) kg in 4 weeks") } ?? String(localized: "Average of 7 days")).font(.subheadline).foregroundStyle(Color.quiet)
                         }
                         Spacer(minLength: 0)
                         Trend(values: trend.points.suffix(30).map(\.average)).frame(width: 96, height: 40)
@@ -119,7 +119,7 @@ struct ProgressTab: View {
                 Chart(Array(weeks.enumerated()), id: \.offset) { index, week in
                     BarMark(x: .value("Week", shortDay(week.monday)), y: .value("km", Double(week.metres) / 1000), width: .ratio(0.7))
                         .foregroundStyle(index == last ? Color.quiet : Color.accentColor).cornerRadius(5)
-                        .annotation(position: .top) { if week.metres > 0 { Text(plain((Double(week.metres) / 1000).rounded())).font(.footnote).monospacedDigit().foregroundStyle(Color.quiet) } }
+                        .annotation(position: .top) { if week.metres > 0 { Text(shown((Double(week.metres) / 1000).rounded())).font(.footnote).monospacedDigit().foregroundStyle(Color.quiet) } }
                         .accessibilityLabel("Week of \(shortDay(week.monday))").accessibilityValue(kilometres(week.metres))
                 }
                 .chartYAxis(.hidden)
@@ -151,7 +151,7 @@ struct TotalBoard: View {
         VStack(alignment: .leading, spacing: 12) {
             if both.count == 2 {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(plain(both.reduce(0) { $0 + $1.weightKg })).font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    Text(shown(both.reduce(0) { $0 + $1.weightKg })).font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                     Text("kg total").font(.title3).foregroundStyle(Color.quiet)
                 }
                 .accessibilityElement(children: .combine)
@@ -161,12 +161,12 @@ struct TotalBoard: View {
                 ForEach(lifts, id: \.exercise.id) { lift in
                     NavigationLink(value: Route.records(lift.exercise.id)) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(lift.exercise.name).font(.subheadline).foregroundStyle(Color.quiet)
+                            Text(lift.exercise.shownName).font(.subheadline).foregroundStyle(Color.quiet)
                             HStack(spacing: 10) {
-                                Text(lift.best.map { plain($0.weightKg) } ?? "–").font(.board(.largeTitle)).monospacedDigit()
+                                Text(lift.best.map { shown($0.weightKg) } ?? "–").font(.board(.largeTitle)).monospacedDigit()
                                 if let best = lift.best { PlateStack(exercise: lift.exercise, weight: best.weightKg) }
                             }
-                            Text(lift.best.map { dayText($0.performedOn) } ?? "Not logged yet").font(.footnote).foregroundStyle(Color.quiet)
+                            Text(lift.best.map { dayText($0.performedOn) } ?? String(localized: "Not logged yet")).font(.footnote).foregroundStyle(Color.quiet)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)
@@ -195,8 +195,8 @@ struct LiftProgressRow: View {
         NavigationLink(value: Route.records(exercise.id)) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.name)
-                    Text(log.recordChange(of: exercise.id, now: .now)?.text ?? top.map { dayText($0.performedOn) } ?? "Bodyweight").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
+                    Text(exercise.shownName)
+                    Text(log.recordChange(of: exercise.id, now: .now)?.text ?? top.map { dayText($0.performedOn) } ?? String(localized: "Bodyweight")).font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
                 }
                 Spacer(minLength: 0)
                 if !textSize.isAccessibilitySize { Trend(values: Array(log.topWeights(exercise.id).suffix(12))).frame(width: 64, height: 30) }
@@ -210,7 +210,11 @@ struct LiftProgressRow: View {
 extension RecordChange {
     /// "+5 kg in 10 weeks"
     var text: String {
-        gain == 0 ? "Same as \(Log.progressWeeks) weeks ago" : "+\(plain(gain)) \(isSeconds ? "s" : isReps ? gain == 1 ? "rep" : "reps" : "kg") in \(Log.progressWeeks) weeks"
+        let weeks = Log.progressWeeks, amount = shown(gain)
+        if gain == 0 { return String(localized: "Same as \(weeks) weeks ago") }
+        if isSeconds { return String(localized: "+\(amount) s in \(weeks) weeks") }
+        if !isReps { return String(localized: "+\(amount) kg in \(weeks) weeks") }
+        return gain > 1 ? String(localized: "+\(amount) reps in \(weeks) weeks") : String(localized: "+1 rep in \(weeks) weeks")
     }
 }
 
@@ -231,6 +235,9 @@ struct Trend: View {
     }
 }
 
-func oneDecimal(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) }
+func oneDecimal(_ value: Double) -> String {
+    let text = String(format: "%.1f", value)
+    return Language.current == .spanish ? text.replacingOccurrences(of: ".", with: ",") : text
+}
 /// "+0.4", "−1.2" or "±0.0"
 func signed(_ value: Double) -> String { "\(value > 0 ? "+" : value < 0 ? "−" : "±")\(oneDecimal(abs(value)))" }

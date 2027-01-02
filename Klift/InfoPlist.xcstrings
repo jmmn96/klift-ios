@@ -1,0 +1,26 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSHealthShareUsageDescription" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift lee tus carreras y, si lo activas, tus otros entrenamientos, para que no tengas que escribirlos. Si lo activas, también lee tu sueño, para ajustar la carrera de hoy a cómo estás. No escribe nada en Salud."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift solo lee. Nunca escribe en Salud ni pide permiso para hacerlo."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
