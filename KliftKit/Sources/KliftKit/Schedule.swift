@@ -5,7 +5,7 @@ public enum PlannedKind: String, Codable, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     /// For the screen.
     public var name: String { switch self { case .gym: tr("Gym"); case .wod: tr("WOD"); case .run: tr("Run"); case .other: tr("Other") } }
-    /// The English title: what is stored, sent and compared (klift ADR 0077).
+    /// The English title: what is stored, sent and compared (klift ADR 0080).
     public var apiTitle: String { switch self { case .gym: "Gym"; case .wod: "WOD"; case .run: "Run"; case .other: "Other" } }
     public init(from decoder: any Decoder) throws {
         self = PlannedKind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other

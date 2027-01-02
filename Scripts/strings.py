@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Spanish texts of Klift (klift ADR 0077). Standard library only.
+"""The Spanish texts of Klift (klift ADR 0080). Standard library only.
 
     strings.py keys  --derived DIR            every key the compiler found, per catalog, as JSON
     strings.py todo  --derived DIR            the keys with no Spanish yet

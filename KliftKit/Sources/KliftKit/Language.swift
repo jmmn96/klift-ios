@@ -1,6 +1,6 @@
 import Foundation
 
-/// The language the app is shown in: the phone's, or the one chosen for Klift in Settings of iOS (klift ADR 0077).
+/// The language the app is shown in: the phone's, or the one chosen for Klift in Settings of iOS (klift ADR 0080).
 /// English is the key of every text. What is stored, sent or compared stays English.
 public enum Language: Sendable, CaseIterable {
     case english, spanish

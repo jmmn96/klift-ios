@@ -18,7 +18,7 @@ public enum ActivityKind: String, Codable, CaseIterable, Identifiable, Sendable 
         }
     }
 
-    /// The English title: what is stored, sent and compared (klift ADR 0077).
+    /// The English title: what is stored, sent and compared (klift ADR 0080).
     public var apiTitle: String {
         switch self {
         case .functional: "Functional fitness"

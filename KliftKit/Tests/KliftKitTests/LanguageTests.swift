@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import KliftKit
 
-/// English and Spanish (klift ADR 0077). These read files of the repo, so they also say what has no Spanish yet.
+/// English and Spanish (klift ADR 0080). These read files of the repo, so they also say what has no Spanish yet.
 struct LanguageTests {
     static let root = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../..").standardized
 

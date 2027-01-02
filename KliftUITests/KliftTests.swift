@@ -3218,7 +3218,7 @@ final class KliftTests: XCTestCase {
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// Spanish (klift ADR 0077): the main screens, with a screenshot of each to look at. Tabs by position, so the walk doesn't depend on their names.
+    /// Spanish (klift ADR 0080): the main screens, with a screenshot of each to look at. Tabs by position, so the walk doesn't depend on their names.
     @MainActor
     func testSpanishScreens() async throws {
         app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]

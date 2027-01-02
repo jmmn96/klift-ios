@@ -41,7 +41,7 @@ private func first(_ log: Log) -> String {
 }
 private func also(_ log: Log) -> [String] { log.alsoToday(DueMuscles(log, now: noon), now: noon).map(\.body.name) }
 
-/// Whatever the language, what is stored, sent and compared stays English (klift ADR 0077).
+/// Whatever the language, what is stored, sent and compared stays English (klift ADR 0080).
 @Suite struct SpanishDataTests {
     @Test func nothingSentChangesWithTheLanguage() throws {
         func sent() throws -> [String] {
