@@ -256,8 +256,12 @@ struct CheckInView: View {
         sent += next.map(\.before).filter { !known.contains($0.id) }
         var plans = [(id: workout.id, body: workout.body.after(change))]
         for run in sent { plans.append((id: run.id, body: after[run.id] ?? asItWas(run))) }
-        // asked before anything is saved. A second try keeps what the first one got: the server may have dropped it by then
-        for (run, plan) in zip([workout] + sent, plans) where lostRoutes[run.id] == nil { lostRoutes[run.id] = await model.routeLost(run, changedTo: plan.body) }
+        for (i, run) in zip(plans.indices, [workout] + sent) {
+            // asked before anything is saved. A second try keeps what the first one got: the server may have dropped it by then
+            if lostRoutes[run.id] == nil { lostRoutes[run.id] = await model.routeLost(run, changedTo: plans[i].body) }
+            // and it can leave this run as far and of the same kind, moved or skipped: then it has its route again
+            if plans[i].body.distanceM == run.body.distanceM, plans[i].body.runKind == run.body.runKind { plans[i].body.route = lostRoutes[run.id] }
+        }
         guard await model.save(plans) else { return }
         model.checkedIn.add(workout)
         (accepted, self.next) = (change, next)
