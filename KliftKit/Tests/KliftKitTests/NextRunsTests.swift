@@ -17,8 +17,8 @@ private let tempoSteps = #"{"block":1,"repeats":1,"kind":"warmup","distance_m":1
 /// A run four weeks ago, so that the log counts and not the answers.
 private let old = ran(0, "2026-11-25", 5000)
 
-private func schedule(_ planned: [String], runs: [String] = [old], wods: String = "1,3,5", longest: String = "null", weekly: String = "null") throws -> Log {
-    let profile = #"{"level":"runs","gym_days":[],"crossfit_days":[\#(wods)],"runs_per_week":3,"weekly_run_m":\#(weekly),"longest_run_m":\#(longest),"goal":"half","goal_on":null,"watch":"none"}"#
+private func schedule(_ planned: [String], runs: [String] = [old], wods: String = "1,3,5", longest: String = "null") throws -> Log {
+    let profile = #"{"level":"runs","gym_days":[],"crossfit_days":[\#(wods)],"runs_per_week":3,"weekly_run_m":null,"longest_run_m":\#(longest),"goal":"half","goal_on":null,"watch":"none"}"#
     let json = logJSON().replacingOccurrences(of: #""profile":null,"runs":[],"planned":[]"#, with: #""profile":\#(profile),"runs":[\#(runs.joined(separator: ","))],"planned":[\#(planned.joined(separator: ","))]"#)
     return try API.decoder.decode(Log.self, from: Data(json.utf8))
 }
@@ -78,21 +78,17 @@ private var tired: CheckIn { var me = CheckIn(); me.isTired = true; return me }
         #expect(run.distanceM == 13_500 && run.title == "Long run 13.5 km, last 3 at race pace" && run.steps.map(\.distanceM) == [10_500, 3000])
     }
 
-    @Test func nextWeekGetsLighterButNotTheWeeksAfter() throws {
-        // 20 km a week, 22 this week and 24 in the next: without 6 km of today it can be 22
-        let before = (0..<3).flatMap { w in [ran(w * 2, "2026-12-\(String(format: "%02d", 1 + w * 7))", 10_000), ran(w * 2 + 1, "2026-12-\(String(format: "%02d", 3 + w * 7))", 10_000)] }
-        let plans = [today, plan(2, "2026-12-26", "long", 10_000), plan(3, "2026-12-24", "easy", 6000), plan(4, "2026-12-29", "easy", 7000), plan(5, "2026-12-31", "easy", 7000), plan(6, "2027-01-02", "long", 10_000), plan(7, "2027-01-05", "easy", 9000)]
-        #expect(try next(schedule(plans, runs: [old] + before)).map(\.change) == [.shorter(6000), .shorter(6000)])
-        // Never more than 30% off an easy run
-        let one = try next(schedule([plan(1, "2026-12-22", "easy", 9000), plan(2, "2026-12-24", "easy", 8000), plan(3, "2026-12-29", "easy", 9500), plan(4, "2027-01-02", "long", 8500)], runs: [old, ran(1, "2026-12-16", 10_000)]))
-        #expect(one.map(\.change) == [.shorter(6500)])
+    /// A week that grows more without today's run is no reason to cut it (klift ADR 0077).
+    @Test func easyRunsOfNextWeekStay() throws {
+        let plans = [today, plan(2, "2026-12-26", "long", 10_000), plan(3, "2026-12-29", "easy", 7000), plan(4, "2026-12-31", "easy", 7000), plan(5, "2027-01-02", "long", 10_500)]
+        #expect(try next(schedule(plans, runs: [old, ran(1, "2026-12-16", 10_000)])).isEmpty)
     }
 
     /// Before the log goes back three weeks, your answers say what you run.
     @Test func yourAnswersCountAtTheStart() throws {
         let plans = [plan(1, "2026-12-22", "long", 10_000), plan(2, "2026-12-29", "long", 10_500)]
-        #expect(try next(schedule(plans, runs: [], longest: "10000", weekly: "25000")).isEmpty)
-        #expect(try next(schedule(plans, runs: [], longest: "9000", weekly: "25000")).map(\.change) == [.shorter(9500)])
+        #expect(try next(schedule(plans, runs: [], longest: "10000")).isEmpty)
+        #expect(try next(schedule(plans, runs: [], longest: "9000")).map(\.change) == [.shorter(9500)])
     }
 
     @Test func racesAndYourOwnRunsStay() throws {

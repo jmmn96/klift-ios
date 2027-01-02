@@ -17,16 +17,13 @@ public struct NextRun: Identifiable, Equatable, Sendable {
 ///
 /// - After a bad night, or when you are tired, very sore, ill or in pain, a hard run tomorrow goes to a free day later that week, or becomes an easy run.
 /// - The plan grows from what you run, and not from what it said. The limits are those of the planner (`app/planner.py`): no run more than 10% longer than the longest
-///   before it, 7% from 10 km on, in the whole plan; and next week not more than 10% above the biggest before it. The weeks after that stay: one missed run says
-///   little about them. Only the growth that came from what you now miss goes away, never more.
+///   before it, 7% from 10 km on, in the whole plan. Only the growth that came from what you now miss goes away, never more. How much a week grows is left alone:
+///   the study behind the 10% found no link between that and injuries.
 /// - What you miss is never added to another run. Nothing gets longer, faster or harder, and nothing goes to an earlier day.
 /// - Only runs that Klift planned change. A race never does, and a hard run keeps its distance.
 extension Log {
-    /// The weeks and runs that count as "what you run now", as on the server.
+    /// The runs of these weeks count as "what you run now", as on the server.
     private static let weeksBack = 4
-    /// The most an easy run gets shorter for the sake of its week, the same as when the check-in shortens one.
-    private static let leastShare = 0.7
-    private static let leastM = 2_000
 
     public func nextRuns(after change: RunChange, of workout: PlannedWorkout, _ me: CheckIn, now: Date) -> [NextRun] {
         switch change {
@@ -61,32 +58,16 @@ extension Log {
         let marked = planned.filter { plan in
             plan.body.kind == .run && plan.body.status == "done" && plan.body.plannedOn >= since && plan.body.plannedOn <= day && !runs.contains { $0.performedOn == plan.body.plannedOn }
         }
-        let done = runs.filter { $0.performedOn >= since && $0.performedOn <= day }.map { (day: $0.performedOn, metres: $0.distanceM) } + marked.map { (day: $0.body.plannedOn, metres: $0.body.distanceM ?? 0) }
+        let done = runs.filter { $0.performedOn >= since && $0.performedOn <= day }.map(\.distanceM) + marked.map { $0.body.distanceM ?? 0 }
         // until the log goes back three weeks your own answers count, as on the server
         let isNew = !runs.contains { $0.performedOn <= calendarDay(now, addingDays: -21) }
 
-        let longestRun = max(done.map(\.metres).max() ?? 0, isNew ? profile?.longestRunM ?? 0 : 0)
+        let longestRun = max(done.max() ?? 0, isNew ? profile?.longestRunM ?? 0 : 0)
         var longest = (old: max(longestRun, today.old), new: max(longestRun, today.new))
         for i in before.indices where before[i].body.runKind != .race {
             let metres = before[i].body.distanceM ?? 0, over = Self.over(metres, Self.longest(after: longest.old), Self.longest(after: longest.new))
             if over > 0, before[i].body.isKlifts, !before[i].body.isHard { after[i] = after[i].cut(to: Self.rounded(metres - over)) }
             longest = (max(longest.old, metres), max(longest.new, after[i].distanceM ?? 0))
-        }
-
-        // Next week. What is still too much comes from its easy runs: the long and the hard run matter most
-        let thisOne = thisWeek(now)[0], next = thisWeek(now, addingWeeks: 1)[0]
-        func indices(_ week: String) -> [Int] { before.indices.filter { KliftKit.monday(of: before[$0].body.plannedOn) == week && before[$0].body.runKind != .race } }
-        func metres(_ runs: [Int], _ plan: [PlannedBody]) -> Int { runs.reduce(0) { $0 + (plan[$1].distanceM ?? 0) } }
-        let weeks = Dictionary(grouping: done) { KliftKit.monday(of: $0.day) }.mapValues { $0.reduce(0) { $0 + $1.metres } }
-        let usual = max(weeks.filter { $0.key < thisOne }.values.max() ?? 0, isNew ? profile?.weeklyRunM ?? 0 : 0)
-        let rest = (weeks[thisOne] ?? 0) + metres(indices(thisOne), after) // of this week, without today's run
-        let inNext = indices(next), asPlanned = metres(inNext, before.map(\.body))
-        var left = metres(inNext, after) - asPlanned + Self.over(asPlanned, max(usual, rest + today.old) * 110 / 100, max(usual, rest + today.new) * 110 / 100)
-        let easy = inNext.filter { before[$0].body.runKind == .easy && before[$0].body.isKlifts }.sorted { (after[$0].distanceM ?? 0, $0) < (after[$1].distanceM ?? 0, $1) }
-        for (n, i) in easy.enumerated() where left >= 500 { // the steps of the planner: less than that says nothing
-            let metres = after[i].distanceM ?? 0, least = max(min(metres, Self.leastM), Self.rounded(Int(Double(before[i].body.distanceM ?? 0) * Self.leastShare)))
-            after[i] = after[i].cut(to: max(least, Self.rounded(metres - left / (easy.count - n))))
-            left -= metres - (after[i].distanceM ?? 0)
         }
     }
 
