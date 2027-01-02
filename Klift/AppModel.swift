@@ -1333,7 +1333,7 @@ final class AppModel: LiftActions {
         }
     }
 
-    /// How hard a run was and how it felt.
+    /// How hard a run was and how you felt.
     func rate(_ run: Run, rpe: Int?, feel: RunFeel?) async -> Bool {
         await self.run { // the newest version of it: it can be changed since the question came up
             let saved = try await self.api.rate(self.log?.run(run.id) ?? run, rpe: rpe, feel: feel)
