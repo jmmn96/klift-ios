@@ -3,8 +3,10 @@ import Foundation
 /// What to change for the next set: "Same weight", "1.25 kg more on each side", "2 kg less".
 public func weightChange(from old: Double, to new: Double, isBarbell: Bool) -> String {
     let difference = abs(new - old) / (isBarbell ? 2 : 1)
-    if difference < 0.001 { return "Same weight" }
-    return "\(plain(difference)) kg \(new > old ? "more" : "less")\(isBarbell ? " on each side" : "")"
+    if difference < 0.001 { return tr("Same weight") }
+    let kg = shown(difference)
+    if new > old { return isBarbell ? tr("\(kg) kg more on each side") : tr("\(kg) kg more") }
+    return isBarbell ? tr("\(kg) kg less on each side") : tr("\(kg) kg less")
 }
 
 public struct PlateLoad: Equatable, Sendable {

@@ -216,7 +216,8 @@ private struct StretchDonePage: View {
 
     private var nextTime: String? {
         guard let feel, let change = model.log?.holdChange(after: feel, in: clock.session, now: .now) else { return nil }
-        return change == 0 ? "Next time the same" : "Next time \(abs(change)) s \(change > 0 ? "longer" : "shorter")"
+        if change == 0 { return String(localized: "Next time the same") }
+        return change > 0 ? String(localized: "Next time \(change) s longer") : String(localized: "Next time \(-change) s shorter")
     }
 
     private var buttons: some View {

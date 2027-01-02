@@ -53,9 +53,10 @@ Without a server the tests are skipped. Xcode Cloud and CI do not run them:
 
     python3 KliftUITests/seed.py http://localhost:8000   # before every test: each one expects a new log
     TEST_RUNNER_KLIFT_LOCAL_USER=abc TEST_RUNNER_KLIFT_LOCAL_SERVER=http://localhost:8000 xcodebuild test -project Klift.xcodeproj \
-      -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17'
+      -scheme Klift -destination 'platform=iOS Simulator,name=iPhone 17' -testLanguage en -testRegion GB
 
 Use another name instead of `abc` every time (three letters): someone new finds no half-written draft of the test before.
+`testSpanishScreens` starts the app in Spanish and keeps a screenshot of each main screen: run `seed.py` first, and look at them.
 `testFirstDay` needs a server that never had a log, and is skipped on any other.
 
 `testImportAFileWithInstructions` chooses the two CSV files of `KliftUITests/` in the Files app, and is skipped when they aren't there. Drag them onto the

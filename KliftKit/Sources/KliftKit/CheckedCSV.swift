@@ -27,7 +27,7 @@ public struct CheckedCSV: Equatable, Sendable {
         }
         let clean = Self.withoutHidden(text)
         let written = Self.findings(in: clean.text), rows = Set(written.map(\.row))
-        findings = (written + clean.messages.filter { !rows.contains($0) }.map { Finding(row: $0, text: "Hidden text") }).sorted { $0.row < $1.row }
+        findings = (written + clean.messages.filter { !rows.contains($0) }.map { Finding(row: $0, text: tr("Hidden text")) }).sorted { $0.row < $1.row }
         hidden = clean.hidden
         data = findings.isEmpty ? Data(clean.text.utf8) : nil
     }

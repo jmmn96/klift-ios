@@ -11,7 +11,7 @@ public struct RunWeek: Equatable, Sendable {
         /// "Tempo", or "2 runs" when one word doesn't say it.
         public var label: String {
             let kinds = runs.map(\.kind) + plans.map { $0.body.runKind ?? .other }
-            return kinds.count > 1 ? "\(kinds.count) runs" : kinds.first?.short ?? ""
+            return kinds.count > 1 ? counted(kinds.count, .run) : kinds.first?.short ?? ""
         }
     }
 
@@ -57,12 +57,12 @@ extension RunKind {
     /// For a place with room for one word.
     public var short: String {
         switch self {
-        case .easy: "Easy"
-        case .long: "Long"
-        case .tempo: "Tempo"
-        case .intervals: "Intervals"
-        case .race: "Race"
-        case .other: "Run"
+        case .easy: tr("Easy")
+        case .long: tr("Long")
+        case .tempo: tr("Tempo")
+        case .intervals: tr("Intervals")
+        case .race: tr("Race")
+        case .other: tr("Run")
         }
     }
 }

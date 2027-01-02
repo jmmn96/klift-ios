@@ -22,7 +22,7 @@ struct RouteDrawView: View {
                 Map(position: $camera) {
                     if line.count > 1 { MapPolyline(coordinates: line.map(\.coordinate)).stroke(.blue, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)) }
                     ForEach(Array(points.enumerated()), id: \.offset) { index, point in
-                        Annotation(index == 0 ? "Start" : "", coordinate: point.coordinate) { StartDot() }
+                        Annotation(index == 0 ? String(localized: "Start") : "", coordinate: point.coordinate) { StartDot() }
                     }
                     UserAnnotation()
                 }
@@ -58,7 +58,7 @@ struct RouteDrawView: View {
                 HStack(spacing: 12) { changes }
                 VStack(spacing: 8) { changes }
             }
-            RouteAction(title: "Use this route", isOff: points.count < 2 || isWalking) {
+            RouteAction(title: String(localized: "Use this route"), isOff: points.count < 2 || isWalking) {
                 model.keepingRoute($waiting) {
                     onUse(.drawn(points))
                     dismiss()
@@ -80,7 +80,7 @@ struct RouteDrawView: View {
 
     private func add(_ point: RoutePoint) {
         guard !isWalking, point != points.last else { return }
-        guard points.count < RunRoute.maxCorners else { return problem = "A drawn route has at most \(RunRoute.maxCorners) points." }
+        guard points.count < RunRoute.maxCorners else { return problem = String(localized: "A drawn route has at most \(RunRoute.maxCorners) points.") }
         points.append(point)
         walk(isNew: true)
     }

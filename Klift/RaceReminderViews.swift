@@ -131,8 +131,8 @@ struct RaceReminderButton: View {
     }
 
     private func note(_ reminder: RaceReminder) -> String {
-        guard race.canRemind(now: model.now), let first = reminder.firstDay else { return "Klift reminds you if places come back" }
-        return first > calendarDay(model.now) ? "Klift reminds you on \(dayText(first))" : "On Today until entries close"
+        guard race.canRemind(now: model.now), let first = reminder.firstDay else { return String(localized: "Klift reminds you if places come back") }
+        return first > calendarDay(model.now) ? String(localized: "Klift reminds you on \(dayText(first))") : String(localized: "On Today until entries close")
     }
 }
 
@@ -140,22 +140,25 @@ extension CityRace {
     /// "Entries close on Mon 25 Jan". Usually is the organiser's word too: a rule for all their races.
     /// Short: "Entries close Mon 25 Jan", for a day in the next week.
     func closing(now: Date, isShort: Bool = false) -> String {
-        guard case .closes(let day, let usually) = entry(now: now) else { return "Entries closed" }
-        let close = usually ? "Entries usually close" : "Entries close"
-        if day == calendarDay(now) { return usually ? "\(close) today" : "Last day to enter" }
-        return day == calendarDay(now, addingDays: 1) ? "\(close) tomorrow" : isShort ? "\(close) \(weekday(day)) \(shortDay(day))" : "\(close) on \(dayText(day))"
+        guard case .closes(let day, let usually) = entry(now: now) else { return String(localized: "Entries closed") }
+        if day == calendarDay(now) { return usually ? String(localized: "Entries usually close today") : String(localized: "Last day to enter") }
+        if day == calendarDay(now, addingDays: 1) { return usually ? String(localized: "Entries usually close tomorrow") : String(localized: "Entries close tomorrow") }
+        if isShort {
+            return usually ? String(localized: "Entries usually close \(weekday(day)) \(shortDay(day))") : String(localized: "Entries close \(weekday(day)) \(shortDay(day))")
+        }
+        return usually ? String(localized: "Entries usually close on \(dayText(day))") : String(localized: "Entries close on \(dayText(day))")
     }
 
     private func weekday(_ day: String) -> String { calendarDate(day)?.formatted(.dateTime.weekday(.abbreviated)) ?? "" }
 
     func entryText(now: Date) -> String {
         switch entry(now: now) {
-        case .full: "Full. Some races still have charity places or a waiting list"
-        case .closed(let day): "Entries closed on \(dayText(day))"
+        case .full: String(localized: "Full. Some races still have charity places or a waiting list")
+        case .closed(let day): String(localized: "Entries closed on \(dayText(day))")
         case .closes: closing(now: now)
-        case .later: "Entries aren't open now"
-        case .open: "Entries are open. The organiser doesn't say until when"
-        case .unknown: "The organiser doesn't say when entries close"
+        case .later: String(localized: "Entries aren't open now")
+        case .open: String(localized: "Entries are open. The organiser doesn't say until when")
+        case .unknown: String(localized: "The organiser doesn't say when entries close")
         }
     }
 }

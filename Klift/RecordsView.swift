@@ -35,8 +35,8 @@ struct RecordsView: View {
             ForEach(done) { wod in
                 let best = log.bestResults(of: wod.id), count = log.results.count { $0.wodId == wod.id }
                 Button { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now), wod: wod) } label: {
-                    InfoRow(title: wod.name, detail: best.map { "\($0.scaleName) \($0.score) (\(shortDay($0.performedOn)))" }.joined(separator: " · ") + " · \(count) logged",
-                            value: best.first?.score ?? "")
+                    InfoRow(title: wod.name, detail: best.map { "\($0.scaleName) \($0.shownScore) (\(shortDay($0.performedOn)))" }.joined(separator: " · ") + " · " + (count > 1 ? String(localized: "\(count) logged") : String(localized: "1 logged")),
+                            value: best.first?.shownScore ?? "")
                 }
                 .tint(.primary)
                 .accessibilityHint("Logs it again")
@@ -71,7 +71,7 @@ struct LiftRecordsView: View {
             } top: {
                 best(exercise, log.bests[id])
             }
-            .navigationTitle(exercise.name)
+            .navigationTitle(exercise.shownName)
             .task {
                 do { records = try await model.records(id) } catch { problem = error.localizedDescription }
             }
@@ -85,12 +85,12 @@ struct LiftRecordsView: View {
         return VStack(alignment: .leading, spacing: 10) {
             if top != nil || reps != nil {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(top.map { plain($0.weightKg) } ?? "\(reps ?? 0)").font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                    Text(top.map { "kg × \(exercise.times($0.reps))" } ?? (exercise.timed ? "s" : "reps")).font(.title3).foregroundStyle(Color.quiet)
+                    Text(top.map { shown($0.weightKg) } ?? "\(reps ?? 0)").font(.system(size: bigSize, weight: .semibold).width(.condensed)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    Text(top.map { "kg × \(exercise.times($0.reps))" } ?? (exercise.timed ? "s" : String(localized: "reps"))).font(.title3).foregroundStyle(Color.quiet)
                 }
                 .accessibilityElement(children: .combine)
                 if exercise.isBarbell, let top, let load = PlateLoad(total: top.weightKg, bar: bar) { BarView(plates: load.plates) }
-                Text(top.map { "Record, \(dayText($0.performedOn))" + ($0.rpe.map { " · RPE \(plain($0))" } ?? "") } ?? (exercise.timed ? "Your longest without weight" : "Your best set without weight")).font(.subheadline).foregroundStyle(Color.quiet)
+                Text(top.map { String(localized: "Record, \(dayText($0.performedOn))") + ($0.rpe.map { " · RPE \(shown($0))" } ?? "") } ?? (exercise.timed ? String(localized: "Your longest without weight") : String(localized: "Your best set without weight"))).font(.subheadline).foregroundStyle(Color.quiet)
             } else {
                 Text("No records yet").font(.title2.weight(.semibold))
                 Text("They start with the first working set you log.").font(.subheadline).foregroundStyle(Color.quiet)
@@ -105,7 +105,7 @@ struct LiftRecordsView: View {
                 LineMark(x: .value("Day", day), y: .value("kg", top.topWeightKg)).lineStyle(.init(lineWidth: 2.5, lineCap: .round))
                 PointMark(x: .value("Day", day), y: .value("kg", top.topWeightKg)).symbolSize(top.id == tops.last?.id ? 80 : 24)
                     .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        if top.id == tops.last?.id { board(plain(top.topWeightKg)) }
+                        if top.id == tops.last?.id { board(shown(top.topWeightKg)) }
                     }
             }
             .chartYScale(domain: .automatic(includesZero: false))
@@ -122,9 +122,9 @@ struct LiftRecordsView: View {
             }
             .font(.footnote).foregroundStyle(Color.quiet).padding(.trailing, 40).accessibilityHidden(true)
         } header: {
-            Heading("Top set of each session")
+            Heading(String(localized: "Top set of each session"))
         } footer: {
-            Note { Text([change?.text, counted(tops.count, "session")].compactMap(\.self).joined(separator: " · ")) }
+            Note { Text([change?.text, counted(tops.count, .session)].compactMap(\.self).joined(separator: " · ")) }
         }
     }
 
@@ -147,12 +147,12 @@ struct LiftRecordsView: View {
             }
             .font(.footnote).foregroundStyle(Color.quiet).padding(.trailing, 40).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                if let percent = work.percent { Text(percent == 0 ? "As much as before" : "\(abs(percent))% \(percent > 0 ? "more" : "less") than before").font(.headline) }
+                if let percent = work.percent { Text(percent == 0 ? String(localized: "As much as before") : percent > 0 ? String(localized: "\(percent)% more than before") : String(localized: "\(-percent)% less than before")).font(.headline) }
                 Text("Last 5 weeks \(kilos(work.lately)) kg, the 5 before \(kilos(work.before)) kg").font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
             }
             .accessibilityElement(children: .combine)
         } header: {
-            Heading("Work per week")
+            Heading(String(localized: "Work per week"))
         } footer: {
             Note { Text("Weight × reps, without warm-ups") }
         }
@@ -161,12 +161,13 @@ struct LiftRecordsView: View {
     private func kilos(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0))) }
 
     private func lastTime(_ last: Entry) -> some View {
-        Section(titled: "Last time, \(dayText(last.performedOn))") {
+        Section(titled: String(localized: "Last time, \(dayText(last.performedOn))")) {
             LazyVGrid(columns: SetCell.columns(last.sets.count), spacing: 6) {
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
                     SetCell(weight: set.weightKg, reps: last.exercise.times(set.reps), isWarmup: set.isWarmup)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Set \(index + 1)\(set.isWarmup ? ", warm-up" : ""): \(set.weightKg > 0 ? "\(plain(set.weightKg)) kg times " : "")\(last.exercise.times(set.reps))")
+                        .accessibilityLabel((set.isWarmup ? String(localized: "Set \(index + 1), warm-up") : String(localized: "Set \(index + 1)")) + ": "
+                            + (set.weightKg > 0 ? String(localized: "\(shown(set.weightKg)) kg times \(last.exercise.times(set.reps))") : last.exercise.times(set.reps)))
                 }
             }
             .padding(.vertical, 4)
@@ -184,12 +185,12 @@ struct BestByRepsView: View {
         if let log = model.log, let exercise = log.exercise(id) {
             let bests = log.bests[id]?.repMaxes ?? []
             Page {
-                Section(titled: exercise.name) {
+                Section(titled: exercise.shownName) {
                     ForEach(bests, id: \.reps) { best in
                         HStack {
-                            InfoRow(title: exercise.timed ? exercise.count(best.reps) : counted(best.reps, "rep"), detail: dayText(best.performedOn) + (best.rpe.map { " · RPE \(plain($0))" } ?? ""))
+                            InfoRow(title: exercise.timed ? exercise.count(best.reps) : counted(best.reps, .rep), detail: dayText(best.performedOn) + (best.rpe.map { " · RPE \(shown($0))" } ?? ""))
                             PlateStack(exercise: exercise, weight: best.weightKg)
-                            board("\(plain(best.weightKg)) kg")
+                            board("\(shown(best.weightKg)) kg")
                         }
                     }
                     if bests.isEmpty { Text("No weighted working sets yet").foregroundStyle(Color.quiet) }
@@ -212,20 +213,20 @@ struct PercentagesView: View {
         if let log = model.log, let exercise = log.exercise(id) {
             CardList { percentages(exercise) }
                 .navigationTitle("Percentages")
-                .onAppear { if base.isEmpty, let single = log.bests[id]?.repMaxes.first(where: { $0.reps == 1 }) { base = plain(single.weightKg) } }
+                .onAppear { if base.isEmpty, let single = log.bests[id]?.repMaxes.first(where: { $0.reps == 1 }) { base = plain(single.weightKg) } } // data
         }
     }
 
     private func percentages(_ exercise: Exercise) -> some View {
-        Section(titled: exercise.name) {
-            LabeledContent("Base kg") { TextField("Weight", text: $base).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
-            Picker("Round to", selection: $round) { ForEach([0.5, 1, 2.5], id: \.self) { Text("\(plain($0)) kg").tag($0) } }
+        Section(titled: exercise.shownName) {
+            LabeledContent("Base kg") { TextField("Weight", text: $base.number).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+            Picker("Round to", selection: $round) { ForEach([0.5, 1, 2.5], id: \.self) { Text("\(shown($0)) kg").tag($0) } }
             if let base = parseNumber(base), base > 0 {
                 ForEach(Array(stride(from: 50, through: 105, by: 5)), id: \.self) { percent in
                     let weight = (base * Double(percent) / 100 / round).rounded() * round
                     HStack {
                         Text("\(percent)%").foregroundStyle(Color.quiet).frame(width: 52, alignment: .leading)
-                        board("\(plain(weight)) kg")
+                        board("\(shown(weight)) kg")
                         Spacer()
                         if exercise.isBarbell { Text(load(weight)).font(.footnote).foregroundStyle(Color.quiet) }
                     }
@@ -237,7 +238,7 @@ struct PercentagesView: View {
     }
 
     private func load(_ weight: Double) -> String {
-        guard let load = PlateLoad(total: weight, bar: bar) else { return "under the bar" }
-        return (load.plates.isEmpty ? "empty bar" : load.plates.map(plain).joined(separator: " · ")) + (load.left > 0 ? " +\(plain(load.left))" : "")
+        guard let load = PlateLoad(total: weight, bar: bar) else { return String(localized: "under the bar") }
+        return (load.plates.isEmpty ? String(localized: "empty bar") : load.plates.map(shown).joined(separator: " · ")) + (load.left > 0 ? " +\(shown(load.left))" : "")
     }
 }

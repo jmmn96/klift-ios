@@ -82,7 +82,7 @@ extension Log {
                 pick(exercise, planned: lines, in: &draft, on: calendarDay(now))
                 let work = draft.sets.filter { !$0.isWarmup }.compactMap { set in parseNumber(set.reps).map { (weight: parseNumber(set.weight) ?? 0, reps: Int($0)) } }
                 let top = work.max { ($0.weight, $0.reps) < ($1.weight, $1.reps) }
-                return PreviewLine(id: index, name: exercise.name, exercise: exercise, sets: work.count, weight: top?.weight ?? 0, reps: top?.reps ?? 0, step: draft.stepToShow,
+                return PreviewLine(id: index, name: exercise.shownName, exercise: exercise, sets: work.count, weight: top?.weight ?? 0, reps: top?.reps ?? 0, step: draft.stepToShow,
                                    lastDay: (draft.basedOn.flatMap { id in entries.first { $0.id == id } } ?? lastTime(id))?.performedOn)
             }
         }

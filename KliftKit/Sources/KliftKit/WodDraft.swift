@@ -6,12 +6,12 @@ public enum ScoreType: String, Codable, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var name: String {
         switch self {
-        case .time: "Time"
-        case .roundsReps: "Rounds + reps"
-        case .reps: "Total reps"
-        case .load: "Load (kg)"
-        case .calories: "Calories"
-        case .distance: "Distance (m)"
+        case .time: tr("Time")
+        case .roundsReps: tr("Rounds + reps")
+        case .reps: tr("Total reps")
+        case .load: tr("Load (kg)")
+        case .calories: tr("Calories")
+        case .distance: tr("Distance (m)")
         }
     }
 }
@@ -106,27 +106,27 @@ public struct WodDraft: Codable, Equatable, Sendable {
             guard let value = parseNumber(text), (0...most).contains(value) else { throw DraftProblem(message: problem) }
             return value
         }
-        if wodId == nil, title.trimmed.isEmpty { throw DraftProblem(message: "Give the WOD a title") }
+        if wodId == nil, title.trimmed.isEmpty { throw DraftProblem(message: tr("Give the WOD a title")) }
         let effort = rpe.trimmed.isEmpty ? nil : parseNumber(rpe)
-        if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: "RPE runs from 1 to 10") }
+        if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: tr("RPE runs from 1 to 10")) }
         var body = ResultBody(sessionId: day == sessionDay ? sessionId : nil, performedOn: day, wodId: wodId, title: wodId == nil ? title.trimmed : nil,
                               description: wodId == nil ? text.trimmed : "", scoreType: wodId == nil ? type : nil, scale: scale, rpe: effort, notes: notes.trimmed)
         if wodId == nil { (body.primaryMuscles, body.secondaryMuscles) = (muscles.primaryMuscles, muscles.secondaryMuscles) }
         switch type {
         case .time where isCapped:
             body.capped = true
-            body.reps = try whole(reps, "Enter the reps you finished")
+            body.reps = try whole(reps, tr("Enter the reps you finished"))
         case .time:
-            let time = try (minutes.trimmed.isEmpty ? 0 : whole(minutes, "Check the minutes")) * 60 + (seconds.trimmed.isEmpty ? 0 : whole(seconds, "Check the seconds"))
-            guard (1...86_400).contains(time) else { throw DraftProblem(message: "Enter your time") }
+            let time = try (minutes.trimmed.isEmpty ? 0 : whole(minutes, tr("Check the minutes"))) * 60 + (seconds.trimmed.isEmpty ? 0 : whole(seconds, tr("Check the seconds")))
+            guard (1...86_400).contains(time) else { throw DraftProblem(message: tr("Enter your time")) }
             body.timeS = time
         case .roundsReps:
-            body.rounds = try whole(rounds, "Enter the rounds")
-            body.reps = reps.trimmed.isEmpty ? 0 : try whole(reps, "Check the extra reps")
-        case .reps: body.reps = try whole(reps, "Enter the total reps")
-        case .load: body.loadKg = try decimal(load, 1000, "Enter the load in kg")
-        case .calories: body.amount = try decimal(amount, 1_000_000, "Enter the calories")
-        case .distance: body.amount = try decimal(amount, 1_000_000, "Enter the metres")
+            body.rounds = try whole(rounds, tr("Enter the rounds"))
+            body.reps = reps.trimmed.isEmpty ? 0 : try whole(reps, tr("Check the extra reps"))
+        case .reps: body.reps = try whole(reps, tr("Enter the total reps"))
+        case .load: body.loadKg = try decimal(load, 1000, tr("Enter the load in kg"))
+        case .calories: body.amount = try decimal(amount, 1_000_000, tr("Enter the calories"))
+        case .distance: body.amount = try decimal(amount, 1_000_000, tr("Enter the metres"))
         }
         return body
     }

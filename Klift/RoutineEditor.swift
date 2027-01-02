@@ -72,10 +72,10 @@ struct RoutineEditor: View {
     }
 
     private func header(_ item: RoutineDraft.Item, _ log: Log, in draft: RoutineDraft) -> some View {
-        let exercise = item.exerciseId.flatMap(log.exercise), name = exercise?.name ?? item.wodId.flatMap(log.wod)?.name ?? "Unknown"
+        let exercise = item.exerciseId.flatMap(log.exercise), name = exercise?.shownName ?? item.wodId.flatMap(log.wod)?.name ?? String(localized: "Unknown")
         let index = draft.items.firstIndex { $0.id == item.id } ?? 0
         return HStack {
-            Text(name + (item.wodId != nil ? " · WOD" : exercise?.unilateral == true ? " · each side" : "")).font(.headline).foregroundStyle(Color.primary)
+            Text(name + (item.wodId != nil ? " · WOD" : exercise?.unilateral == true ? " · " + String(localized: "each side") : "")).font(.headline).foregroundStyle(Color.primary)
             Spacer()
             Menu("Change \(name)", systemImage: "ellipsis.circle") {
                 Button("Move up", systemImage: "arrow.up") { model.routineDraft?.items.swapAt(index, index - 1) }.disabled(index == 0)
@@ -92,13 +92,13 @@ struct RoutineEditor: View {
         if item.wodId == nil {
             ForEach(item.lines) { line in
                 HStack(spacing: 8) {
-                    field("Sets", "3", item, line, \.sets)
+                    field(String(localized: "Sets"), "3", item, line, \.sets)
                     Text("×").foregroundStyle(Color.quiet)
                     let timed = item.exerciseId.flatMap { model.log?.exercise($0) }?.timed == true
-                    field(timed ? "Seconds" : "Reps", timed ? "30" : "5", item, line, \.reps)
+                    field(timed ? String(localized: "Seconds") : String(localized: "Reps"), timed ? "30" : "5", item, line, \.reps)
                     if timed { Text("s").foregroundStyle(Color.quiet) }
                     Text("at").foregroundStyle(Color.quiet)
-                    field("Weight in kg", "last kg", item, line, \.weight)
+                    field(String(localized: "Weight in kg"), String(localized: "last kg"), item, line, \.weight, isDecimal: true)
                     Button { change(item, line) { $0.isWarmup.toggle() } } label: {
                         Text("W").fontWeight(.semibold).foregroundStyle(line.isWarmup ? Color.onAccent : Color.quiet).frame(width: 30, height: 30)
                             .background(line.isWarmup ? Color.accentColor : Color(.tertiarySystemFill), in: .circle)
@@ -119,9 +119,10 @@ struct RoutineEditor: View {
         }
     }
 
-    private func field(_ label: String, _ hint: String, _ item: RoutineDraft.Item, _ line: RoutineDraft.Line, _ key: WritableKeyPath<RoutineDraft.Line, String>) -> some View {
-        TextField(hint, text: Binding { find(item, line)?[keyPath: key] ?? "" } set: { new in change(item, line) { $0[keyPath: key] = new } })
-            .keyboardType(label.hasPrefix("Weight") ? .decimalPad : .numberPad)
+    private func field(_ label: String, _ hint: String, _ item: RoutineDraft.Item, _ line: RoutineDraft.Line, _ key: WritableKeyPath<RoutineDraft.Line, String>, isDecimal: Bool = false) -> some View {
+        let text = Binding { find(item, line)?[keyPath: key] ?? "" } set: { new in change(item, line) { $0[keyPath: key] = new } }
+        return TextField(hint, text: isDecimal ? text.number : text)
+            .keyboardType(isDecimal ? .decimalPad : .numberPad)
             .multilineTextAlignment(.center)
             .monospacedDigit()
             .frame(maxWidth: .infinity, minHeight: 36)

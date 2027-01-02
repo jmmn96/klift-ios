@@ -28,7 +28,7 @@ struct RouteMenuItem: View {
 }
 
 private extension PlannedWorkout {
-    var routeTitle: String { body.hasRoute == true ? "See the route" : body.metresToSuggest != nil ? "Suggest a route" : "Add a route" }
+    var routeTitle: String { body.hasRoute == true ? String(localized: "See the route") : body.metresToSuggest != nil ? String(localized: "Suggest a route") : String(localized: "Add a route") }
 }
 
 /// A GPX file you chose, as a route. The message says what is wrong with one that can't be used.
@@ -150,7 +150,7 @@ struct RouteView: View {
         }
     }
 
-    private var toStart: String { "\(isTooWide ? "Zoom in" : "Move the map") to where you want to start." }
+    private var toStart: String { isTooWide ? String(localized: "Zoom in to where you want to start.") : String(localized: "Move the map to where you want to start.") } // two keys
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -202,27 +202,27 @@ struct RouteView: View {
     @ViewBuilder private var buttons: some View {
         switch screen {
         case .loading:
-            if problem != nil { pair("Try again", isOff: false) { Task { await open() } } second: { other("Take it off") { takeOff() } } }
+            if problem != nil { pair(String(localized: "Try again"), isOff: false) { Task { await open() } } second: { other(String(localized: "Take it off")) { takeOff() } } }
         case .kept:
             pair(nil, isOff: false) {} second: {
-                other("Take it off") { takeOff() }
-                other("Another route") { if metres != nil { suggest() } else { (screen, route, shown) = (.none, nil, []) } }
+                other(String(localized: "Take it off")) { takeOff() }
+                other(String(localized: "Another route")) { if metres != nil { suggest() } else { (screen, route, shown) = (.none, nil, []) } }
             }
         case .file:
-            pair("Use this route", isOff: false) { if let route { use(route) } } second: { EmptyView() }
+            pair(String(localized: "Use this route"), isOff: false) { if let route { use(route) } } second: { EmptyView() }
         case .suggest:
             VStack(spacing: 4) {
-                pair("Use this route", isOff: loop == nil || isLooking) { if let loop { use(.suggested(loop.corners)) } }
-                    second: { other("Another route") { look() }.disabled(isLooking) }
+                pair(String(localized: "Use this route"), isOff: loop == nil || isLooking) { if let loop { use(.suggested(loop.corners)) } }
+                    second: { other(String(localized: "Another route")) { look() }.disabled(isLooking) }
                 starts
             }
         case .choosing:
-            pair("Start here", isOff: middle == nil || isTooWide) {
+            pair(String(localized: "Start here"), isOff: middle == nil || isTooWide) {
                 (elsewhere, loop, screen, number) = (middle, nil, .suggest, 0)
                 look()
             } second: { EmptyView() }
         case .none:
-            pair("Draw it", isOff: false) { isDrawing = true } second: { other("From a GPX file") { isImporting = true } }
+            pair(String(localized: "Draw it"), isOff: false) { isDrawing = true } second: { other(String(localized: "From a GPX file")) { isImporting = true } }
         }
     }
 

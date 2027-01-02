@@ -95,7 +95,7 @@ public struct Glance: Codable, Equatable, Sendable {
         switch log.firstCard(DueMuscles(log, now: now), now: now, wentOn: wentOn) {
         case .open(let session), .forgotten(let session, _):
             let sets = log.entries(in: session.id).reduce(0) { $0 + $1.sets.count { !$0.isWarmup } }
-            return Day(day: day, title: session.name, number: sets > 0 ? String(sets) : "", unit: sets > 0 ? sets == 1 ? "set done" : "sets done" : "", detail: "Going on now", figure: .pull, isPlan: true)
+            return Day(day: day, title: session.name, number: sets > 0 ? String(sets) : "", unit: sets > 0 ? sets == 1 ? tr("set done") : tr("sets done") : "", detail: tr("Going on now"), figure: .pull, isPlan: true)
         case .planned(let plan):
             var planned = self.plan(plan, log, on: day)
             (planned.also, planned.isPlan) = (log.toDoToday(now: now).filter { $0.id != plan.id }.map(\.body.name), true)
@@ -108,13 +108,14 @@ public struct Glance: Codable, Equatable, Sendable {
             (planned.also, planned.isPlan) = (plans.dropFirst().map(\.body.name), true)
             return planned
         case .done(let sessions, let runs, let others):
-            var done = Day(day: day, title: "\(sessions.first?.name ?? runs.first?.name ?? others.first?.name ?? "Training") done", figure: .stand, isPlan: true)
+            let name = sessions.first?.name ?? runs.first?.name ?? others.first?.name ?? tr("Training")
+            var done = Day(day: day, title: tr("\(name) done"), figure: .stand, isPlan: true)
             let sets = sessions.first.map { log.entries(in: $0.id) }?.flatMap { entry in entry.sets.filter { !$0.isWarmup && $0.weightKg > 0 }.map { (entry.exercise, $0) } } ?? []
             if let (exercise, set) = sets.max(by: { ($0.1.weightKg, $0.1.reps) < ($1.1.weightKg, $1.1.reps) }) {
-                (done.number, done.unit, done.detail) = (plain(set.weightKg), "kg × \(exercise.times(set.reps))", exercise.name)
-            } else if sessions.isEmpty, let run = runs.first { (done.number, done.unit) = (plain((Double(run.distanceM) / 100).rounded() / 10), "km") }
+                (done.number, done.unit, done.detail) = (shown(set.weightKg), "kg × \(exercise.times(set.reps))", exercise.shownName)
+            } else if sessions.isEmpty, let run = runs.first { (done.number, done.unit) = (shown((Double(run.distanceM) / 100).rounded() / 10), "km") }
             return done
-        case .empty: return Day(day: day, title: "Start a session", figure: .floor)
+        case .empty: return Day(day: day, title: tr("Start a session"), figure: .floor)
         }
     }
 
@@ -122,7 +123,7 @@ public struct Glance: Codable, Equatable, Sendable {
         let body = plan.body
         switch body.kind {
         case .run:
-            return Day(day: day, title: body.title.isEmpty ? body.runKind?.name ?? "Run" : body.title, number: body.distanceM.map { plain(Double($0) / 1000) } ?? "", unit: body.distanceM == nil ? "" : "km",
+            return Day(day: day, title: body.title.isEmpty ? body.runKind?.name ?? tr("Run") : body.name, number: body.distanceM.map { shown(Double($0) / 1000) } ?? "", unit: body.distanceM == nil ? "" : "km",
                        detail: body.pace ?? "", parts: body.runParts)
         case .gym:
             guard let routine = log.routines.first(where: { $0.id == body.routineId }) else { return Day(day: day, title: body.name, figure: .floor) }
@@ -135,16 +136,19 @@ public struct Glance: Codable, Equatable, Sendable {
     private static func lift(_ name: String, _ items: [PlanItem], _ log: Log, on day: String, isRoutine: Bool = false) -> Day {
         let preview = log.preview(items, now: calendarDate(day) ?? .now), lines = isRoutine ? preview.map { Line(name: $0.name, sets: $0.sets, top: $0.top) } : []
         guard let main = preview.main, let exercise = main.exercise else { return Day(day: day, title: name, figure: items.isEmpty ? .floor : .hang, lines: lines) }
-        return Day(day: day, title: name, number: main.weight > 0 ? plain(main.weight) : String(main.reps), unit: main.weight > 0 ? "kg × \(exercise.times(main.reps))" : exercise.countName,
-                   detail: "\(main.name), \(main.sets) \(main.sets == 1 ? "set" : "sets")", figure: exercise.hangs ? .hang : .floor, lines: lines)
+        return Day(day: day, title: name, number: main.weight > 0 ? shown(main.weight) : String(main.reps), unit: main.weight > 0 ? "kg × \(exercise.times(main.reps))" : exercise.countName,
+                   detail: "\(main.name), \(counted(main.sets, .set))", figure: exercise.hangs ? .hang : .floor, lines: lines)
     }
 
     private static func free(_ day: String, _ ahead: [PlannedWorkout]) -> Day {
         let next = ahead.first { $0.body.plannedOn > day }.flatMap { plan in
             let isSoon = daysBetween(day, plan.body.plannedOn) < 7
-            return calendarDate(plan.body.plannedOn).map { "Next: \(plan.body.name), \($0.formatted(isSoon ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide)))" }
+            return calendarDate(plan.body.plannedOn).map { date in
+                let when = date.formatted(isSoon ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide))
+                return tr("Next: \(plan.body.name), \(when)")
+            }
         }
-        return Day(day: day, title: "Nothing planned", detail: next ?? "")
+        return Day(day: day, title: tr("Nothing planned"), detail: next ?? "")
     }
 
     /// For the gallery of widgets, before there is anything of your own.
@@ -152,11 +156,11 @@ public struct Glance: Codable, Equatable, Sendable {
         let states: [(WeekPlate.State, Int)] = [(.done, 65), (.rest, 0), (.done, 45), (.planned, 60), (.rest, 0), (.planned, 40), (.rest, 0)]
         let week = zip(thisWeek(now), states).map { WeekPlate(day: $0, state: $1.0, minutes: $1.1) }
         func day(_ number: Int) -> String { calendarDay(now, addingDays: number) }
-        let days = [Day(day: day(0), title: "Pull day", number: "142.5", unit: "kg × 5", detail: "Deadlift, 3 sets", figure: .floor, isPlan: true),
-                    Day(day: day(1), title: "Easy run", number: "8", unit: "km", parts: [RunPart(metres: 8000, effort: .easy)], isPlan: true),
-                    Day(day: day(3), title: "Push day", number: "80", unit: "kg × 5", detail: "Bench press, 4 sets", figure: .floor, isPlan: true),
-                    Day(day: day(5), title: "Long run", number: "16", unit: "km", parts: [RunPart(metres: 16_000, effort: .easy)], isPlan: true)]
-        return Glance(colour: .blue, days: days, weeks: [week], race: Race(name: "Half marathon", day: day(66)))
+        let days = [Day(day: day(0), title: tr("Pull day"), number: shown(142.5), unit: "kg × 5", detail: "\(shownExerciseName("Deadlift")), \(counted(3, .set))", figure: .floor, isPlan: true),
+                    Day(day: day(1), title: tr("Easy run"), number: "8", unit: "km", parts: [RunPart(metres: 8000, effort: .easy)], isPlan: true),
+                    Day(day: day(3), title: tr("Push day"), number: "80", unit: "kg × 5", detail: "\(shownExerciseName("Bench press")), \(counted(4, .set))", figure: .floor, isPlan: true),
+                    Day(day: day(5), title: tr("Long run"), number: "16", unit: "km", parts: [RunPart(metres: 16_000, effort: .easy)], isPlan: true)]
+        return Glance(colour: .blue, days: days, weeks: [week], race: Race(name: tr("Half marathon"), day: day(66)))
     }
 }
 
@@ -205,5 +209,5 @@ extension Exercise {
 
 extension PlannedBody {
     /// "Half marathon", or the name you gave the race.
-    public var raceName: String { title.isEmpty ? distanceM.map(distanceName) ?? "Race" : title }
+    public var raceName: String { title.isEmpty ? distanceM.map(distanceName) ?? tr("Race") : title }
 }

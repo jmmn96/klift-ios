@@ -4,7 +4,20 @@ public enum RunKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case easy, long, tempo, intervals, race, other
 
     public var id: String { rawValue }
+    /// For the screen.
     public var name: String {
+        switch self {
+        case .easy: tr("Easy run")
+        case .long: tr("Long run")
+        case .tempo: tr("Tempo run")
+        case .intervals: tr("Intervals")
+        case .race: tr("Race")
+        case .other: tr("Run")
+        }
+    }
+
+    /// The English title: what is stored, sent and compared (klift ADR 0080).
+    public var apiTitle: String {
         switch self {
         case .easy: "Easy run"
         case .long: "Long run"
@@ -52,7 +65,7 @@ public struct Run: Codable, Identifiable, Equatable, Sendable {
     public var pace: String { "\(clock(Int((Double(durationS) * 1000 / Double(max(1, distanceM))).rounded()))) /km" }
 }
 
-public func kilometres(_ metres: Int) -> String { "\(plain(Double(metres) / 1000)) km" }
+public func kilometres(_ metres: Int) -> String { "\(shown(Double(metres) / 1000)) km" }
 
 /// 32:05, or 1:02:05.
 public func clock(_ seconds: Int) -> String {
@@ -145,15 +158,15 @@ public struct RunDraft: Codable, Equatable, Sendable {
             guard let value = parseNumber(text), (0...most).contains(value), value == value.rounded() else { throw DraftProblem(message: problem) }
             return Int(value)
         }
-        guard let km = parseNumber(distance), km >= 0.01, km <= 500 else { throw DraftProblem(message: "Enter the distance in km") }
-        let time = try whole(hours, 72, "Check the hours") * 3600 + whole(minutes, 4320, "Check the minutes") * 60 + whole(seconds, 59, "Seconds run from 0 to 59")
-        guard (1...259_200).contains(time) else { throw DraftProblem(message: "Enter the time") }
-        let heart = try whole(heartRate, 250, "Check the heart rate")
-        if heart != 0, heart < 30 { throw DraftProblem(message: "Check the heart rate") }
+        guard let km = parseNumber(distance), km >= 0.01, km <= 500 else { throw DraftProblem(message: tr("Enter the distance in km")) }
+        let time = try whole(hours, 72, tr("Check the hours")) * 3600 + whole(minutes, 4320, tr("Check the minutes")) * 60 + whole(seconds, 59, tr("Seconds run from 0 to 59"))
+        guard (1...259_200).contains(time) else { throw DraftProblem(message: tr("Enter the time")) }
+        let heart = try whole(heartRate, 250, tr("Check the heart rate"))
+        if heart != 0, heart < 30 { throw DraftProblem(message: tr("Check the heart rate")) }
         let effort = rpe.trimmed.isEmpty ? nil : parseNumber(rpe)
-        if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: "RPE runs from 1 to 10") }
+        if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: tr("RPE runs from 1 to 10")) }
         let name = kind == .race ? title.trimmed : ""
-        if name.unicodeScalars.count > 120 { throw DraftProblem(message: "Use a shorter name for the race") }
+        if name.unicodeScalars.count > 120 { throw DraftProblem(message: tr("Use a shorter name for the race")) }
         // a run moved to another day has no start time that fits
         return RunBody(performedOn: day, startedAt: day == startedOn ? startedAt : nil, distanceM: Int((km * 1000).rounded()), durationS: time, kind: kind,
                        ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, feel: feel?.rawValue ?? 0, title: name, raceKey: kind == .race ? raceKey : nil, notes: notes.trimmed, route: route)
@@ -187,8 +200,11 @@ extension Log {
 
     /// Runs whose kind or notes match. All of them for no text.
     public func runs(matching filter: String) -> [Run] {
-        let query = Self.normal(filter)
-        return query.isEmpty ? latestRuns : latestRuns.filter { Self.normal("\($0.kind.name) run \($0.title ?? "") \($0.notes)").contains(query) }
+        let query = activityKey(filter)
+        return query.isEmpty ? latestRuns : latestRuns.filter { run in
+            let spanish = Language.$override.withValue(.spanish) { "\(run.kind.name) carrera" }
+            return activityKey("\(run.kind.apiTitle) run \(spanish) \(run.title ?? "") \(run.notes)").contains(query)
+        }
     }
 
     /// The runs of Apple Health that are not in the log yet, oldest first. Left out: ones deleted in Klift before (`ignored`), the

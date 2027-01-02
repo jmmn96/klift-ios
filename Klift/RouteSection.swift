@@ -29,7 +29,7 @@ struct RunRouteSection: View {
 
     var body: some View {
         if model.log?.knowsRoutes == true {
-            Section(titled: "Route") {
+            Section(titled: String(localized: "Route")) {
                 if route != nil || hasKept {
                     if line.count > 1 {
                         Button { editing.step = .large(line) } label: { RouteMap(line: line, isLive: false).frame(height: 160).clipShape(.rect(cornerRadius: 10)).allowsHitTesting(false) }
@@ -58,12 +58,12 @@ struct RunRouteSection: View {
             .task(id: draft.plannedId) { await model.bringRoute() }
             .task(id: draft.runId) {
                 guard hasKept, let id = draft.runId else { return }
-                do { kept = try await model.route(ofRun: id) } catch { editing.note = "The route couldn't be loaded." }
+                do { kept = try await model.route(ofRun: id) } catch { editing.note = String(localized: "The route couldn't be loaded.") }
             }
             .task(id: route) {
                 guard let route else { return line = [] }
                 do { line = try await KliftKit.line(of: route, walks: Routing.walks) } catch {
-                    if !Task.isCancelled { editing.note = "The route couldn't be shown: \(error.localizedDescription)" }
+                    if !Task.isCancelled { editing.note = String(localized: "The route couldn't be shown: \(error.localizedDescription)") }
                 }
             }
         }
@@ -81,9 +81,9 @@ struct RunRouteSection: View {
         do {
             try await Health.ask(routes: true)
         } catch {
-            return editing.note = "Apple Health can't be used: \(error.localizedDescription)"
+            return editing.note = String(localized: "Apple Health can't be used: \(error.localizedDescription)")
         }
-        guard let found = await model.healthRoute(run?.externalId) else { return editing.note = "Apple Health has no route for this run." }
+        guard let found = await model.healthRoute(run?.externalId) else { return editing.note = String(localized: "Apple Health has no route for this run.") }
         model.keepingRoute($editing.waiting) { model.runDraft?.route = found }
     }
 }

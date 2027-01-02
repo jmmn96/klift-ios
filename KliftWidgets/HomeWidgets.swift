@@ -78,11 +78,11 @@ private struct PlanGlance: View {
     /// Nil, as the two below: signed out, or not opened for a week.
     private var ahead: [Glance.Day]? { entry.glance?.ahead(on: entry.today) }
     private var tomorrow: Glance.Day? { entry.glance?.tomorrow(after: entry.today) }
-    private var openKlift: Glance.Day { Glance.Day(day: entry.today, title: "Open Klift", detail: "to see what is next", figure: .floor) }
-    private var nothingAhead: Glance.Day { Glance.Day(day: entry.today, title: "Nothing planned", detail: "for the next seven days") }
+    private var openKlift: Glance.Day { Glance.Day(day: entry.today, title: String(localized: "Open Klift"), detail: String(localized: "to see what is next"), figure: .floor) }
+    private var nothingAhead: Glance.Day { Glance.Day(day: entry.today, title: String(localized: "Nothing planned"), detail: String(localized: "for the next seven days")) }
 
     private func weekday(_ day: Glance.Day) -> String {
-        day.day == entry.today ? "Today" : calendarDate(day.day)?.formatted(.dateTime.weekday(.abbreviated)) ?? ""
+        day.day == entry.today ? String(localized: "Today") : calendarDate(day.day)?.formatted(.dateTime.weekday(.abbreviated)) ?? ""
     }
 
     @ViewBuilder private var wide: some View {
@@ -92,7 +92,7 @@ private struct PlanGlance: View {
                 if let ahead, !ahead.isEmpty { list(ahead) } else { big(ahead == nil ? openKlift : nothingAhead) }
             case .tomorrow:
                 if let tomorrow, tomorrow.lines.count > 1 { overview(tomorrow) }
-                else if let tomorrow { big(withAlso(tomorrow), over: "Tomorrow") } else { big(openKlift) }
+                else if let tomorrow { big(withAlso(tomorrow), over: String(localized: "Tomorrow")) } else { big(openKlift) }
             }
         }
         .foregroundStyle(.white)
@@ -120,7 +120,7 @@ private struct PlanGlance: View {
                         Text(([day.title] + day.also).joined(separator: " + ")).lineLimit(1).minimumScaleFactor(0.75).widgetAccentable()
                         Spacer(minLength: 0)
                         if !day.number.isEmpty, day.also.isEmpty {
-                            Text("\(day.number) \(day.unit)").monospacedDigit().foregroundStyle(isToday ? .white : quiet).lineLimit(1).fixedSize().layoutPriority(1)
+                            Text(verbatim: "\(day.number) \(day.unit)").monospacedDigit().foregroundStyle(isToday ? .white : quiet).lineLimit(1).fixedSize().layoutPriority(1)
                         }
                     }
                     .font(.system(size: size, weight: isToday ? .bold : .medium).width(.condensed))
@@ -145,7 +145,7 @@ private struct PlanGlance: View {
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, line in
                     GridRow {
                         Text(line.name).lineLimit(1).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(line.sets == 0 ? "" : line.sets == 1 ? "1 set" : "\(line.sets) sets").foregroundStyle(quiet).monospacedDigit().fixedSize().gridColumnAlignment(.trailing)
+                        Text(line.sets == 0 ? "" : counted(line.sets, .set)).foregroundStyle(quiet).monospacedDigit().fixedSize().gridColumnAlignment(.trailing)
                         Text(line.top).monospacedDigit().fixedSize().gridColumnAlignment(.trailing)
                     }
                 }
@@ -192,7 +192,7 @@ private struct PlanGlance: View {
             case .week:
                 if let ahead, !ahead.isEmpty { lines(Array(ahead.prefix(3))) } else { lockDay(ahead == nil ? openKlift : nothingAhead) }
             case .tomorrow:
-                if let tomorrow { lockDay(tomorrow, before: "Tomorrow: ") } else { lockDay(openKlift) }
+                if let tomorrow { lockDay(tomorrow, before: String(localized: "Tomorrow: ")) } else { lockDay(openKlift) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -255,7 +255,7 @@ private struct WeekGlance: View {
         VStack(alignment: .leading, spacing: 0) {
             if let glance = entry.glance, let plates = glance.plates(on: entry.today) {
                 let done = plates.count { $0.state == .done }, all = plates.count { $0.state != .rest }
-                Text(all > done ? "\(done) of \(all) days" : done == 0 ? "Nothing yet" : done == 1 ? "1 day" : "\(done) days").font(.system(size: 26, weight: .semibold).width(.condensed)).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable()
+                Text(all > done ? String(localized: "\(done) of \(all) days") : done == 0 ? String(localized: "Nothing yet") : counted(done, .day)).font(.system(size: 26, weight: .semibold).width(.condensed)).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable()
                 Text(all > done || done == 0 ? "this week" : "trained this week").font(.system(size: 13)).foregroundStyle(mode == .fullColor ? Color.quietOnDark : .white.opacity(0.7))
                 Spacer(minLength: 6)
                 WeekBar(plates: plates, today: entry.today, yours: glance.colour, isDark: true, height: 58, plateWidth: 15, isFlat: mode != .fullColor).accessibilityHidden(true)
@@ -294,9 +294,9 @@ private struct RaceGlance: View {
             let height = space.size.height
             VStack(alignment: .leading, spacing: 0) {
                 if let race, let left {
-                    BigNumber(left == 0 ? "Today" : String(left), size: height * (left == 0 ? 0.46 : 0.62)).widgetAccentable()
+                    BigNumber(left == 0 ? String(localized: "Today") : String(left), size: height * (left == 0 ? 0.46 : 0.62)).widgetAccentable()
                     Spacer(minLength: 4)
-                    if left > 0 { Text(left == 1 ? "day to" : "days to") }
+                    if left > 0 { Text(left > 1 ? "days to" : "day to") }
                     Text(race.name).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("No race yet").font(.system(size: 26, weight: .semibold).width(.condensed)).widgetAccentable()

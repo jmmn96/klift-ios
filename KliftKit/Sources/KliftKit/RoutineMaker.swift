@@ -24,6 +24,8 @@ public struct RoutineGroup: Codable, Equatable, Identifiable, Sendable {
     /// Few reps with much weight, for people who run too (klift ADR 0065). It has the same lifts as Legs: one of the two.
     public var isHeavy: Bool { !all.isEmpty && all.allSatisfy { $0.reps <= Self.heavyReps } }
     public var id: String { key }
+    /// For the screen. `name` is the server's.
+    public var shownName: String { shownRoutineGroup(key: key, name: name) }
 }
 
 /// "Make me a routine" (klift ADR 0047): from muscles, time and equipment to exercises, sets and reps. Fixed rules: the same answers and
@@ -61,7 +63,10 @@ public struct RoutineMaker: Equatable, Sendable {
         public let sets: Int
         public let reps: Int
         public var id: Int { exercise.id }
-        public var text: String { "\(sets) × \(exercise.times(reps))" + (exercise.unilateral ? " each side" : "") }
+        public var text: String {
+            let amount = "\(sets) × \(exercise.times(reps))"
+            return exercise.unilateral ? tr("\(amount) each side") : amount
+        }
     }
 
     public static let times = [30, 45, 60]
@@ -254,8 +259,8 @@ public struct RoutineMaker: Equatable, Sendable {
 
     /// "Glutes and arms", with a number when you have one with that name: sessions find their routine by name (klift ADR 0024).
     private static func name(_ groups: [RoutineGroup], in log: Log) -> String {
-        let names = groups.enumerated().map { $0.offset == 0 ? $0.element.name : $0.element.name.lowercased() }
-        let name = names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names[0]
+        let names = groups.enumerated().map { $0.offset == 0 ? $0.element.shownName : $0.element.shownName.lowercased() }
+        let name = listed(names)
         let taken = Set(log.routines.map { Log.normal($0.name) })
         return ([name] + (2...99).map { "\(name) \($0)" }).first { !taken.contains(Log.normal($0)) } ?? name
     }

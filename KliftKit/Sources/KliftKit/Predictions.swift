@@ -7,7 +7,7 @@ public struct RacePredictions: Decodable, Equatable, Sendable {
         public let timeS, paceS, fastS, slowS: Int
         public var id: String { race.rawValue }
         public var pace: String { "\(clock(paceS)) /km" }
-        public var range: String { "\(clock(fastS)) to \(clock(slowS))" }
+        public var range: String { tr("\(clock(fastS)) to \(clock(slowS))") }
     }
 
     public struct Goal: Decodable, Equatable, Sendable {
@@ -46,12 +46,15 @@ public struct RacePredictions: Decodable, Equatable, Sendable {
     /// How far the prediction is from your goal. Nil when one of the two is missing.
     public var comparison: String? {
         guard let goal, let chosen = goal.timeS, let chosenPace = goal.paceS, let predicted = time(for: goal.race), let verdict = goal.verdict else { return nil }
-        let gap = abs(chosen - predicted.timeS), pace = abs(chosenPace - predicted.paceS), each = pace > 0 ? ", \(clock(pace)) per km" : ""
-        if gap == 0 { return "Your runs point to exactly your goal." }
+        let gap = abs(chosen - predicted.timeS), pace = abs(chosenPace - predicted.paceS), each = pace > 0 ? clock(pace) : nil, togo = clock(gap)
+        if gap == 0 { return tr("Your runs point to exactly your goal.") }
         switch verdict {
-        case "ahead": return "Your runs point to \(clock(gap)) faster than your goal\(each)."
-        case "too_fast": return "\(clock(gap)) to go\(each). That is a lot for now."
-        default: return "\(clock(gap)) to go\(each). Within reach."
+        case "ahead":
+            return each.map { tr("Your runs point to \(togo) faster than your goal, \($0) per km.") } ?? tr("Your runs point to \(togo) faster than your goal.")
+        case "too_fast":
+            return each.map { tr("\(togo) to go, \($0) per km. That is a lot for now.") } ?? tr("\(togo) to go. That is a lot for now.")
+        default:
+            return each.map { tr("\(togo) to go, \($0) per km. Within reach.") } ?? tr("\(togo) to go. Within reach.")
         }
     }
 
@@ -68,11 +71,11 @@ public enum RunFeel: Int, Codable, CaseIterable, Identifiable, Sendable {
     public var id: Int { rawValue }
     public var name: String {
         switch self {
-        case .veryWeak: "Very weak"
-        case .weak: "Weak"
-        case .normal: "Normal"
-        case .strong: "Strong"
-        case .veryStrong: "Very strong"
+        case .veryWeak: tr("Very weak")
+        case .weak: tr("Weak")
+        case .normal: tr("Normal")
+        case .strong: tr("Strong")
+        case .veryStrong: tr("Very strong")
         }
     }
 }
@@ -80,12 +83,12 @@ public enum RunFeel: Int, Codable, CaseIterable, Identifiable, Sendable {
 /// What a number means for a run, in words.
 public func effortText(_ rpe: Int) -> String {
     switch rpe {
-    case ...2: "Very easy"
-    case 3...4: "Easy, you could talk"
-    case 5...6: "Moderate"
-    case 7...8: "Hard"
-    case 9: "Very hard"
-    default: "All you had"
+    case ...2: tr("Very easy")
+    case 3...4: tr("Easy, you could talk")
+    case 5...6: tr("Moderate")
+    case 7...8: tr("Hard")
+    case 9: tr("Very hard")
+    default: tr("All you had")
     }
 }
 

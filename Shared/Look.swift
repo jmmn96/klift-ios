@@ -48,7 +48,7 @@ struct ThreeLights: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Three white lights")
+        .accessibilityLabel(Text("Three white lights", tableName: "Shared"))
         .task {
             guard isLive, lit == 0 else { return }
             if reducesMotion { lit = 3; return }

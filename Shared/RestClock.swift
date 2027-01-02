@@ -39,7 +39,7 @@ final class RestClock {
 
     // MARK: What you can do with it
 
-    func start(_ seconds: Int, _ label: String, doneText: String = "Rest over") {
+    func start(_ seconds: Int, _ label: String, doneText: String = String(localized: "Rest over", table: "Shared")) {
         guard let new = RestTimer(seconds: seconds, label: label, doneText: doneText, now: .now) else { return }
         timer = new
         changed()

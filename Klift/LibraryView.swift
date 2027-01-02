@@ -6,7 +6,15 @@ struct LibraryView: View {
     private enum Shelf: String, CaseIterable, Identifiable {
         case exercises = "Exercises", routines = "Routines", wods = "WODs", stretching = "Stretching"
         var id: String { rawValue }
-        var prompt: String { switch self { case .exercises: "Snatch, row, hamstrings…"; case .routines: "Find a routine"; case .wods: "Find a WOD"; case .stretching: "Find a stretch" } }
+        var name: String { switch self { case .exercises: String(localized: "Exercises"); case .routines: String(localized: "Routines"); case .wods: String(localized: "WODs"); case .stretching: String(localized: "Stretching") } }
+        var prompt: String {
+            switch self {
+            case .exercises: String(localized: "Snatch, row, hamstrings…")
+            case .routines: String(localized: "Find a routine")
+            case .wods: String(localized: "Find a WOD")
+            case .stretching: String(localized: "Find a stretch")
+            }
+        }
     }
 
     @Environment(AppModel.self) private var model
@@ -32,7 +40,7 @@ struct LibraryView: View {
             }
         } top: {
             // Stretching only with a server that knows it
-            Picker("Show", selection: $shelf) { ForEach(Shelf.allCases.filter { $0 != .stretching || model.log?.knowsStretching == true }) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+            Picker("Show", selection: $shelf) { ForEach(Shelf.allCases.filter { $0 != .stretching || model.log?.knowsStretching == true }) { Text($0.name).tag($0) } }.pickerStyle(.segmented)
         }
         .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: shelf.prompt) // iOS 27 hides it otherwise
         .scrollDismissesKeyboard(.immediately)
@@ -51,7 +59,7 @@ struct LibraryView: View {
                         MusclePicker(choice: Binding { muscle } set: { (muscle, group) = ($0, nil) }).pickerStyle(.menu)
                         Picker("Group", selection: Binding { group } set: { (group, muscle) = ($0, nil) }) {
                             Text("All").tag(String?.none)
-                            ForEach(ExerciseRows.groups(all), id: \.self) { Text($0).tag(String?.some($0)) }
+                            ForEach(ExerciseRows.groups(all), id: \.self) { Text(shownCategory($0)).tag(String?.some($0)) }
                         }
                     }
                 }
@@ -86,10 +94,10 @@ private struct ExerciseRows: View {
 
     var body: some View {
         if query.trimmingCharacters(in: .whitespaces).isEmpty, muscle == nil {
-            if group == nil, !log.entries.isEmpty { Section(titled: "Recent") { ForEach(log.recentExercises(5)) { row($0) } } }
+            if group == nil, !log.entries.isEmpty { Section(titled: String(localized: "Recent")) { ForEach(log.recentExercises(5)) { row($0) } } }
             ForEach(Self.groups(log.exercises).filter { group == nil || $0 == group }, id: \.self) { name in
-                Section(titled: name) {
-                    ForEach(log.exercises.filter { $0.category == name }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { row($0) }
+                Section(titled: shownCategory(name)) {
+                    ForEach(log.exercises.filter { $0.category == name }.sorted { $0.shownName.localizedStandardCompare($1.shownName) == .orderedAscending }) { row($0) }
                 }
             }
         } else {
@@ -105,7 +113,7 @@ private struct ExerciseRows: View {
         return NavigationLink(value: Route.exercise(exercise.id)) {
             HStack(spacing: 12) {
                 LiftPicture(exercise: exercise)
-                InfoRow(title: exercise.name, detail: muscles.isEmpty ? "No muscles set" : muscles, value: best.map { exercise.text($0.weightKg, $0.reps) } ?? "")
+                InfoRow(title: exercise.shownName, detail: muscles.isEmpty ? String(localized: "No muscles set") : muscles, value: best.map { exercise.text($0.weightKg, $0.reps) } ?? "")
             }
         }
     }
@@ -141,7 +149,7 @@ private struct RoutineRows: View {
     }
 
     private func details(_ routine: Routine) -> String {
-        let names = routine.items.compactMap { $0.exerciseId.flatMap(log.exercise)?.name ?? $0.wodId.flatMap(log.wod)?.name }.joined(separator: ", ")
+        let names = routine.items.compactMap { $0.exerciseId.flatMap(log.exercise)?.shownName ?? $0.wodId.flatMap(log.wod)?.name }.joined(separator: ", ")
         return names + (log.lastDone(routine).map { " · \(dayText($0.performedOn))" } ?? "")
     }
 }
@@ -179,7 +187,7 @@ private struct PastSessions: View {
 private extension Log {
     func contents(of session: TrainingSession) -> String {
         var seen = Set<String>()
-        return (entries(in: session.id).map(\.exercise.name) + results(in: session.id).compactMap { $0.wodId.flatMap(wod)?.name }).filter { seen.insert($0).inserted }.joined(separator: ", ")
+        return (entries(in: session.id).map(\.exercise.shownName) + results(in: session.id).compactMap { $0.wodId.flatMap(wod)?.name }).filter { seen.insert($0).inserted }.joined(separator: ", ")
     }
 }
 
@@ -197,7 +205,7 @@ private struct WodRows: View {
                 Section(titled: name) {
                     ForEach(wods) { wod in
                         Button { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now), wod: wod) } label: {
-                            InfoRow(title: wod.name, detail: firstLines(wod.description), value: log.bestResults(of: wod.id).first?.score ?? "")
+                            InfoRow(title: wod.name, detail: firstLines(wod.description), value: log.bestResults(of: wod.id).first?.shownScore ?? "")
                         }
                         .tint(.primary)
                         .accessibilityHint("Logs it")
@@ -218,7 +226,7 @@ struct ExerciseView: View {
         if let log = model.log, let exercise = log.exercise(id) {
             Page {
                 Section {
-                    Text("\(exercise.category) · \(exercise.equipment.replacingOccurrences(of: "_", with: " ").capitalized)" + (exercise.unilateral ? " · One side at a time" : ""))
+                    Text("\(shownCategory(exercise.category)) · \(shownEquipment(exercise.equipment).firstUppercased)" + (exercise.unilateral ? " · " + String(localized: "One side at a time") : ""))
                         .foregroundStyle(Color.quiet)
                     MuscleLines(muscles: exercise.muscles)
                     if exercise.custom { Button("Change muscles", systemImage: "pencil") { isEditing = true } }
@@ -228,9 +236,9 @@ struct ExerciseView: View {
             } top: {
                 MoveView(exercise: exercise)
             }
-            .navigationTitle(exercise.name)
+            .navigationTitle(exercise.shownName)
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $isEditing) { MusclesView(name: exercise.name, choice: exercise.muscles) { await model.setMuscles($0, of: exercise) } }
+            .sheet(isPresented: $isEditing) { MusclesView(name: exercise.shownName, choice: exercise.muscles) { await model.setMuscles($0, of: exercise) } }
         } else {
             ContentUnavailableView("That exercise no longer exists", systemImage: "dumbbell")
         }
@@ -244,15 +252,15 @@ struct LiftDetails: View {
     let bests: Bests?
 
     var body: some View {
-        Section(titled: "Last time") {
+        Section(titled: String(localized: "Last time")) {
             if let last {
                 Text(dayText(last.performedOn)).foregroundStyle(Color.quiet)
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
                     HStack {
                         Text("\(index + 1)").foregroundStyle(Color.quiet).frame(width: 24, alignment: .leading)
                         board(exercise.text(set.weightKg, set.reps))
-                        if let side = set.side { Text(side.rawValue) }
-                        if let rpe = set.rpe { Text("@\(plain(rpe))").foregroundStyle(Color.quiet) }
+                        if let side = set.side { Text(side == .left ? String(localized: "L") : String(localized: "R")) }
+                        if let rpe = set.rpe { Text("@\(shown(rpe))").foregroundStyle(Color.quiet) }
                         Spacer()
                         if set.isWarmup { Text("Warm-up").font(.footnote).foregroundStyle(Color.quiet) }
                     }
@@ -270,8 +278,8 @@ struct LiftDetails: View {
     private var longest: some View {
         Section {
             let most = max(bests?.bestRepsBodyweight ?? 0, bests?.repMaxes.map(\.reps).max() ?? 0)
-            InfoRow(title: "Longest", detail: most == 0 ? "No working set yet" : "", value: most == 0 ? "–" : exercise.count(most))
-            if let top = bests?.heaviest { InfoRow(title: "Heaviest", detail: dayText(top.performedOn), value: exercise.text(top.weightKg, top.reps)) }
+            InfoRow(title: String(localized: "Longest"), detail: most == 0 ? String(localized: "No working set yet") : "", value: most == 0 ? "–" : exercise.count(most))
+            if let top = bests?.heaviest { InfoRow(title: String(localized: "Heaviest"), detail: dayText(top.performedOn), value: exercise.text(top.weightKg, top.reps)) }
         }
     }
 
@@ -279,9 +287,9 @@ struct LiftDetails: View {
         Section {
             ForEach([1, 3], id: \.self) { reps in
                 if let best = bests?.best(atLeast: reps) {
-                    InfoRow(title: "\(reps)RM", detail: (best.reps > reps ? "\(best.reps) reps · " : "") + dayText(best.performedOn), value: "\(plain(best.weightKg)) kg")
+                    InfoRow(title: String(localized: "\(reps)RM"), detail: (best.reps > reps ? counted(best.reps, .rep) + " · " : "") + dayText(best.performedOn), value: "\(shown(best.weightKg)) kg")
                 } else {
-                    InfoRow(title: "\(reps)RM", detail: bests?.bestRepsBodyweight.map { "Bodyweight: best \($0) reps" } ?? "No working set yet", value: "–")
+                    InfoRow(title: String(localized: "\(reps)RM"), detail: bests?.bestRepsBodyweight.map { String(localized: "Bodyweight: best \($0) reps") } ?? String(localized: "No working set yet"), value: "–")
                 }
             }
         }

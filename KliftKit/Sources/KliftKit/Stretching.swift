@@ -6,12 +6,12 @@ public enum StretchGoal: String, Codable, CaseIterable, Identifiable, Sendable {
     case toeTouch = "toe_touch", frontSplit = "front_split", middleSplit = "middle_split"
 
     public var id: String { rawValue }
-    public var name: String { switch self { case .toeTouch: "Touch your toes"; case .frontSplit: "Front split"; case .middleSplit: "Middle split" } }
+    public var name: String { switch self { case .toeTouch: tr("Touch your toes"); case .frontSplit: tr("Front split"); case .middleSplit: tr("Middle split") } }
     public var about: String {
         switch self {
-        case .toeTouch: "Fingertips to the floor, with straight legs"
-        case .frontSplit: "One leg in front, one behind"
-        case .middleSplit: "Legs out to both sides"
+        case .toeTouch: tr("Fingertips to the floor, with straight legs")
+        case .frontSplit: tr("One leg in front, one behind")
+        case .middleSplit: tr("Legs out to both sides")
         }
     }
     /// The stretch whose picture shows the goal.
@@ -19,9 +19,9 @@ public enum StretchGoal: String, Codable, CaseIterable, Identifiable, Sendable {
     /// What the cm are, and what 0 is.
     public var measuring: String {
         switch self {
-        case .toeTouch: "Stand with straight legs and reach down slowly. Measure from your fingertips to the floor. 0 is touching it."
-        case .frontSplit: "Go down as far as you can hold. Measure from your hips to the floor. 0 is all the way down. Left is with your left leg in front."
-        case .middleSplit: "Go down as far as you can hold. Measure from your hips to the floor. 0 is all the way down."
+        case .toeTouch: tr("Stand with straight legs and reach down slowly. Measure from your fingertips to the floor. 0 is touching it.")
+        case .frontSplit: tr("Go down as far as you can hold. Measure from your hips to the floor. 0 is all the way down. Left is with your left leg in front.")
+        case .middleSplit: tr("Go down as far as you can hold. Measure from your hips to the floor. 0 is all the way down.")
         }
     }
     /// Measured with each leg in front.
@@ -47,7 +47,7 @@ public enum StretchGoal: String, Codable, CaseIterable, Identifiable, Sendable {
 public enum StretchFeel: String, Codable, CaseIterable, Identifiable, Sendable {
     case easy, good, tooMuch = "too_much"
     public var id: String { rawValue }
-    public var name: String { switch self { case .easy: "Easy"; case .good: "Good"; case .tooMuch: "Too much" } }
+    public var name: String { switch self { case .easy: Language.current == .spanish ? "Fácil" : "Easy"; case .good: tr("Good"); case .tooMuch: tr("Too much") } }
 }
 
 public struct StretchPlan: Codable, Equatable, Sendable {
@@ -83,7 +83,7 @@ public struct StretchValue: Equatable, Identifiable, Sendable {
     public let side: Side?
     public let cm: Double
     public var id: String { side?.rawValue ?? "" }
-    public var sideName: String? { side.map { $0 == .left ? "Left" : "Right" } }
+    public var sideName: String? { side.map { $0 == .left ? tr("Left") : tr("Right") } }
 }
 
 /// The goal and what was measured, as the server has them. A goal that this version doesn't know is left out: the log must still open.
@@ -151,39 +151,58 @@ public struct Stretch: Identifiable, Equatable, Sendable {
     }
 
     /// "Left leg back"
-    public func text(of side: Side?) -> String? { side.flatMap { side in sided.map { "\(side == .left ? "Left" : "Right") \($0)" } } }
+    public func text(of side: Side?) -> String? {
+        guard let side, let sided else { return nil }
+        let left = side == .left
+        return switch sided {
+        case "leg back": left ? tr("Left leg back") : tr("Right leg back")
+        case "leg up": left ? tr("Left leg up") : tr("Right leg up")
+        case "leg in front": left ? tr("Left leg in front") : tr("Right leg in front")
+        case "hand on the wall": left ? tr("Left hand on the wall") : tr("Right hand on the wall")
+        case "leg bent": left ? tr("Left leg bent") : tr("Right leg bent")
+        default: left ? tr("Left leg straight") : tr("Right leg straight")
+        }
+    }
 
     /// One that is gone, in a clock that was kept, is the first one.
     public static func of(_ id: String) -> Stretch { all.first { $0.id == id } ?? all[0] }
 
     /// By name or by what it works. All of them for no text.
     public static func matching(_ filter: String) -> [Stretch] {
-        let query = Log.normal(filter)
-        return query.isEmpty ? all : all.filter { Log.normal("\($0.name) \($0.works)").contains(query) }
+        let query = activityKey(filter)
+        if query.isEmpty { return all }
+        let english = Language.$override.withValue(.english) { all }, spanish = Language.$override.withValue(.spanish) { all }
+        return all.enumerated().filter { index, _ in
+            [english[index], spanish[index]].contains { activityKey("\($0.name) \($0.works)").contains(query) }
+        }.map(\.element)
     }
 
-    public static let all: [Stretch] = [
-        .init("calf", "Calf stretch", "Calves", "leg back", "Hands on a wall, one foot back. Keep that heel down and the knee straight."),
-        .init("strap", "Leg up with a towel", "Hamstrings", "leg up", "Lie on your back with a towel around one foot. Raise that leg, straight, until it pulls. The other leg stays on the floor."),
-        .init("soft_fold", "Fold with soft knees", "Hamstrings and back", nil, "Stand and bend your knees a little. Let your upper body and your head hang."),
-        .init("heel_up", "Heel on a step", "Hamstrings", "leg up", "Put one heel on a step or a low chair, with that leg straight. Lean forward from your hips with a long back."),
-        .init("fold", "Standing fold", "Hamstrings and calves", nil, "Legs straight. Bend from your hips and reach for the floor. Sink a little on every breath out."),
-        .init("down_dog", "Downward dog", "Calves and hamstrings", nil, "Hands and feet on the floor, hips high. Push your heels towards the floor."),
-        .init("seated_fold", "Seated fold", "Hamstrings and back", nil, "Sit with both legs straight. Lean forward from your hips and reach for your feet."),
-        .init("lunge", "Kneeling lunge", "Hip flexors", "leg in front", "One knee on the floor, the other foot in front. Tighten your buttocks and push your hips forward."),
-        .init("half_split", "Half split", "Hamstrings", "leg in front", "On one knee, with the other leg straight in front of you. Lean forward from your hips with a long back."),
-        .init("split_blocks", "Split with support", "Hamstrings and hip flexors", "leg in front", "Slide your front heel forward and your back knee back. Carry your weight on your hands, on blocks or books."),
-        .init("couch", "Back foot on the wall", "Hip flexors and quads", "leg in front", "Kneel with your back shin up against a wall and the other foot in front. Bring your upper body up as far as you can."),
-        .init("front_split", "Front split", "Hamstrings and hip flexors", "leg in front", "One leg in front, one behind, hips facing forward. Go down slowly, with your hands on the floor."),
-        .init("butterfly", "Butterfly", "Inner thighs", nil, "Sit with the soles of your feet together. Let your knees sink. Don't push them down."),
-        .init("wall_straddle", "Legs open on the wall", "Inner thighs", nil, "Lie on your back with your legs up against a wall. Let them fall open to the sides."),
-        .init("side_lunge", "Side lunge", "Inner thighs", "leg straight", "Stand wide. Bend one knee and bring your hips over it. The other leg stays straight."),
-        .init("straddle", "Straddle", "Inner thighs and hamstrings", nil, "Sit with your legs wide. Put your hands in front of you and lean forward from your hips."),
-        .init("middle_split", "Middle split", "Inner thighs", nil, "Slide both feet out to the sides, with your weight on your hands. Go only as low as you can hold."),
-        .init("child", "Child's pose", "Back and lats", nil, "Kneel, sit back on your heels and reach your arms far in front of you."),
-        .init("chest", "Chest on the wall", "Chest and shoulders", "hand on the wall", "One hand on a wall behind you, at the height of your shoulder. Turn your chest away from it."),
-        .init("quad", "Standing quad stretch", "Quads", "leg bent", "Stand on one leg and pull the other heel to your buttock. Keep your knees together."),
-    ]
+    /// In the app's language. Each list is made once, in the language it is for.
+    public static var all: [Stretch] { Language.current == .spanish ? inSpanish : inEnglish }
+    private static let inEnglish = list(), inSpanish = list()
+
+    private static func list() -> [Stretch] { [
+        .init("calf", tr("Calf stretch"), tr("Calves"), "leg back", tr("Hands on a wall, one foot back. Keep that heel down and the knee straight.")),
+        .init("strap", tr("Leg up with a towel"), tr("Hamstrings"), "leg up", tr("Lie on your back with a towel around one foot. Raise that leg, straight, until it pulls. The other leg stays on the floor.")),
+        .init("soft_fold", tr("Fold with soft knees"), tr("Hamstrings and back"), nil, tr("Stand and bend your knees a little. Let your upper body and your head hang.")),
+        .init("heel_up", tr("Heel on a step"), tr("Hamstrings"), "leg up", tr("Put one heel on a step or a low chair, with that leg straight. Lean forward from your hips with a long back.")),
+        .init("fold", tr("Standing fold"), tr("Hamstrings and calves"), nil, tr("Legs straight. Bend from your hips and reach for the floor. Sink a little on every breath out.")),
+        .init("down_dog", tr("Downward dog"), tr("Calves and hamstrings"), nil, tr("Hands and feet on the floor, hips high. Push your heels towards the floor.")),
+        .init("seated_fold", tr("Seated fold"), tr("Hamstrings and back"), nil, tr("Sit with both legs straight. Lean forward from your hips and reach for your feet.")),
+        .init("lunge", tr("Kneeling lunge"), tr("Hip flexors"), "leg in front", tr("One knee on the floor, the other foot in front. Tighten your buttocks and push your hips forward.")),
+        .init("half_split", tr("Half split"), tr("Hamstrings"), "leg in front", tr("On one knee, with the other leg straight in front of you. Lean forward from your hips with a long back.")),
+        .init("split_blocks", tr("Split with support"), tr("Hamstrings and hip flexors"), "leg in front", tr("Slide your front heel forward and your back knee back. Carry your weight on your hands, on blocks or books.")),
+        .init("couch", tr("Back foot on the wall"), tr("Hip flexors and quads"), "leg in front", tr("Kneel with your back shin up against a wall and the other foot in front. Bring your upper body up as far as you can.")),
+        .init("front_split", tr("Front split"), tr("Hamstrings and hip flexors"), "leg in front", tr("One leg in front, one behind, hips facing forward. Go down slowly, with your hands on the floor.")),
+        .init("butterfly", tr("Butterfly"), tr("Inner thighs"), nil, tr("Sit with the soles of your feet together. Let your knees sink. Don't push them down.")),
+        .init("wall_straddle", tr("Legs open on the wall"), tr("Inner thighs"), nil, tr("Lie on your back with your legs up against a wall. Let them fall open to the sides.")),
+        .init("side_lunge", tr("Side lunge"), tr("Inner thighs"), "leg straight", tr("Stand wide. Bend one knee and bring your hips over it. The other leg stays straight.")),
+        .init("straddle", tr("Straddle"), tr("Inner thighs and hamstrings"), nil, tr("Sit with your legs wide. Put your hands in front of you and lean forward from your hips.")),
+        .init("middle_split", tr("Middle split"), tr("Inner thighs"), nil, tr("Slide both feet out to the sides, with your weight on your hands. Go only as low as you can hold.")),
+        .init("child", tr("Child's pose"), tr("Back and lats"), nil, tr("Kneel, sit back on your heels and reach your arms far in front of you.")),
+        .init("chest", tr("Chest on the wall"), tr("Chest and shoulders"), "hand on the wall", tr("One hand on a wall behind you, at the height of your shoulder. Turn your chest away from it.")),
+        .init("quad", tr("Standing quad stretch"), tr("Quads"), "leg bent", tr("Stand on one leg and pull the other heel to your buttock. Keep your knees together.")),
+    ] }
 }
 
 /// A session without a goal: always the same.
@@ -191,10 +210,10 @@ public enum StretchRoutine: String, Codable, CaseIterable, Identifiable, Sendabl
     case wholeBody, legs, upper
 
     public var id: String { rawValue }
-    public var name: String { switch self { case .wholeBody: "Whole body"; case .legs: "Legs"; case .upper: "Shoulders and back" } }
+    public var name: String { switch self { case .wholeBody: tr("Whole body"); case .legs: tr("Legs"); case .upper: tr("Shoulders and back") } }
     /// The stretch whose picture shows it.
     public var picture: String { switch self { case .wholeBody: "child"; case .legs: "quad"; case .upper: "chest" } }
-    public var note: String? { self == .legs ? "After a run or a leg day" : nil }
+    public var note: String? { self == .legs ? tr("After a run or a leg day") : nil }
     public var stretches: [String] {
         switch self {
         case .wholeBody: ["child", "fold", "lunge", "butterfly", "chest", "quad"]
@@ -241,7 +260,7 @@ public struct StretchSession: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
-    public var name: String { goal?.name ?? routine?.name ?? "Stretching" }
+    public var name: String { goal?.name ?? routine?.name ?? tr("Stretching") }
     /// Each once, in order.
     public var stretches: [Stretch] { holds.map(\.stretch).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.map(Stretch.of) }
     /// The time to move there before a hold: more before another stretch.
@@ -252,7 +271,7 @@ public struct StretchSession: Codable, Equatable, Identifiable, Sendable {
     public var minutes: Int { (seconds + 59) / 60 }
 
     /// The line over the list that shows a session before it starts.
-    public var summary: String { "\(minutes) min · \(stretches.count) stretches · \(holdS) s each · \(Self.rounds) rounds" }
+    public var summary: String { ["\(minutes) min", tr("\(stretches.count) stretches"), tr("\(holdS) s each"), tr("\(Self.rounds) rounds")].joined(separator: " · ") }
 
     /// One stretch of that list.
     public struct Row: Identifiable, Equatable, Sendable {
@@ -265,7 +284,7 @@ public struct StretchSession: Codable, Equatable, Identifiable, Sendable {
     }
 
     public var rows: [Row] {
-        stretches.map { Row(stretch: $0, sides: $0.sided == nil ? nil : "Left and right", time: "\(Self.rounds) × \(holdS) s") }
+        stretches.map { Row(stretch: $0, sides: $0.sided == nil ? nil : tr("Left and right"), time: "\(Self.rounds) × \(holdS) s") }
     }
 }
 
@@ -429,7 +448,7 @@ extension Log {
         guard let plan = stretchPlan, day >= plan.startedOn, let weekday = weekday(of: day), plan.days.contains(weekday),
               !planned.contains(where: { $0.body.isStretching && ($0.body.weeklyOn ?? $0.body.plannedOn) == day }) else { return [] }
         var body = PlannedBody(on: day, .other)
-        (body.title, body.weeklyOn) = (ActivityKind.stretching.name, day)
+        (body.title, body.weeklyOn) = (ActivityKind.stretching.apiTitle, day)
         return [PlannedWorkout(id: PlannedWorkout.weeklyId(day, .other), body: body)]
     }
 
@@ -459,7 +478,7 @@ extension Log {
 
 extension PlannedBody {
     /// A stretching day: of the plan, or one you added.
-    public var isStretching: Bool { kind == .other && Log.normal(title) == Log.normal(ActivityKind.stretching.name) }
+    public var isStretching: Bool { kind == .other && Log.normal(title) == Log.normal(ActivityKind.stretching.apiTitle) }
 }
 
 /// Where you are with a goal.
@@ -470,8 +489,8 @@ public struct StretchProgress: Sendable {
 
         public var text: String {
             switch self {
-            case .missed(let done, let planned): "You did \(done) of the \(planned) planned sessions. That is most likely why it stands still."
-            case .addDay(let days): "It stands still with \(days) days a week. One day more can help."
+            case .missed(let done, let planned): tr("You did \(done) of the \(planned) planned sessions. That is most likely why it stands still.")
+            case .addDay(let days): tr("It stands still with \(days) days a week. One day more can help.")
             }
         }
     }
@@ -546,10 +565,10 @@ public struct StretchCheckDraft: Equatable, Sendable {
     public func check(on day: String) throws -> StretchCheck {
         func number(_ text: String) throws -> Double? {
             if text.trimmed.isEmpty { return nil }
-            guard let value = parseNumber(text), (0...150).contains(value) else { throw DraftProblem(message: "Between 0 and 150 cm") }
+            guard let value = parseNumber(text), (0...150).contains(value) else { throw DraftProblem(message: tr("Between 0 and 150 cm")) }
             return (value * 10).rounded() / 10
         }
-        if isEmpty { throw DraftProblem(message: "Fill in how many cm") }
+        if isEmpty { throw DraftProblem(message: tr("Fill in how many cm")) }
         return goal.hasSides ? StretchCheck(goal: goal, measuredOn: day, leftCm: try number(left), rightCm: try number(right))
             : StretchCheck(goal: goal, measuredOn: day, cm: try number(cm))
     }

@@ -22,7 +22,7 @@ struct DeleteAccountView: View {
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                 Button("Sign in and delete", systemImage: "trash", role: .destructive) { Task { await model.deleteAccount(with: browser) } }
-                    .disabled(word.trimmingCharacters(in: .whitespaces).uppercased() != "DELETE")
+                    .disabled(!["DELETE", "BORRAR"].contains(word.trimmingCharacters(in: .whitespaces).uppercased())) // not shown
                 if let problem = model.problem { Problem(problem) } // here and not at the top, which can be out of view
             } footer: {
                 Note {
@@ -30,7 +30,7 @@ struct DeleteAccountView: View {
                 }
             }
             Section {
-                Link(destination: model.web.appending(path: "privacy.html")) { Label("Privacy notice", systemImage: "safari") }
+                Link(destination: model.privacyPage) { Label("Privacy notice", systemImage: "safari") }
             }
         }
         .disabled(model.isBusy)

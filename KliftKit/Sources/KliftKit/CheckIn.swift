@@ -4,14 +4,14 @@ import Foundation
 public enum LegLoad: Int, CaseIterable, Identifiable, Comparable, Sendable {
     case none, light, medium, heavy
     public var id: Int { rawValue }
-    public var name: String { switch self { case .none: "None"; case .light: "Light"; case .medium: "Medium"; case .heavy: "Heavy" } }
+    public var name: String { switch self { case .none: tr("None"); case .light: tr("Light"); case .medium: tr("Medium"); case .heavy: tr("Heavy") } }
     public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
 
 public enum Soreness: String, CaseIterable, Identifiable, Sendable {
     case none, some, very
     public var id: String { rawValue }
-    public var name: String { switch self { case .none: "No"; case .some: "A bit"; case .very: "Very" } }
+    public var name: String { switch self { case .none: tr("No"); case .some: tr("A bit"); case .very: tr("Very") } }
 }
 
 /// How you are this morning. It never leaves the phone (klift ADR 0038).
@@ -120,18 +120,18 @@ extension Log {
     public func advice(for workout: PlannedWorkout, _ me: CheckIn, now: Date) -> Advice {
         let run = workout.body, metres = run.distanceM ?? 0, free = freeDay(for: workout, now: now)
         func part(_ share: Double) -> Int { max(min(metres, 1_500), Int(Double(metres) * share) / 100 * 100) }
-        if me.hasPain { return Advice(change: .rest, why: ["You have pain. Don't run on it. If it stays, let someone look at it."], others: free.map { [.move($0)] } ?? []) }
-        if me.isIll { return Advice(change: .rest, why: ["You are ill. Rest until you feel well again."], others: free.map { [.move($0)] } ?? []) }
+        if me.hasPain { return Advice(change: .rest, why: [tr("You have pain. Don't run on it. If it stays, let someone look at it.")], others: free.map { [.move($0)] } ?? []) }
+        if me.isIll { return Advice(change: .rest, why: [tr("You are ill. Rest until you feel well again.")], others: free.map { [.move($0)] } ?? []) }
 
         var why: [String] = [], signs = 0
-        if me.soreness == .very { signs += 1; why.append("Your legs are very sore.") }
-        if me.legs == .heavy { signs += run.isBig ? 1 : 0; why.append("Your legs worked hard in the gym.") }
-        if me.isVeryShortNight { signs += 1; why.append("You slept \(plain(((me.sleep ?? 0) * 10).rounded() / 10)) hours.") }
-        else if me.isShortNight, me.isTired || run.isHard { signs += run.isBig ? 1 : 0; why.append("You slept less than you need.") }
-        else if me.isTired, me.soreness == .some || me.legs == .medium { signs += run.isBig ? 1 : 0; why.append("You are tired, and your legs have worked.") }
+        if me.soreness == .very { signs += 1; why.append(tr("Your legs are very sore.")) }
+        if me.legs == .heavy { signs += run.isBig ? 1 : 0; why.append(tr("Your legs worked hard in the gym.")) }
+        if me.isVeryShortNight { signs += 1; why.append(tr("You slept \(shown(((me.sleep ?? 0) * 10).rounded() / 10)) hours.")) }
+        else if me.isShortNight, me.isTired || run.isHard { signs += run.isBig ? 1 : 0; why.append(tr("You slept less than you need.")) }
+        else if me.isTired, me.soreness == .some || me.legs == .medium { signs += run.isBig ? 1 : 0; why.append(tr("You are tired, and your legs have worked.")) }
 
         var change = RunChange.keep
-        if run.runKind == .race { why = signs > 0 ? why + ["It is race day: start slower than planned."] : [] }
+        if run.runKind == .race { why = signs > 0 ? why + [tr("It is race day: start slower than planned.")] : [] }
         else if signs >= 2 { change = free.map { .move($0) } ?? (run.isBig && me.soreness != .very && !me.isVeryShortNight ? lighter(run, part) : .rest) }
         else if signs == 1 { change = run.isBig ? (free.map { .move($0) } ?? lighter(run, part)) : .shorter(part(0.7)) }
         if signs == 0, run.runKind != .race { why = [] }
@@ -141,13 +141,13 @@ extension Log {
             let fits = Int(Double(minutes * 60) / Double(run.easySlowS ?? 400) * 1000) / 100 * 100
             let now = switch change { case .keep: metres; case .easier(let m), .shorter(let m): m; case .move, .rest: 0 }
             if now > fits {
-                why.append("You have \(minutes) minutes.")
+                why.append(tr("You have \(minutes) minutes."))
                 change = fits < 1_500 ? (free.map { .move($0) } ?? .rest) : run.isHard ? .easier(fits) : .shorter(fits)
             }
         }
         let all: [RunChange] = [.keep] + (run.isHard ? [.easier(metres)] : []) + (metres >= 2_500 && !run.isHard ? [.shorter(part(0.7))] : []) + (free.map { [.move($0)] } ?? []) + [.rest]
         func sort(_ c: RunChange) -> Int { switch c { case .keep: 0; case .easier: 1; case .shorter: 2; case .move: 3; case .rest: 4 } }
-        return Advice(change: change, why: why.isEmpty ? ["Nothing stands in the way."] : why, others: all.filter { sort($0) != sort(change) })
+        return Advice(change: change, why: why.isEmpty ? [tr("Nothing stands in the way.")] : why, others: all.filter { sort($0) != sort(change) })
     }
 
     private func lighter(_ run: PlannedBody, _ part: (Double) -> Int) -> RunChange { run.isHard ? .easier(run.distanceM ?? 0) : .shorter(part(0.7)) }
@@ -176,7 +176,7 @@ extension PlannedBody {
             (run.title, run.steps, run.distanceM) = ("", [], min(metres, distanceM ?? metres))
             if isHard { run.runKind = .easy }
             (run.paceFastS, run.paceSlowS) = (easy?.fast, easy?.slow)
-            run.notes = "Easy pace: you can talk the whole way."
+            run.notes = "Easy pace: you can talk the whole way." // data
         }
         return run
     }

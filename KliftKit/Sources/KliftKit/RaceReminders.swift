@@ -62,9 +62,11 @@ public struct RaceReminder: Codable, Equatable, Identifiable, Sendable {
         at.hour = Self.hour
         guard let moment = gregorian.date(from: at), moment > now else { return nil }
         // It was made days ago, so it says when Klift looked: the race can be full by now.
-        let places = race.entries == "open" ? "There were places left on \(Self.text(checkedOn))." : "Klift doesn't know if there are places left."
-        return RaceAlert(id: id, at: at, title: "\(race.name): a week left to enter",
-                         body: "Entries \(usually ? "usually close" : "close") on \(Self.text(day, weekday: true)). \(places) The race is on \(Self.text(race.heldOn)).")
+        let places = race.entries == "open" ? tr("There were places left on \(Self.text(checkedOn)).") : tr("Klift doesn't know if there are places left.")
+        let closes = Self.text(day, weekday: true), held = Self.text(race.heldOn)
+        return RaceAlert(id: id, at: at, title: tr("\(race.name): a week left to enter"),
+                         body: usually ? tr("Entries usually close on \(closes). \(places) The race is on \(held).")
+                             : tr("Entries close on \(closes). \(places) The race is on \(held)."))
     }
 
     private static func text(_ day: String, weekday: Bool = false) -> String {

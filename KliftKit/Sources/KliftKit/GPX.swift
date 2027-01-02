@@ -6,16 +6,16 @@ public enum GPXFile {
 
     /// All its points: `RunRoute.gpx` makes the line short enough.
     public static func read(_ data: Data) throws -> [RoutePoint] {
-        guard data.count <= largest else { throw DraftProblem(message: "That file is too large") }
+        guard data.count <= largest else { throw DraftProblem(message: tr("That file is too large")) }
         let reader = Reader()
         let parser = XMLParser(data: data)
         parser.shouldResolveExternalEntities = false
         parser.shouldProcessNamespaces = true
         parser.delegate = reader
         // no GPX file has a DOCTYPE, and that is where entities are declared
-        guard data.range(of: Data("<!DOCTYPE".utf8)) == nil, parser.parse(), reader.isGPX else { throw DraftProblem(message: "That is not a GPX file") }
+        guard data.range(of: Data("<!DOCTYPE".utf8)) == nil, parser.parse(), reader.isGPX else { throw DraftProblem(message: tr("That is not a GPX file")) }
         let points = reader.track.isEmpty ? reader.route : reader.track
-        guard points.count >= 2 else { throw DraftProblem(message: "That file has no route in it") }
+        guard points.count >= 2 else { throw DraftProblem(message: tr("That file has no route in it")) }
         return points
     }
 

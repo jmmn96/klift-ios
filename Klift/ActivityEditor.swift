@@ -44,12 +44,12 @@ struct ActivityEditor: View {
             Section("Optional") {
                 LabeledContent("Time") {
                     HStack(spacing: 4) {
-                        part("h", "Hours", \.hours)
+                        part("h", String(localized: "Hours"), \.hours)
                         Text(":").foregroundStyle(Color.quiet)
-                        part("min", "Minutes", \.minutes)
+                        part("min", String(localized: "Minutes"), \.minutes)
                     }
                 }
-                LabeledContent("How hard, 1 to 10") { TextField("5", text: text(\.rpe)).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
+                LabeledContent("How hard, 1 to 10") { TextField("5", text: text(\.rpe).number).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
                 TextField("Notes", text: text(\.notes), axis: .vertical)
             }
             if !draft.isNew {
@@ -100,7 +100,7 @@ struct ActivityRow: View {
         let stretch = activity.kind == .stretching ? activity.stretch : nil
         // A stretching session is shorter than you think: what was begun counts as a minute
         let minutes = activity.durationS.map { activity.kind == .stretching ? ($0 + 59) / 60 : $0 / 60 }
-        let details = [stretch?.goal?.name ?? "", minutes.map(duration) ?? "", stretch.map { "\($0.holdS) s holds" } ?? "", activity.rpe.map { "RPE \(plain($0))" } ?? "", activity.notes].filter { !$0.isEmpty }.joined(separator: " · ")
+        let details = [stretch?.goal?.name ?? "", minutes.map(duration) ?? "", stretch.map { String(localized: "\($0.holdS) s holds") } ?? "", activity.rpe.map { "RPE \(shown($0))" } ?? "", activity.notes].filter { !$0.isEmpty }.joined(separator: " · ")
         Button { model.activityDraft = ActivityDraft(editing: activity) } label: {
             HStack(spacing: 12) {
                 KindIcon(symbol: activity.kind.symbol, isDone: true)

@@ -43,24 +43,27 @@ struct MonthView: View {
 
 extension MonthReview {
     var name: String { calendarDate(month + "-01")?.formatted(.dateTime.month(.wide)) ?? month }
-    var title: String { "Your \(name)" }
+    var title: String { String(localized: "Your \(name)") }
 
     /// "days trained, 3 more than November"
     fileprivate var comparison: String {
-        let days = trainedDays == 1 ? "day trained" : "days trained"
-        guard isOver else { return days + " so far" }
+        let one = trainedDays == 1
+        guard isOver else { return one ? String(localized: "day trained so far") : String(localized: "days trained so far") }
+        let days = one ? String(localized: "day trained") : String(localized: "days trained")
         guard let before, let last = calendarDate(month + "-01").flatMap({ Calendar.current.date(byAdding: .month, value: -1, to: $0) })?.formatted(.dateTime.month(.wide)) else { return days }
         let more = trainedDays - before
-        return more == 0 ? "\(days), as many as in \(last)" : "\(days), \(abs(more)) \(more > 0 ? "more" : "fewer") than \(last)"
+        if more == 0 { return one ? String(localized: "day trained, as many as in \(last)") : String(localized: "days trained, as many as in \(last)") }
+        if more > 0 { return one ? String(localized: "day trained, \(more) more than \(last)") : String(localized: "days trained, \(more) more than \(last)") }
+        return one ? String(localized: "day trained, \(-more) fewer than \(last)") : String(localized: "days trained, \(-more) fewer than \(last)")
     }
 
     /// What it added up to. Nothing that is zero.
     fileprivate var facts: [(number: String, name: String)] {
         var facts: [(String, String)] = []
-        if minutes > 0 { facts.append((minutes < 60 ? "\(minutes) min" : String(format: "%d h %02d", minutes / 60, minutes % 60), "trained")) }
-        if kilos > 0 { facts.append((kilos < 1000 ? "\(plain(kilos.rounded())) kg" : "\(plain((kilos / 100).rounded() / 10)) t", "lifted, weight × reps")) }
-        if runM > 0 { facts.append(("\(plain((Double(runM) / 1000).rounded())) km", "run")) }
-        if records > 0 { facts.append((String(records), records == 1 ? "record, ringed above" : "records, ringed above")) }
+        if minutes > 0 { facts.append((minutes < 60 ? "\(minutes) min" : String(format: "%d h %02d", minutes / 60, minutes % 60), String(localized: "trained"))) }
+        if kilos > 0 { facts.append((kilos < 1000 ? "\(shown(kilos.rounded())) kg" : "\(shown((kilos / 100).rounded() / 10)) t", String(localized: "lifted, weight × reps"))) }
+        if runM > 0 { facts.append(("\(shown((Double(runM) / 1000).rounded())) km", String(localized: "month.kmRun", defaultValue: "run"))) }
+        if records > 0 { facts.append((String(records), records > 1 ? String(localized: "records, ringed above") : String(localized: "record, ringed above"))) }
         return facts
     }
 }
@@ -113,7 +116,7 @@ private struct MonthSheet: View {
                 }
                 .frame(maxWidth: .infinity).frame(height: 48)
                 .accessibilityElement()
-                .accessibilityLabel("\(calendarDate(day.day)?.formatted(.dateTime.day().month(.wide)) ?? day.day), \(duration(max(1, day.minutes)))\(day.hasRecord ? ", a record" : "")")
+                .accessibilityLabel("\(calendarDate(day.day)?.formatted(.dateTime.day().month(.wide)) ?? day.day), \(duration(max(1, day.minutes)))\(day.hasRecord ? ", " + String(localized: "a record") : "")")
                 .accessibilityHidden(!day.isTrained)
             }
         }
@@ -157,7 +160,7 @@ struct MonthOffer: View {
                     VStack(alignment: .leading, spacing: 2) {
                         let review = MonthReview(log, month: -1, now: model.now)
                         Text(review.title).font(.headline)
-                        Text("\(counted(review.trainedDays, "day")) trained").font(.subheadline).foregroundStyle(Color.quiet)
+                        Text(review.trainedDays == 1 ? String(localized: "1 day trained") : String(localized: "\(counted(review.trainedDays, .day)) trained")).font(.subheadline).foregroundStyle(Color.quiet)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet).accessibilityHidden(true)

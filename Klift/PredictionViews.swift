@@ -9,15 +9,15 @@ struct PredictionRows: View {
     var body: some View {
         if let found = model.predictions {
             let goal = found.goal?.timeS == nil || found.basedOn == nil ? nil : found.goal
-            HomeSection("Race prediction", detail: goal.map { [$0.race.name, $0.raceOn.map(shortDay)].compactMap(\.self).joined(separator: ", ") } ?? "") {
+            HomeSection(String(localized: "Race prediction"), detail: goal.map { [$0.race.name, $0.raceOn.map(shortDay)].compactMap(\.self).joined(separator: ", ") } ?? "") {
                 if found.basedOn == nil { PredictionNeeds().padding(.vertical, 12).homeRow() } else {
                     if goal != nil { GoalTimes(found: found).padding(.vertical, 16).homeRow() }
                     else if let time = found.time(for: found.trendRace) { TimeRow(time: time).padding(.vertical, 8).homeRow() }
-                    SheetLink("All distances", to: .predictions)
+                    SheetLink(String(localized: "All distances"), to: .predictions)
                 }
             }
         } else if let problem = model.predictionsProblem {
-            HomeSection("Race prediction") {
+            HomeSection(String(localized: "Race prediction")) {
                 Problem(problem).homeRow()
                 Button("Try again", systemImage: "arrow.clockwise") { Task { await model.loadPredictions() } }.buttonStyle(.plain).homeRow()
             }
@@ -35,8 +35,8 @@ struct GoalTimes: View {
             let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
             VStack(alignment: .leading, spacing: 14) {
                 layout {
-                    time("Your goal", clock(chosen), "\(clock(pace)) /km")
-                    time("Predicted", clock(predicted.timeS), predicted.pace)
+                    time(String(localized: "Your goal"), clock(chosen), "\(clock(pace)) /km")
+                    time(String(localized: "Predicted"), clock(predicted.timeS), predicted.pace)
                 }
                 if let text = found.comparison { Text(text).font(.subheadline) }
             }
@@ -71,8 +71,8 @@ private struct GoalComparison: View {
         if let goal = found.goal, let chosen = goal.timeS, let pace = goal.paceS, let predicted = found.time(for: goal.race) {
             VStack(alignment: .leading, spacing: 12) {
                 Text([goal.race.name, goal.raceOn.map(shortDay)].compactMap(\.self).joined(separator: ", ")).font(.headline)
-                Figures(items: [("Your goal", clock(chosen)), ("Predicted", clock(predicted.timeS))])
-                Figures(items: [("Goal pace", "\(clock(pace)) /km"), ("Predicted pace", predicted.pace)])
+                Figures(items: [(String(localized: "Your goal"), clock(chosen)), (String(localized: "Predicted"), clock(predicted.timeS))])
+                Figures(items: [(String(localized: "Goal pace"), "\(clock(pace)) /km"), (String(localized: "Predicted pace"), predicted.pace)])
                 if let text = found.comparison {
                     Label(text, systemImage: goal.verdict == "ahead" ? "checkmark.circle" : goal.verdict == "too_fast" ? "exclamationmark.triangle" : "arrow.up.right").font(.subheadline)
                 }
@@ -116,8 +116,8 @@ struct PredictionsView: View {
     }
 
     private func source(_ found: RacePredictions) -> String {
-        if let race = found.raceId.flatMap({ model.log?.run($0) }) { return "From your race of \(shortDay(race.performedOn)), \(kilometres(race.distanceM)) in \(clock(race.durationS))." }
-        return "From \(counted(found.runs, "easy run")) in the last six weeks. A race makes it more exact."
+        if let race = found.raceId.flatMap({ model.log?.run($0) }) { return String(localized: "From your race of \(shortDay(race.performedOn)), \(kilometres(race.distanceM)) in \(clock(race.durationS)).") }
+        return String(localized: "From \(counted(found.runs, .easyRun)) in the last six weeks. A race makes it more exact.")
     }
 }
 
@@ -187,7 +187,7 @@ struct RunRatingView: View {
                 } header: {
                     Text("How hard was it? RPE")
                 } footer: {
-                    Note { Text(rpe.map(effortText) ?? "1 is very easy, 10 is all you had.") } // one line both ways, so nothing moves on a tap
+                    Note { Text(rpe.map(effortText) ?? String(localized: "1 is very easy, 10 is all you had.")) } // one line both ways, so nothing moves on a tap
                 }
                 Section("How did you feel?") {
                     ForEach(RunFeel.allCases.reversed()) { choice in

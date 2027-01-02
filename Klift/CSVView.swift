@@ -60,11 +60,11 @@ struct CSVView: View {
             }
             if let last = try? JSONDecoder().decode(LastImport.self, from: lastImport) {
                 Section("Last import") {
-                    Text("\(counted(last.entries, "lift")), \(dayText(last.day))")
+                    Text("\(counted(last.entries, .lift)), \(dayText(last.day))")
                     Button("Undo this import", role: .destructive) { isUndoing = true }
-                        .confirmationDialog("Delete the \(counted(last.entries, "lift")) of this import? Changes you made to them since are lost too.", isPresented: $isUndoing, titleVisibility: .visible) {
-                            Button("Delete \(counted(last.entries, "lift"))", role: .destructive) {
-                                Task { if await model.undoImport(last.id) { (lastImport, note) = (Data(), "The import is undone.") } }
+                        .confirmationDialog("Delete the \(counted(last.entries, .lift)) of this import? Changes you made to them since are lost too.", isPresented: $isUndoing, titleVisibility: .visible) {
+                            Button("Delete \(counted(last.entries, .lift))", role: .destructive) {
+                                Task { if await model.undoImport(last.id) { (lastImport, note) = (Data(), String(localized: "The import is undone.")) } }
                             }
                         }
                 }
@@ -84,14 +84,14 @@ struct CSVView: View {
 
     @ViewBuilder private func result(_ report: ImportReport, _ csv: CheckedCSV) -> some View {
         if report.entries > 0 {
-            Text("\(counted(report.entries, "lift")), \(counted(report.sets, "set")) from \(report.firstDate.map(dayText) ?? "") to \(report.lastDate.map(dayText) ?? ""), \(counted(report.exercises, "exercise")), \(counted(report.sessions, "session"))")
+            Text("\(counted(report.entries, .lift)), \(counted(report.sets, .set)) from \(report.firstDate.map(dayText) ?? "") to \(report.lastDate.map(dayText) ?? ""), \(counted(report.exercises, .exercise)), \(counted(report.sessions, .session))")
                 .fontWeight(.medium)
         } else {
             Text("Nothing new to import").fontWeight(.medium)
         }
-        if report.duplicates > 0 { Text("\(counted(report.duplicates, "lift")) already in your log will be skipped").foregroundStyle(Color.quiet) }
+        if report.duplicates > 0 { Text("\(counted(report.duplicates, .lift)) already in your log will be skipped").foregroundStyle(Color.quiet) }
         if !report.errors.isEmpty {
-            Problem("Fix these rows in the file, then choose it again. Nothing is imported until every row is right.")
+            Problem(String(localized: "Fix these rows in the file, then choose it again. Nothing is imported until every row is right."))
             ForEach(report.errors, id: \.text) { Text($0.text).font(.subheadline) }
             if report.moreErrors > 0 { Text("And \(report.moreErrors) more").foregroundStyle(Color.quiet) }
         }
@@ -99,13 +99,13 @@ struct CSVView: View {
             Text("Klift doesn't know: \(report.missingExercises.joined(separator: ", ")). Rename them in the file to Klift's names, or create them.")
             Toggle("Add them as new exercises", isOn: $createsMissing)
         }
-        if csv.hidden > 0 { Text("\(counted(csv.hidden, "hidden character")) taken out of the file").foregroundStyle(Color.quiet) }
+        if csv.hidden > 0 { Text("\(counted(csv.hidden, .hiddenCharacter)) taken out of the file").foregroundStyle(Color.quiet) }
         Button("Import", systemImage: "square.and.arrow.down") { Task { await save() } }.fontWeight(.semibold).disabled(!report.canImport(creatingMissing: createsMissing))
     }
 
     @ViewBuilder private func refusal(_ findings: [CheckedCSV.Finding]) -> some View {
-        Problem("Klift won't import this file. It has text that reads like an instruction to an AI or a database. Nothing was sent.")
-        ForEach(findings.prefix(10)) { Text(verbatim: "Row \($0.row): \($0.text)").font(.subheadline) }
+        Problem(String(localized: "Klift won't import this file. It has text that reads like an instruction to an AI or a database. Nothing was sent."))
+        ForEach(findings.prefix(10)) { Text("Row \($0.row): \($0.text)").font(.subheadline) }
         if findings.count > 10 { Text("And \(findings.count - 10) more").foregroundStyle(Color.quiet) }
         Text("If the file is your own, change these rows and choose it again.").foregroundStyle(Color.quiet)
     }
@@ -114,8 +114,8 @@ struct CSVView: View {
         (csv, report, note, createsMissing) = (nil, nil, nil, false)
         let isOpen = url.startAccessingSecurityScopedResource()
         defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { return note = "The file can't be read." }
-        guard data.count <= 2_000_000 else { return note = "The file is larger than 2 MB: split it into smaller files." }
+        guard let data = try? Data(contentsOf: url) else { return note = String(localized: "The file can't be read.") }
+        guard data.count <= 2_000_000 else { return note = String(localized: "The file is larger than 2 MB: split it into smaller files.") }
         let checked = await Task.detached { CheckedCSV(data) }.value
         csv = checked
         if let data = checked.data { report = await model.checkImport(data) }
@@ -124,7 +124,8 @@ struct CSVView: View {
     private func save() async {
         guard let data = csv?.data, let done = await model.importLifts(data, creatingMissing: createsMissing) else { return }
         if let id = done.importId { lastImport = (try? JSONEncoder().encode(LastImport(id: id, entries: done.entries, day: calendarDay(.now)))) ?? Data() }
-        note = "Imported \(counted(done.entries, "lift"))" + (done.createdExercises.isEmpty ? "" : " and \(counted(done.createdExercises.count, "new exercise"))")
+        note = done.createdExercises.isEmpty ? String(localized: "Imported \(counted(done.entries, .lift))")
+            : String(localized: "Imported \(counted(done.entries, .lift)) and \(counted(done.createdExercises.count, .newExercise))")
         (self.csv, report) = (nil, nil)
     }
 }

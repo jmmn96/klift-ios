@@ -17,7 +17,7 @@ struct NewExerciseView: View {
             Section {
                 TextField("Name", text: $new.name)
                 Picker("Equipment", selection: $new.equipment) {
-                    ForEach(NewExercise.equipment, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) }
+                    ForEach(NewExercise.equipment, id: \.self) { Text(shownEquipment($0).prefix(1).uppercased() + shownEquipment($0).dropFirst()).tag($0) }
                 }
                 Toggle("One side at a time", isOn: $new.unilateral)
                 Toggle("Counted in seconds", isOn: $new.timed)
@@ -46,7 +46,7 @@ struct MuscleRows: View {
     var body: some View {
         Section {
             ForEach(Muscle.allCases) { muscle in
-                let role = muscles.isPrimary(muscle) ? "Primary" : muscles.isSecondary(muscle) ? "Secondary" : ""
+                let role = muscles.isPrimary(muscle) ? String(localized: "Primary") : muscles.isSecondary(muscle) ? String(localized: "Secondary") : ""
                 Button { muscles.next(muscle) } label: {
                     LabeledContent(muscle.name) { Text(role).fontWeight(muscles.isPrimary(muscle) ? .semibold : .regular).foregroundStyle(muscles.isPrimary(muscle) ? Color.primary : Color.quiet) }
                 }

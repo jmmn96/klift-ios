@@ -94,12 +94,12 @@ struct PlatePills: View {
         HStack(spacing: 8) {
             ForEach([25, 20, 15, 10, 5, 2.5], id: \.self) { plate in
                 Button { onAdd(plate) } label: {
-                    Text(plain(plate)).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
+                    Text(shown(plate)).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
                         .foregroundStyle(plate == 15 || plate == 5 ? Color.rubber : .white)
                         .frame(maxWidth: .infinity).frame(height: 44)
                         .background(Color.plate(plate), in: .capsule)
                 }
-                .accessibilityLabel("Add a pair of \(plain(plate)) kg plates")
+                .accessibilityLabel("Add a pair of \(shown(plate)) kg plates")
             }
         }
         .buttonStyle(.plain)

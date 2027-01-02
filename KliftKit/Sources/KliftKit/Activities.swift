@@ -5,7 +5,21 @@ public enum ActivityKind: String, Codable, CaseIterable, Identifiable, Sendable 
     case functional = "hyrox", pilates, yoga, stretching, cycling, swimming, other // the word in the API stays (klift ADR 0075)
 
     public var id: String { rawValue }
+    /// For the screen.
     public var name: String {
+        switch self {
+        case .functional: tr("Functional fitness")
+        case .pilates: tr("Pilates")
+        case .yoga: tr("Yoga")
+        case .stretching: tr("Stretching")
+        case .cycling: tr("Cycling")
+        case .swimming: tr("Swimming")
+        case .other: tr("Something else")
+        }
+    }
+
+    /// The English title: what is stored, sent and compared (klift ADR 0080).
+    public var apiTitle: String {
         switch self {
         case .functional: "Functional fitness"
         case .pilates: "Pilates"
@@ -40,7 +54,10 @@ public struct Activity: Codable, Identifiable, Equatable, Sendable {
     public let stretch: StretchDone?
 
     public var isTraining: Bool { kind != .stretching }
-    public var name: String { !title.isEmpty ? title : kind == .other ? "Activity" : kind.name }
+    public var name: String { !title.isEmpty ? ServerText.activity(title) : kind == .other ? tr("Activity") : kind.name }
+
+    /// `name` as it is stored and compared: in English.
+    var apiName: String { !title.isEmpty ? title : kind == .other ? "Activity" : kind.apiTitle }
 }
 
 /// What someone does on a day of the week, besides lifting and WODs.
@@ -90,19 +107,27 @@ public struct ActivityDraft: Codable, Equatable, Sendable {
             guard let value = parseNumber(text), (0...most).contains(value), value == value.rounded() else { throw DraftProblem(message: problem) }
             return Int(value)
         }
-        if kind == .other, title.trimmed.isEmpty { throw DraftProblem(message: "Give it a name") }
-        let time = try whole(hours, 72, "Check the hours") * 3600 + whole(minutes, 4320, "Check the minutes") * 60
-        guard time <= 259_200 else { throw DraftProblem(message: "Check the time") }
+        if kind == .other, title.trimmed.isEmpty { throw DraftProblem(message: tr("Give it a name")) }
+        let time = try whole(hours, 72, tr("Check the hours")) * 3600 + whole(minutes, 4320, tr("Check the minutes")) * 60
+        guard time <= 259_200 else { throw DraftProblem(message: tr("Check the time")) }
         let effort = rpe.trimmed.isEmpty ? nil : parseNumber(rpe)
-        if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: "How hard it was runs from 1 to 10") }
+        if !rpe.trimmed.isEmpty, effort.map({ (1...10).contains($0) }) != true { throw DraftProblem(message: tr("How hard it was runs from 1 to 10")) }
         return Body(performedOn: day, kind: kind, title: kind == .other ? title.trimmed : "", durationS: time == 0 ? nil : time, rpe: effort, notes: notes.trimmed, stretch: kind == .stretching ? stretch : nil)
     }
 }
 
 extension ActivityKind {
     /// "yoga" is yoga, and a name Klift doesn't know is something else.
-    public init(named name: String) { self = Self.allCases.first { $0 != .other && Log.normal($0.name) == Log.normal(name) } ?? .other }
+    public init(named name: String) {
+        let key = activityKey(name)
+        self = Self.allCases.first { kind in
+            kind != .other && (activityKey(kind.apiTitle) == key || activityKey(Language.$override.withValue(.spanish) { kind.name }) == key)
+        } ?? .other
+    }
 }
+
+/// To compare what is typed in either language: without accents.
+func activityKey(_ text: String) -> String { Log.normal(text.folding(options: .diacriticInsensitive, locale: nil)) }
 
 extension Log {
     /// Newest first.
@@ -116,8 +141,11 @@ extension Log {
 
     /// Those whose name or notes match. All of them for no text.
     public func activities(matching filter: String) -> [Activity] {
-        let query = Self.normal(filter)
-        return query.isEmpty ? latestActivities : latestActivities.filter { Self.normal("\($0.name) \($0.kind.name) \($0.notes)").contains(query) }
+        let query = activityKey(filter)
+        return query.isEmpty ? latestActivities : latestActivities.filter { activity in
+            let spanish = Language.$override.withValue(.spanish) { "\(activity.name) \(activity.kind.name)" }
+            return activityKey("\(activity.apiName) \(activity.kind.apiTitle) \(spanish) \(activity.notes)").contains(query)
+        }
     }
 
     /// Every day you trained on. Stretching alone is no training.
@@ -140,7 +168,7 @@ extension KeyedDecodingContainer {
 extension TrainingProfile {
     /// Everything on one day of the week, in the order of the list: lifting, the WOD, then the others.
     public func training(on day: Int) -> [String] {
-        (gymDays.contains(day) ? ["Lifting"] : []) + (wodDays.contains(day) ? ["WOD"] : [])
+        (gymDays.contains(day) ? [tr("Lifting")] : []) + (wodDays.contains(day) ? [tr("WOD")] : [])
             + ActivityKind.allCases.flatMap { kind in (otherDays ?? []).filter { $0.day == day && $0.kind == kind }.map { $0.title.isEmpty ? kind.name : $0.title } }
     }
 

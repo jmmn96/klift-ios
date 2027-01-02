@@ -6,7 +6,10 @@ public struct ImportReport: Decodable, Equatable, Sendable {
         public let row: Int
         public let column: String?
         public let message: String
-        public var text: String { "Row \(row)\(column.map { ", \($0)" } ?? ""): \(message)" }
+        public var text: String {
+            let why = ServerText.importIssue(message)
+            return column.map { tr("Row \(row), \($0): \(why)") } ?? tr("Row \(row): \(why)")
+        }
     }
 
     public let importId: UUID?

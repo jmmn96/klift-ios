@@ -55,7 +55,7 @@ struct LiftEditor: View {
         List {
             Section {
                 Button { isPicking = true } label: {
-                    LabeledContent { Text("Change") } label: { Text(exercise.name).font(.headline).foregroundStyle(Color.primary) }
+                    LabeledContent { Text("Change") } label: { Text(exercise.shownName).font(.headline).foregroundStyle(Color.primary) }
                 }
             }
             Section { load(draft, exercise) }
@@ -76,7 +76,11 @@ struct LiftEditor: View {
             } footer: {
                 Note {
                     if draft.sets.contains(where: { $0.isSuggested && !$0.isDone }) {
-                        Text("Faded sets are \(draft.stepToShow == nil ? "from last time" : "a suggestion"). Only the sets you tick or type in are saved.")
+                        if draft.stepToShow == nil {
+                            Text("Faded sets are from last time. Only the sets you tick or type in are saved.")
+                        } else {
+                            Text("Faded sets are a suggestion. Only the sets you tick or type in are saved.")
+                        }
                     }
                 }
             }
@@ -86,7 +90,7 @@ struct LiftEditor: View {
             if let settings = model.log?.settings {
                 Section {
                     Picker("Rest after each set", selection: Binding { settings.exerciseRest[exercise.id] } set: { rest in Task { await model.setRest(rest, of: exercise.id) } }) {
-                        Text("Default (\(settings.restS == 0 ? "off" : clockText(Double(settings.restS))))").tag(Int?.none)
+                        Text("Default (\(settings.restS == 0 ? String(localized: "off") : clockText(Double(settings.restS))))").tag(Int?.none)
                         Text("Off").tag(Int?.some(0))
                         ForEach(Set(Settings.restSteps + [settings.exerciseRest[exercise.id] ?? 0]).subtracting([0]).sorted(), id: \.self) {
                             Text(clockText(Double($0))).tag(Int?.some($0))
@@ -112,8 +116,8 @@ struct LiftEditor: View {
             ToolbarItemGroup(placement: .keyboard) {
                 if let focus, focus.field == .weight {
                     let step = exercise.step ?? 2.5
-                    Button("−\(plain(step))") { model.draft?.nudge(focus.set, by: -step, bar: bar) }.accessibilityLabel("\(plain(step)) kg less")
-                    Button("+\(plain(step))") { model.draft?.nudge(focus.set, by: step, bar: bar) }.accessibilityLabel("\(plain(step)) kg more")
+                    Button("−\(shown(step))") { model.draft?.nudge(focus.set, by: -step, bar: bar) }.accessibilityLabel("\(shown(step)) kg less")
+                    Button("+\(shown(step))") { model.draft?.nudge(focus.set, by: step, bar: bar) }.accessibilityLabel("\(shown(step)) kg more")
                 }
                 Spacer()
                 RestCount()
@@ -135,7 +139,7 @@ struct LiftEditor: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("Set \((draft.sets.firstIndex { $0.id == set.id } ?? 0) + 1)").foregroundStyle(.white.opacity(0.7))
                     Spacer()
-                    Text(weight.map(plain) ?? "–").font(.board(.largeTitle)).monospacedDigit()
+                    Text(weight.map { shown($0) } ?? "–").font(.board(.largeTitle)).monospacedDigit()
                     Text("kg").foregroundStyle(.white.opacity(0.7))
                 }
                 if exercise.isBarbell {
@@ -146,19 +150,19 @@ struct LiftEditor: View {
                     Text(caption(exercise, weight)).font(.footnote).foregroundStyle(.white.opacity(0.7))
                     HStack(spacing: 6) {
                         let step = exercise.step ?? 2.5
-                        stepButton("−\(plain(step))", "\(plain(step)) kg less on set") { model.draft?.nudge(set.id, by: -step, bar: bar) }
+                        stepButton("−\(shown(step))", String(localized: "\(shown(step)) kg less on set")) { model.draft?.nudge(set.id, by: -step, bar: bar) }
                         if exercise.isBarbell {
                             ForEach([25, 20, 15, 10, 5, 2.5], id: \.self) { plate in
                                 Button { model.draft?.nudge(set.id, by: 2 * plate, bar: bar) } label: {
-                                    Text(plain(plate)).font(.footnote.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
+                                    Text(shown(plate)).font(.footnote.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
                                         .foregroundStyle(plate == 15 || plate == 5 ? Color.rubber : .white)
                                         .frame(maxWidth: .infinity, minHeight: 38)
                                         .background(Color.plate(plate), in: .circle)
                                 }
-                                .accessibilityLabel("Add a pair of \(plain(plate)) kg plates")
+                                .accessibilityLabel("Add a pair of \(shown(plate)) kg plates")
                             }
                         }
-                        stepButton("+\(plain(step))", "\(plain(step)) kg more on set") { model.draft?.nudge(set.id, by: step, bar: bar) }
+                        stepButton("+\(shown(step))", String(localized: "\(shown(step)) kg more on set")) { model.draft?.nudge(set.id, by: step, bar: bar) }
                     }
                     .buttonStyle(.borderless)
                 }
@@ -177,9 +181,10 @@ struct LiftEditor: View {
 
     private func caption(_ exercise: Exercise, _ weight: Double?) -> String {
         guard exercise.isBarbell else {
-            return ["dumbbell": "Weight per hand", "kettlebell": "Weight per bell", "bodyweight": "Bodyweight: add kg only if you load it"][exercise.equipment] ?? ""
+            return ["dumbbell": String(localized: "Weight per hand"), "kettlebell": String(localized: "Weight per bell"),
+                    "bodyweight": String(localized: "Bodyweight: add kg only if you load it")][exercise.equipment] ?? ""
         }
-        return weight == nil ? "Tap a plate, or type a weight" : plateLine(weight, bar: bar)
+        return weight == nil ? String(localized: "Tap a plate, or type a weight") : plateLine(weight, bar: bar)
     }
 
     private func saveBar(_ draft: LiftDraft) -> some View {
@@ -202,8 +207,8 @@ struct LiftEditor: View {
     }
 
     private func saveTitle(_ draft: LiftDraft) -> String {
-        if isSaved { return "Save changes" }
+        if isSaved { return String(localized: "Save changes") }
         let count = draft.countToSave
-        return count == 0 ? "Save lift" : "Save \(count) set\(count == 1 ? "" : "s")"
+        return count == 0 ? String(localized: "Save lift") : String(localized: "Save \(counted(count, .set))")
     }
 }

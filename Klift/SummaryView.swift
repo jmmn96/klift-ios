@@ -63,14 +63,16 @@ struct SummaryView: View {
 
     /// "Back, hamstrings and biceps"
     private var worked: String {
-        let names = summary.groups.map { $0.name.lowercased() }.formatted(.list(type: .and))
+        let names = listed(summary.groups.map { $0.name.lowercased() })
         return names.prefix(1).uppercased() + names.dropFirst()
     }
 
     private var figures: some View {
         let day = NumberFormatter.localizedString(from: summary.dayOfWeek as NSNumber, number: .ordinal)
-        let items = [(summary.session.minutes.map(duration), "time"), (summary.sets > 0 ? "\(summary.sets)" : nil, summary.sets == 1 ? "set" : "sets"),
-                     (summary.wods > 0 ? "\(summary.wods)" : nil, summary.wods == 1 ? "WOD" : "WODs"), (summary.dayOfWeek > 0 ? day : nil, "day this week")]
+        let items = [(summary.session.minutes.map(duration), String(localized: "time")),
+                     (summary.sets > 0 ? "\(summary.sets)" : nil, summary.sets == 1 ? String(localized: "set") : String(localized: "sets")),
+                     (summary.wods > 0 ? "\(summary.wods)" : nil, summary.wods == 1 ? String(localized: "WOD") : String(localized: "WODs")),
+                     (summary.dayOfWeek > 0 ? day : nil, String(localized: "day this week"))]
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         return VStack(alignment: .leading, spacing: isShort ? 12 : 18) {
             layout {
@@ -96,7 +98,7 @@ private struct RecordRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 ThreeLights(size: 16)
                 Text("\(record.title) \(record.big) \(record.unit)".trimmingCharacters(in: .whitespaces)).font(.system(.title, weight: .semibold).width(.condensed)).lineLimit(2).minimumScaleFactor(0.7)
-                Text(["A new best", record.since].filter { !$0.isEmpty }.joined(separator: ". ")).font(.subheadline).foregroundStyle(Color.quiet)
+                Text([String(localized: "A new best"), record.since].filter { !$0.isEmpty }.joined(separator: ". ")).font(.subheadline).foregroundStyle(Color.quiet)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)

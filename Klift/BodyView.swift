@@ -22,7 +22,7 @@ private struct WeightSections: View {
         Section {
             DatePicker("Date", selection: $day, in: ...Date.now, displayedComponents: .date)
             HStack {
-                TextField("Weight in kg", text: $weight).keyboardType(.decimalPad).focused($isTyping)
+                TextField("Weight in kg", text: $weight.number).keyboardType(.decimalPad).focused($isTyping)
                 Button("Save") { Task { await save() } }.filledAction().disabled(kilos == nil || model.isBusy)
             }
             if let problem = model.problem { Problem(problem) }
@@ -30,8 +30,8 @@ private struct WeightSections: View {
         if let last = trend.points.last {
             let change = trend.fourWeekChange
             Section {
-                Figures(items: [("Latest", "\(oneDecimal(last.weighIn.weightKg)) kg"), ("7-day average", "\(oneDecimal(last.average)) kg"),
-                                ("4-week change", change.map { "\(signed($0)) kg" } ?? "Needs 4 wk")])
+                Figures(items: [(String(localized: "Latest"), "\(oneDecimal(last.weighIn.weightKg)) kg"), (String(localized: "7-day average"), "\(oneDecimal(last.average)) kg"),
+                                (String(localized: "4-week change"), change.map { "\(signed($0)) kg" } ?? String(localized: "Needs 4 wk"))])
                 Chart(trend.points) { point in
                     PointMark(x: .value("Day", point.date), y: .value("kg", point.weighIn.weightKg)).foregroundStyle(Color.quiet).symbolSize(24)
                     LineMark(x: .value("Day", point.date), y: .value("Average", point.average)).foregroundStyle(Color.accentColor)
@@ -140,13 +140,13 @@ struct MuscleMapView: View {
                 row(muscle, work).id(muscle.id)
                 if selected == muscle {
                     ForEach(work.sources[muscle] ?? []) { source in
-                        SourceRow(source: source, detail: (source.kind.label.map { $0 + " · " } ?? "") + (source.isPrimary ? "Primary" : "Secondary, counted half"))
+                        SourceRow(source: source, detail: (source.kind.label.map { $0 + " · " } ?? "") + (source.isPrimary ? String(localized: "Primary") : String(localized: "Secondary, counted half")))
                             .padding(.leading, 16)
                     }
                     NavigationLink("Weeks and exercises for \(muscle.name.lowercased())", value: Route.muscle(muscle)).padding(.leading, 16)
                 }
             }
-            if !ranked.isEmpty, !rest.isEmpty { Text("Not worked: \(rest.map { $0.name.lowercased() }.formatted(.list(type: .and)))").foregroundStyle(Color.quiet).id("rest") }
+            if !ranked.isEmpty, !rest.isEmpty { Text("Not worked: \(listed(rest.map { $0.name.lowercased() }))").foregroundStyle(Color.quiet).id("rest") }
             if !work.unmapped.isEmpty { Text("Not counted, because no muscles are set: \(work.unmapped.joined(separator: ", "))").foregroundStyle(Color.quiet) }
         } header: {
             Text(ranked.isEmpty ? "Muscles worked" : "\(ranked.count) of \(Muscle.allCases.count) muscles worked")
@@ -154,7 +154,7 @@ struct MuscleMapView: View {
     }
 
     private func row(_ muscle: Muscle, _ work: MuscleWork) -> some View {
-        let count = work.sets[muscle] ?? 0, amount = "\(setCount(count)) \(count == 1 ? "set" : "sets")", isOpen = selected == muscle
+        let count = work.sets[muscle] ?? 0, amount = count == 1 ? String(localized: "1 set") : String(localized: "\(setCount(count)) sets"), isOpen = selected == muscle
         return Button { withAnimation { selected = isOpen ? nil : muscle } } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -173,7 +173,7 @@ struct MuscleMapView: View {
         .foregroundStyle(Color.primary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(muscle.name)
-        .accessibilityValue(amount + (isOpen ? ", open" : ""))
+        .accessibilityValue(amount + (isOpen ? ", " + String(localized: "open") : ""))
         .accessibilityHint(isOpen ? "Closes it" : "Shows what worked it")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { withAnimation { selected = isOpen ? nil : muscle } }

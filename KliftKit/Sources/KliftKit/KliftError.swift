@@ -28,20 +28,20 @@ public enum KliftError: Error, Equatable {
 extension KliftError: LocalizedError {
     public var errorDescription: String? {
         switch self {
-        case .notSignedIn: "Sign in to continue."
-        case .signInFailed(let why): "Sign-in did not finish: \(why)"
-        case .offline: "Klift can't be reached. Check your connection and try again."
-        case .noAnswer: "Klift took too long to answer. Try again."
-        case .notConfirmed: "Klift didn't confirm that this was saved. It is still on your phone: try again."
-        case .deleteNotConfirmed: "Klift didn't confirm that your data was deleted. Try again: it does no harm if it was."
-        case .cannotDeleteAccount: "Klift can't delete accounts from the app yet. Write to the address in the privacy notice."
-        case .anotherAccount: "That was another account. Nothing was deleted."
-        case .signInNotDeleted: "Your data is deleted, but your sign-in and email address aren't yet. Sign in, and choose Delete account in Settings again."
-        case .databaseAsleep: "The database is still waking up. Try again in a moment."
-        case .server(let status): "The server answered with an error (\(status)). Try again."
-        case .locked: "Klift can't read the lift you were logging yet. Unlock the iPhone and try again."
+        case .notSignedIn: tr("Sign in to continue.")
+        case .signInFailed(let why): tr("Sign-in did not finish: \(why)")
+        case .offline: tr("Klift can't be reached. Check your connection and try again.")
+        case .noAnswer: tr("Klift took too long to answer. Try again.")
+        case .notConfirmed: tr("Klift didn't confirm that this was saved. It is still on your phone: try again.")
+        case .deleteNotConfirmed: tr("Klift didn't confirm that your data was deleted. Try again: it does no harm if it was.")
+        case .cannotDeleteAccount: tr("Klift can't delete accounts from the app yet. Write to the address in the privacy notice.")
+        case .anotherAccount: tr("That was another account. Nothing was deleted.")
+        case .signInNotDeleted: tr("Your data is deleted, but your sign-in and email address aren't yet. Sign in, and choose Delete account in Settings again.")
+        case .databaseAsleep: tr("The database is still waking up. Try again in a moment.")
+        case .server(let status): tr("The server answered with an error (\(status)). Try again.")
+        case .locked: tr("Klift can't read the lift you were logging yet. Unlock the iPhone and try again.")
         case .refused(let why): why
-        case .badAnswer: "The server sent something this version of the app can't read."
+        case .badAnswer: tr("The server sent something this version of the app can't read.")
         }
     }
 }

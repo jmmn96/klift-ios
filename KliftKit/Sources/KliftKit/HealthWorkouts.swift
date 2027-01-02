@@ -18,11 +18,11 @@ public struct HealthWorkout: Equatable, Sendable {
     fileprivate func overlaps(_ from: Date, _ to: Date) -> Bool { start < to && from < end }
 
     /// What may be in Klift already, as a session with lifts or a WOD.
-    fileprivate var isLifting: Bool { ["Strength training", "HIIT", "Cross training", "Core training"].contains(title) }
+    fileprivate var isLifting: Bool { ["Strength training", "HIIT", "Cross training", "Core training"].contains(title) } // data
 
     /// The activity has the workout's id, so sending it again stores it once.
     var body: ActivityDraft.Body {
-        ActivityDraft.Body(performedOn: calendarDay(start), kind: kind, title: title, durationS: Int(seconds.rounded()), rpe: nil, notes: "From Apple Health")
+        ActivityDraft.Body(performedOn: calendarDay(start), kind: kind, title: title, durationS: Int(seconds.rounded()), rpe: nil, notes: "From Apple Health") // data
     }
 }
 
@@ -60,12 +60,21 @@ extension Log {
 
 /// What Settings says after reading Apple Health. Nil = that wasn't read.
 public func healthNote(runs: (found: Int, added: Int)?, workouts: (found: Int, added: Int)?) -> String {
-    let read = [runs.map { ($0, "run") }, workouts.map { ($0, "workout") }].compactMap { $0 }
-    let added = read.filter { $0.0.added > 0 }.map { "\($0.0.added) \($0.1)\($0.0.added == 1 ? "" : "s")" }
-    if !added.isEmpty { return "\(added.joined(separator: " and ")) added." }
-    let names = read.map { "\($0.1)s" }
-    if read.allSatisfy({ $0.0.found == 0 }) { return "No \(names.joined(separator: " or ")) found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there." }
-    return "All your \(names.joined(separator: " and ")) are in Klift."
+    var added: [String] = []
+    if let runs, runs.added > 0 { added.append(counted(runs.added, .run)) }
+    if let workouts, workouts.added > 0 { added.append(workouts.added == 1 ? tr("1 workout") : tr("\(workouts.added) workouts")) }
+    if !added.isEmpty { return tr("\(listed(added)) added.") }
+    let none = [runs, workouts].allSatisfy { ($0?.found ?? 0) == 0 }
+    if runs != nil, workouts != nil {
+        return none ? tr("No runs or workouts found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there.")
+            : tr("All your runs and workouts are in Klift.")
+    }
+    if runs != nil {
+        return none ? tr("No runs found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there.")
+            : tr("All your runs are in Klift.")
+    }
+    return none ? tr("No workouts found. Check that Klift may read workouts in the Health app, and that your watch's app writes them there.")
+        : tr("All your workouts are in Klift.")
 }
 
 extension API {

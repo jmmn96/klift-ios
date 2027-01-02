@@ -48,7 +48,7 @@ struct WodEditor: View {
         return Form {
             if let problem = model.problem { Problem(problem) }
             Section {
-                Button { isPicking = true } label: { LabeledContent("Workout", value: wod?.name ?? "Class WOD").foregroundStyle(Color.primary) }
+                Button { isPicking = true } label: { LabeledContent("Workout", value: wod?.name ?? String(localized: "Class WOD")).foregroundStyle(Color.primary) }
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.wodDraft?.day = calendarDay($0) }, displayedComponents: .date)
             } footer: {
                 Note {
@@ -60,7 +60,7 @@ struct WodEditor: View {
                     if !wod.description.isEmpty { Text(wod.description) }
                     if let cap = wod.timeCapS { LabeledContent("Time cap", value: "\(cap / 60) min") }
                     let best = log.bestResults(of: wod.id)
-                    Text(best.isEmpty ? "First time logging this one" : "Your best: " + best.map { "\($0.scaleName) \($0.score) (\(shortDay($0.performedOn)))" }.joined(separator: ", "))
+                    Text(best.isEmpty ? String(localized: "First time logging this one") : String(localized: "Your best: \(best.map { "\($0.scaleName) \($0.shownScore) (\(shortDay($0.performedOn)))" }.joined(separator: ", "))"))
                         .foregroundStyle(Color.quiet)
                 }
             } else {
@@ -112,17 +112,17 @@ struct WodEditor: View {
             if draft.needsReading, model.readingWod == draft.text.trimmed {
                 reading
             } else if draft.needsReading, model.unreadableWod == draft.text.trimmed {
-                quiet("The model could not read this. Choose the muscles yourself.")
+                quiet(String(localized: "The model could not read this. Choose the muscles yourself."))
             } else if !draft.isChosenByHand, let read = draft.currentReading {
-                quiet(read.moves.isEmpty ? "No movements found in the text" : "Read: " + read.moves.map(\.label).joined(separator: ", "))
-                if !read.unknown.isEmpty { quiet("Not recognised: " + read.unknown.joined(separator: ", ")) }
+                quiet(read.moves.isEmpty ? String(localized: "No movements found in the text") : String(localized: "Read: \(read.moves.map(\.label).joined(separator: ", "))"))
+                if !read.unknown.isEmpty { quiet(String(localized: "Not recognised: \(read.unknown.joined(separator: ", "))")) }
             }
             NavigationLink {
                 Form { MuscleRows(muscles: Binding { model.wodDraft?.muscles ?? WorkedMuscles() } set: { model.wodDraft?.muscles = $0 }) }
                     .navigationTitle("Muscles").navigationBarTitleDisplayMode(.inline)
             } label: {
                 let names = Muscle.names(draft.muscles.primaryMuscles + draft.muscles.secondaryMuscles)
-                InfoRow(title: "Muscles", detail: names.isEmpty ? "Choose them and this WOD counts on the body map" : names)
+                InfoRow(title: String(localized: "Muscles"), detail: names.isEmpty ? String(localized: "Choose them and this WOD counts on the body map") : names)
             }
             if draft.isChosenByHand, !draft.text.trimmed.isEmpty, WodReader.isAvailable {
                 Button("Fill in from the workout", systemImage: "text.viewfinder") { model.wodDraft?.forgetChosen() }
@@ -141,14 +141,14 @@ struct WodEditor: View {
             Button("Fill in from the workout", systemImage: "text.viewfinder") {
                 Task { nothingFoundIn = await model.readMuscles(of: wod) ? nil : wod.id }
             }
-            if nothingFoundIn == wod.id { quiet(model.unreadableWod == wod.description.trimmed ? "The model could not read this. Choose the muscles yourself." : "No movements found in the text") }
+            if nothingFoundIn == wod.id { quiet(model.unreadableWod == wod.description.trimmed ? String(localized: "The model could not read this. Choose the muscles yourself.") : String(localized: "No movements found in the text")) }
         }
     }
 
     private var reading: some View {
         HStack(spacing: 8) {
             ProgressView()
-            quiet("Reading your workout…")
+            quiet(String(localized: "Reading your workout…"))
         }
     }
 
@@ -157,24 +157,24 @@ struct WodEditor: View {
     @ViewBuilder private func score(_ draft: WodDraft) -> some View {
         switch draft.type {
         case .time:
-            if draft.isCapped { number("Reps finished", "180", \.reps) } else {
-                number("Minutes", "4", \.minutes)
-                number("Seconds", "32", \.seconds)
+            if draft.isCapped { number(String(localized: "Reps finished"), "180", \.reps) } else {
+                number(String(localized: "Minutes"), "4", \.minutes)
+                number(String(localized: "Seconds"), "32", \.seconds)
             }
             Toggle("Hit the time cap", isOn: Binding { draft.isCapped } set: { model.wodDraft?.isCapped = $0 })
         case .roundsReps:
-            number("Rounds", "12", \.rounds)
-            number("Extra reps", "7", \.reps)
-        case .reps: number("Total reps", "250", \.reps)
-        case .load: number("Load in kg", "95", \.load, decimal: true)
-        case .calories: number("Calories", "60", \.amount, decimal: true)
-        case .distance: number("Metres", "5000", \.amount, decimal: true)
+            number(String(localized: "Rounds"), "12", \.rounds)
+            number(String(localized: "Extra reps"), "7", \.reps)
+        case .reps: number(String(localized: "Total reps"), "250", \.reps)
+        case .load: number(String(localized: "Load in kg"), "95", \.load, decimal: true)
+        case .calories: number(String(localized: "Calories"), "60", \.amount, decimal: true)
+        case .distance: number(String(localized: "Metres"), "5000", \.amount, decimal: true)
         }
     }
 
     private func number(_ label: String, _ hint: String, _ field: WritableKeyPath<WodDraft, String>, decimal: Bool = false) -> some View {
         LabeledContent(label) {
-            TextField(hint, text: text(field)).keyboardType(decimal ? .decimalPad : .numberPad).multilineTextAlignment(.trailing).monospacedDigit()
+            TextField(hint, text: decimal ? text(field).number : text(field)).keyboardType(decimal ? .decimalPad : .numberPad).multilineTextAlignment(.trailing).monospacedDigit()
         }
     }
 
@@ -184,7 +184,9 @@ struct WodEditor: View {
 }
 
 struct WodPicker: View {
-    static let groups = [("girl", "The Girls"), ("hero", "Hero WODs"), ("benchmark", "Benchmarks"), ("custom", "Your own")]
+    static var groups: [(String, String)] {
+        [("girl", String(localized: "The Girls")), ("hero", String(localized: "Hero WODs")), ("benchmark", String(localized: "Benchmarks")), ("custom", String(localized: "Your own"))]
+    }
 
     @Environment(AppModel.self) private var model
     @State private var query = ""

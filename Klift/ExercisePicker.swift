@@ -59,7 +59,7 @@ struct ExercisePicker: View {
     }
 
     @ViewBuilder private func create(_ name: String, _ found: Log.Found) -> some View {
-        if !name.isEmpty, !(found.named + found.main + found.also).contains(where: { $0.name.compare(name, options: .caseInsensitive) == .orderedSame }) {
+        if !name.isEmpty, !(found.named + found.main + found.also).contains(where: { [$0.name, $0.shownName].contains { $0.compare(name, options: .caseInsensitive) == .orderedSame } }) {
             Section { Button("Create “\(name)”", systemImage: "plus") { isCreating = true } }
         }
     }
@@ -71,7 +71,7 @@ struct ExercisePicker: View {
         } label: {
             HStack(spacing: 12) {
                 LiftPicture(exercise: exercise)
-                LabeledContent(exercise.name, value: exercise.category)
+                LabeledContent(exercise.shownName, value: shownCategory(exercise.category))
             }
             .contentShape(.rect)
         }

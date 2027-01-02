@@ -73,7 +73,7 @@ private struct RecordCard: View {
             Text(record.title).font(.title.weight(.semibold)).multilineTextAlignment(.center)
             if let weight = record.barWeight, let load = PlateLoad(total: weight, bar: bar) { BarView(plates: load.plates, loaded: loaded) }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(isCounted ? record.big : record.from.map(plain) ?? record.big).contentTransition(.numericText(value: isCounted ? 1 : 0)).accessibilityLabel(record.big).font(.system(size: 88, weight: .semibold).width(.condensed)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
+                Text(isCounted ? record.big : record.from.map { shown($0) } ?? record.big).contentTransition(.numericText(value: isCounted ? 1 : 0)).accessibilityLabel(record.big).font(.system(size: 88, weight: .semibold).width(.condensed)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
                 if !record.unit.isEmpty { Text(record.unit).font(.title2.weight(.medium)).foregroundStyle(.white.opacity(0.7)) }
             }
             if !record.gain.isEmpty { Text(record.gain).font(.title2.weight(.semibold)) }

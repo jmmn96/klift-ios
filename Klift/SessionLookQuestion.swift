@@ -9,7 +9,7 @@ struct SessionLookQuestion: View {
         ScrollView {
             VStack(spacing: 16) {
                 Text("How do you want to log?").font(.title.weight(.bold)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-                card(.list, "The whole list", "See every exercise and set, in any order") {
+                card(.list, String(localized: "The whole list"), String(localized: "See every exercise and set, in any order")) {
                     VStack(spacing: 8) {
                         ForEach(0..<3, id: \.self) { row in
                             HStack(spacing: 10) {
@@ -20,7 +20,7 @@ struct SessionLookQuestion: View {
                         }
                     }
                 }
-                card(.oneAtATime, "One at a time", "One set fills the screen, then its rest") {
+                card(.oneAtATime, String(localized: "One at a time"), String(localized: "One set fills the screen, then its rest")) {
                     VStack(spacing: 6) {
                         Text("100").font(.system(size: 40, weight: .semibold).width(.condensed))
                         Capsule().fill(Color.kliftRed).frame(width: 110, height: 18)

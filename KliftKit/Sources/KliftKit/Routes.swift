@@ -92,8 +92,8 @@ public enum WalkError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .noWay: "There is no way to walk there."
-        case .tooManyRequests: "Apple Maps is busy. Try again in a minute."
+        case .noWay: tr("There is no way to walk there.")
+        case .tooManyRequests: tr("Apple Maps is busy. Try again in a minute.")
         }
     }
 }

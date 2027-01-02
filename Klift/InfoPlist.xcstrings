@@ -1,0 +1,36 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSHealthShareUsageDescription" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift lee tus carreras y, si lo activas, tus otros entrenamientos, para que no tengas que escribirlos. Si lo activas, también lee tu sueño, para ajustar la carrera de hoy a cómo estás. Si lo activas, lee las rutas de tus carreras y las guarda en tu cuenta. No escribe nada en Salud."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift solo lee. Nunca escribe en Salud ni pide permiso para hacerlo."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift hace que las rutas que sugiere salgan desde donde estás. Tu ubicación se envía a Apple Maps para hacer la ruta."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

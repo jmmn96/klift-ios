@@ -16,7 +16,7 @@ struct PlannedRow: View {
         HStack {
             KindIcon(symbol: plan.symbol, isDone: false)
             InfoRow(title: day.map { "\($0): \(plan.name)" } ?? plan.name,
-                    detail: ["Planned", plan.kind == .gym && plan.name != plan.kind.name ? plan.kind.name : "", plan.runKind == .race && !plan.title.isEmpty ? plan.distanceM.map(distanceName) ?? "" : "", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", routine.map(log.contents) ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+                    detail: [String(localized: "Planned"), plan.kind == .gym && plan.name != plan.kind.name && plan.title != plan.kind.apiTitle ? plan.kind.name : "", plan.runKind == .race && !plan.title.isEmpty ? plan.distanceM.map(distanceName) ?? "" : "", routine.map { $0.name == plan.name ? "" : $0.name } ?? "", routine.map(log.contents) ?? "", plan.pace ?? "", plan.stepText, plan.shownNotes].filter { !$0.isEmpty }.joined(separator: " · "))
             Menu {
                 if plan.kind == .run { Button("Log this run", systemImage: "figure.run") { model.runDraft = RunDraft(doing: workout, today: calendarDay(.now), races: model.raceList) } }
                 else if let routine, plan.plannedOn == calendarDay(.now) { Button("Start \(routine.name)", systemImage: "play") { Task { await model.start(routine) } } }
@@ -35,8 +35,8 @@ struct PlannedRow: View {
 extension Log {
     /// "Back squat, Bench press, 4 more"
     func contents(of routine: Routine) -> String {
-        let names = routine.items.compactMap { item in item.exerciseId.flatMap(exercise)?.name ?? item.wodId.flatMap(wod)?.name }
-        return (names.prefix(3) + (names.count > 3 ? ["\(names.count - 3) more"] : [])).joined(separator: ", ")
+        let names = routine.items.compactMap { item in item.exerciseId.flatMap(exercise)?.shownName ?? item.wodId.flatMap(wod)?.name }
+        return (names.prefix(3) + (names.count > 3 ? [String(localized: "\(names.count - 3) more")] : [])).joined(separator: ", ")
     }
 }
 
@@ -50,7 +50,7 @@ struct PlanOptions: View {
     var body: some View {
         if let onCheckIn, model.checkedIn.has(workout) { Button("Check in again", systemImage: "heart.text.square", action: onCheckIn) }
         RouteMenuItem(workout: workout)
-        if workout.body.kind != .run { Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } } }
+        if workout.body.kind != .run { Button(String(localized: "plan.done", defaultValue: "Done"), systemImage: "checkmark") { Task { await model.mark(workout, "done") } } }
         if let log = model.log, workout.body.status == "planned" {
             Menu("Move to another day", systemImage: "calendar") {
                 ForEach(log.daysToMove(workout, now: model.now), id: \.self) { day in
@@ -91,13 +91,13 @@ struct PlanEditor: View {
     /// What Klift made and you want to change first. The editor opens after the maker is gone: two at once don't show.
     @State private var made: RoutineDraft?
     private let saved: PlannedBody
-    private let title: String
+    private let title: LocalizedStringResource
     private let kindIsFixed: Bool
     private let onSave: (PlannedBody) async -> Bool
 
-    init(_ plan: PlannedBody, title: String, kindIsFixed: Bool = false, onSave: @escaping (PlannedBody) async -> Bool) {
+    init(_ plan: PlannedBody, title: LocalizedStringResource, kindIsFixed: Bool = false, onSave: @escaping (PlannedBody) async -> Bool) {
         _plan = State(initialValue: plan)
-        _distance = State(initialValue: plan.distanceM.map { plain(Double($0) / 1000) } ?? "")
+        _distance = State(initialValue: plan.distanceM.map { plain(Double($0) / 1000) } ?? "") // data: the field shows the comma
         (saved, self.title, self.kindIsFixed, self.onSave) = (plan, title, kindIsFixed, onSave)
     }
 
@@ -112,9 +112,9 @@ struct PlanEditor: View {
                 if plan.kind == .run {
                     Section {
                         Picker("Kind", selection: Binding { plan.runKind ?? .easy } set: { plan.change(distance: plan.distanceM, $0) }) {
-                            ForEach(RunKind.allCases) { Text($0 == .other ? "Other" : $0.name).tag($0) }
+                            ForEach(RunKind.allCases) { Text($0 == .other ? String(localized: "Other") : $0.name).tag($0) }
                         }
-                        LabeledContent("Distance in km") { TextField("8", text: $distance).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
+                        LabeledContent("Distance in km") { TextField("8", text: $distance.number).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit() }
                         if let pace = plan.pace { LabeledContent("Pace", value: pace) }
                         if !plan.steps.isEmpty { Text(plan.stepText).foregroundStyle(Color.quiet) }
                     } footer: {
@@ -140,7 +140,7 @@ struct PlanEditor: View {
                 if plan.kind == .other, plan.weeklyOn != nil, plan.isStretching {
                     Section {} footer: { Note { Text("Only for this date. The other weeks stay as they are.") } }
                 } else if plan.kind == .other {
-                    Picker("Activity", selection: Binding { ActivityKind(named: plan.title) } set: { plan.title = $0 == .other ? "" : $0.name }) { ForEach(ActivityKind.offered(model.log, chosen: ActivityKind(named: plan.title))) { Text($0.name).tag($0) } }
+                    Picker("Activity", selection: Binding { ActivityKind(named: plan.title) } set: { plan.title = $0 == .other ? "" : $0.apiTitle }) { ForEach(ActivityKind.offered(model.log, chosen: ActivityKind(named: plan.title))) { Text($0.name).tag($0) } }
                     if ActivityKind(named: plan.title) == .other { TextField("Name, such as Climbing", text: $plan.title) }
                 }
                 Section("Optional") {
@@ -176,7 +176,7 @@ struct PlanEditor: View {
         problem = nil
         if plan.kind == .run {
             let text = distance.trimmingCharacters(in: .whitespaces), km = parseNumber(text)
-            guard text.isEmpty || km.map({ (0.1...500).contains($0) }) == true else { problem = "Check the distance"; return }
+            guard text.isEmpty || km.map({ (0.1...500).contains($0) }) == true else { problem = String(localized: "Check the distance"); return }
             plan.change(distance: km.map { Int(($0 * 1000).rounded()) }, plan.runKind ?? .easy)
         }
         if await onSave(plan) { dismiss() }
@@ -213,7 +213,7 @@ struct RunPlanView: View {
                 if let goal { paces(goal, log) }
                 if let goal, let weekly = goal.weeklyM {
                     Section("How this plan is made") {
-                        LabeledContent("Starts from", value: "\(kilometres(weekly)) a week")
+                        LabeledContent("Starts from", value: String(localized: "\(kilometres(weekly)) a week"))
                         if let longest = goal.longestM { LabeledContent("Longest run", value: kilometres(longest)) }
                         Text(goal.fromLog == true ? "From your two biggest weeks of the last four."
                             : "From your own answers, until your log goes back three weeks.")
@@ -249,7 +249,7 @@ struct RunPlanView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let items, !items.isEmpty {
-                Button { Task { await accept(items) } } label: { Text("Accept \(counted(items.count, "run"))").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }
+                Button { Task { await accept(items) } } label: { Text("Accept \(counted(items.count, .run))").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }
                     .mainAction().disabled(model.isBusy).padding(.horizontal).padding(.vertical, 8)
                     .background(Color(.systemGroupedBackground)) // solid: with rows showing around it, a tap next to it accepted the plan
             }
@@ -272,7 +272,11 @@ struct RunPlanView: View {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Your goal looks fast for now", systemImage: "exclamationmark.triangle.fill").font(.headline)
-                    Text("Your goal is \(raceTime(time))\(log.profile?.goal.pace(forTime: time).map { ", \(clock($0)) per km" } ?? ""). Your runs of the last six weeks point to about \(raceTime(suggested)). With the faster goal, every run in this plan is faster too. You can still use it.")
+                    if let pace = log.profile?.goal.pace(forTime: time) {
+                        Text("Your goal is \(raceTime(time)), \(clock(pace)) per km. Your runs of the last six weeks point to about \(raceTime(suggested)). With the faster goal, every run in this plan is faster too. You can still use it.")
+                    } else {
+                        Text("Your goal is \(raceTime(time)). Your runs of the last six weeks point to about \(raceTime(suggested)). With the faster goal, every run in this plan is faster too. You can still use it.")
+                    }
                     HStack {
                         Button("Use \(raceTime(suggested))") { Task { await use(suggested, log) } }.filledAction()
                         Button("Change goal") { isChangingGoal = true }.buttonStyle(.bordered)
@@ -284,7 +288,7 @@ struct RunPlanView: View {
         }
         if goal.basedOn != nil {
             Section {
-                ForEach([("Easy", goal.paces.easy), ("Tempo", goal.paces.tempo), ("Intervals", goal.paces.intervals), ("Race", goal.paces.race)], id: \.0) { name, range in
+                ForEach([(String(localized: "Easy"), goal.paces.easy), (String(localized: "Tempo"), goal.paces.tempo), (String(localized: "Intervals"), goal.paces.intervals), (String(localized: "Race"), goal.paces.race)], id: \.0) { name, range in
                     if let range { LabeledContent(name) { Text(range.text).monospacedDigit() } }
                 }
             } header: {

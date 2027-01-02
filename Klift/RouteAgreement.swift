@@ -73,8 +73,8 @@ private struct AgreeToRoutesView: View {
                 if let problem = model.problem { Problem(problem) }
                 Section {
                     Text("Klift can now keep the routes of your runs in your account. A route can show where you live.")
-                    Link("Read the privacy notice", destination: model.web.appending(path: "privacy.html"))
-                    Link("En español", destination: URL(string: model.web.appending(path: "privacy.html").absoluteString + "#es") ?? model.web)
+                    Link("Read the privacy notice", destination: model.privacyPage) // in Spanish when the app is
+                    if Language.current != .spanish { Link(destination: URL(string: model.web.appending(path: "privacy.html").absoluteString + "#es") ?? model.web) { Text(verbatim: "En español") } }
                 }
                 Section {
                     Toggle("I am 16 or older, and I live in the United Kingdom or Spain", isOn: $isOldEnough)
@@ -91,7 +91,7 @@ private struct AgreeToRoutesView: View {
 
     private var buttons: some View {
         VStack(spacing: 4) {
-            RouteAction(title: "Agree", isOff: !isOldEnough || !agreesToStore || model.isBusy) {
+            RouteAction(title: String(localized: "Agree"), isOff: !isOldEnough || !agreesToStore || model.isBusy) {
                 Task {
                     guard await model.agreeToRoutes() else { return }
                     onAgreed()

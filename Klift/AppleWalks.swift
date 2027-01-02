@@ -10,7 +10,7 @@ actor AppleWalks: Walks {
 
     private struct Unreachable: LocalizedError {
         let isOffline: Bool
-        var errorDescription: String? { isOffline ? "Apple Maps can't make a route now. Are you online?" : "Apple Maps didn't answer. Try again in a minute." }
+        var errorDescription: String? { isOffline ? String(localized: "Apple Maps can't make a route now. Are you online?") : String(localized: "Apple Maps didn't answer. Try again in a minute.") }
     }
 
     func walk(from: RoutePoint, to: RoutePoint) async throws -> [RoutePoint] {

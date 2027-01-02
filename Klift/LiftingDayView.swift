@@ -65,8 +65,8 @@ struct LiftingDayView: View {
             let others = log.routines.filter { $0.id != suggested?.id }
             if !others.isEmpty { Section("Your routines") { ForEach(others) { routineRow($0, log) } } }
             Section {
-                if !log.routineGroups.isEmpty { row("Suggest a routine", "list.bullet.rectangle") { isMakingRoutine = true } }
-                row("Decide on the day", "calendar") { Task { await add(nil) } }
+                if !log.routineGroups.isEmpty { row(String(localized: "Suggest a routine"), "list.bullet.rectangle") { isMakingRoutine = true } }
+                row(String(localized: "Decide on the day"), "calendar") { Task { await add(nil) } }
             }
         }
         .disabled(lifted) // it would count as done at once

@@ -63,14 +63,14 @@ struct RunWeekView: View {
     private func heading(_ week: RunWeek) -> some View {
         let moved = model.moved.flatMap { $0.isDragged ? $0 : nil }
         return HStack {
-            Text(number == 0 ? "This week" : number == 1 ? "Next week" : number == -1 ? "Last week" : dates(week))
+            Text(number == 0 ? String(localized: "This week") : number == 1 ? String(localized: "Next week") : number == -1 ? String(localized: "Last week") : dates(week))
                 .font(.homeTitle).accessibilityAddTraits(.isHeader)
                 .opacity(moved == nil ? 1 : 0).accessibilityHidden(moved != nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // In its place, so that no day moves, and in view on the smallest iPhone
                 .overlay(alignment: .leading) { if let moved { MovedLine(moved: moved, isShort: true) } }
-            step("Earlier week", "chevron.left", -1).disabled(number <= log.firstWeek(now: model.now))
-            step("Later week", "chevron.right", 1).disabled(number >= log.lastWeek(now: model.now)).padding(.trailing, -12)
+            step(String(localized: "Earlier week"), "chevron.left", -1).disabled(number <= log.firstWeek(now: model.now))
+            step(String(localized: "Later week"), "chevron.right", 1).disabled(number >= log.lastWeek(now: model.now)).padding(.trailing, -12)
         }
     }
 
@@ -84,11 +84,11 @@ struct RunWeekView: View {
     /// The km you ran, large, next to what the week comes to. Of a week that is still to come, what is planned.
     private func figure(_ week: RunWeek) -> some View {
         let isAhead = number > 0, big = oneDecimal(isAhead ? week.toDoM : week.doneM)
-        let unit = isAhead ? "km planned" : week.toDoM > 0 ? "of \(oneDecimal(week.doneM + week.toDoM)) km" : "km"
+        let unit = isAhead ? String(localized: "km planned") : week.toDoM > 0 ? String(localized: "of \(oneDecimal(week.doneM + week.toDoM)) km") : "km"
         let detail = switch number {
-        case 0: "\(oneDecimal(RunWeek(log, week: -1, now: model.now).doneM)) km last week"
+        case 0: String(localized: "\(oneDecimal(RunWeek(log, week: -1, now: model.now).doneM)) km last week")
         case 1, -1: dates(week)
-        default: isAhead ? "In \(number) weeks" : "\(-number) weeks ago"
+        default: isAhead ? String(localized: "In \(number) weeks") : String(localized: "\(-number) weeks ago")
         }
         let isLarge = textSize.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
@@ -102,7 +102,7 @@ struct RunWeekView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(big) \(unit)\(number == 0 ? " this week" : ""), \(detail)")
+        .accessibilityLabel(number == 0 ? String(localized: "\(big) \(unit) this week, \(detail)") : "\(big) \(unit), \(detail)")
     }
 
     private func column(_ day: RunWeek.Day, in week: RunWeek, isShown: Bool, isTarget: Bool) -> some View {
@@ -146,7 +146,7 @@ struct RunWeekView: View {
                 Task { await model.move(plan, to: day, isDragged: true) }
             })
             .accessibilityElement()
-            .accessibilityLabel("\(plan.body.name), \(look == .missed ? "missed" : "planned"), \(dayText(plan.body.plannedOn))")
+            .accessibilityLabel("\(plan.body.name), \(look == .missed ? String(localized: "missed") : String(localized: "planned")), \(dayText(plan.body.plannedOn))")
             .accessibilityHint("Actions move it to another day")
             .accessibilityActions {
                 ForEach(log.daysToMove(plan, now: model.now), id: \.self) { day in Button("Move to \(nearDay(day))") { Task { await model.move(plan, to: day) } } }
@@ -155,7 +155,7 @@ struct RunWeekView: View {
 
     private func spoken(_ day: RunWeek.Day, _ date: Date, _ isToday: Bool) -> String {
         let done = day.runs.map { "\($0.name) \(kilometres($0.distanceM))" }
-        return [date.formatted(.dateTime.weekday(.wide).day().month(.wide)), isToday ? "today" : nil, done.isEmpty ? nil : "done: " + done.joined(separator: ", ")].compactMap(\.self).joined(separator: ", ")
+        return [date.formatted(.dateTime.weekday(.wide).day().month(.wide)), isToday ? String(localized: "today") : nil, done.isEmpty ? nil : String(localized: "done: \(done.joined(separator: ", "))")].compactMap(\.self).joined(separator: ", ")
     }
 
     // MARK: The day under it
@@ -194,12 +194,12 @@ private struct PlannedRunCard: View {
 
     var body: some View {
         let plan = workout.body, parts = plan.runParts
-        let about: [String] = [plan.runKind == .race && !plan.title.isEmpty ? plan.distanceM.map(distanceName) ?? "" : "", plan.pace ?? "", plan.stepText, plan.notes]
+        let about: [String] = [plan.runKind == .race && !plan.title.isEmpty ? plan.distanceM.map(distanceName) ?? "" : "", plan.pace ?? "", plan.stepText, plan.shownNotes]
         let details = about.filter { !$0.isEmpty }.joined(separator: " · ")
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(isMissed ? "Missed, " : "")\(dayText(plan.plannedOn)): \(plan.name)").font(.system(.title3, weight: .semibold).width(.condensed))
+                    Text(isMissed ? String(localized: "Missed, \(dayText(plan.plannedOn)): \(plan.name)") : "\(dayText(plan.plannedOn)): \(plan.name)").font(.system(.title3, weight: .semibold).width(.condensed))
                     if !details.isEmpty { Text(details).font(.subheadline).foregroundStyle(Color.quiet) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -283,19 +283,19 @@ private struct HoldAndDrag: UIGestureRecognizerRepresentable {
 }
 
 /// One decimal is enough here: 27.4
-func oneDecimal(_ metres: Int) -> String { plain((Double(metres) / 100).rounded() / 10) }
+func oneDecimal(_ metres: Int) -> String { shown((Double(metres) / 100).rounded() / 10) }
 
 /// "today", "tomorrow", or "Monday 28 December".
 func nearDay(_ day: String) -> String {
-    if day == calendarDay(.now) { return "today" }
-    if day == calendarDay(.now, addingDays: 1) { return "tomorrow" }
+    if day == calendarDay(.now) { return String(localized: "today") }
+    if day == calendarDay(.now, addingDays: 1) { return String(localized: "tomorrow") }
     return calendarDate(day)?.formatted(.dateTime.weekday(.wide).day().month(.wide)) ?? day
 }
 
 /// "today", "tomorrow" or "on Wednesday", for a day in view.
 private func onDay(_ day: String) -> String {
     if day == calendarDay(.now) || day == calendarDay(.now, addingDays: 1) { return nearDay(day) }
-    return "on " + (calendarDate(day)?.formatted(.dateTime.weekday(.wide)) ?? day)
+    return String(localized: "on \(calendarDate(day)?.formatted(.dateTime.weekday(.wide)) ?? day)")
 }
 
 /// Says where a plan went, with a way back, above the tab bar. It goes away by itself. After dragging, it is in the heading of the week.
@@ -321,7 +321,7 @@ private struct MovedLine: View {
     var isShort = false
 
     var body: some View {
-        let text = "Moved to \(nearDay(moved.day))" + (isShort ? "" : ": \(moved.name)")
+        let text = isShort ? String(localized: "Moved to \(nearDay(moved.day))") : String(localized: "Moved to \(nearDay(moved.day)): \(moved.name)")
         // the day a run left is free now, perhaps for lifting (klift-ios #127)
         let canAdd = moved.kind == .run && model.log?.canAddLifting(on: moved.from, now: model.now) == true
         HStack(spacing: isShort ? 4 : 12) {

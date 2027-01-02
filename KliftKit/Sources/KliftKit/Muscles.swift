@@ -7,7 +7,9 @@ public enum Muscle: String, CaseIterable, Identifiable, Sendable {
     case quads, hamstrings, adductors, calves
 
     public var id: String { rawValue }
-    public var name: String {
+    public var name: String { Language.current == .spanish ? SpanishNames.muscles[self] ?? apiName : apiName }
+    /// In English, whatever the language.
+    var apiName: String {
         let words = rawValue.replacingOccurrences(of: "_", with: " ")
         return words.prefix(1).uppercased() + words.dropFirst()
     }
@@ -31,7 +33,7 @@ public struct MuscleWork: Sendable {
     public enum Kind: Sendable {
         case lift, wod, run
         /// What a list says next to its name. A lift needs nothing.
-        public var label: String? { switch self { case .lift: nil; case .wod: "WOD"; case .run: "Run" } }
+        public var label: String? { switch self { case .lift: nil; case .wod: "WOD"; case .run: tr("Run") } }
     }
 
     /// Working sets a week that count as full red.
@@ -123,7 +125,7 @@ extension Log {
         return entries.compactMap { entry in
             let exercise = known[entry.exercise.id] ?? entry.exercise
             let count = entry.sets.reduce(0.0) { $0 + ($1.isWarmup ? 0 : $1.side == nil ? 1 : 0.5) }
-            return count > 0 ? Work(name: exercise.name, day: entry.performedOn, sets: count, muscles: exercise.muscles, kind: .lift, exerciseId: exercise.id) : nil
+            return count > 0 ? Work(name: exercise.shownName, day: entry.performedOn, sets: count, muscles: exercise.muscles, kind: .lift, exerciseId: exercise.id) : nil
         } + results.map { Work(name: $0.title, day: $0.performedOn, sets: sets(of: $0), muscles: muscles(of: $0), kind: .wod) }
             + runs.map { Work(name: $0.name, day: $0.performedOn, sets: sets(of: $0), muscles: Self.runMuscles, kind: .run) }
     }

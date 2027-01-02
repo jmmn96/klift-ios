@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075, 0077, 0078 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075, 0077, 0078, 0080 first.
 
 ## Rules
 
@@ -169,6 +169,17 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - App icons: `Scripts/icons.swift` draws them, `AppIcons.swift` shows them. A new one also goes in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`.
 - Widgets: `KliftWidgets/HomeWidgets.swift` only draws `Glance`. The app writes a new one after a change of the log or of `me` (`keepCopy`), and it holds fourteen days, so they move on at midnight without the app. The wide one is `PlanWidget` (its kind is still `today`), and shows the next seven days, or tomorrow with the switch in Edit Widget (a saved routine shows its exercises, from `Day.lines`).
   They never use the network. In a tinted or clear Home Screen only how see-through things are counts: `isFlat`. A tap sends `klift-widget://…`, which only chooses a screen.
+
+## Languages: English and Spanish (klift ADR 0080)
+
+- The phone's language decides. Spanish of Spain, informal "tú". Every new text needs its Spanish: `LanguageTests` fails without it.
+- Words people say in English stay English: squat (every squat exercise), overhead, front rack, rear delt fly, Snatch, Clean, WOD. An easy run is "carrera fácil".
+- The English text is the key. In the app and widgets: `Text("…")` or `String(localized:)`; in `Shared/` add `table: "Shared"`; in KliftKit `tr("…")`.
+  After a build: `python3 Scripts/strings.py todo --derived <DerivedData>`, write the Spanish in the `.xcstrings` catalog, in Xcode or by hand.
+- `Text(variable)` translates nothing. Counts use `counted`, lists `listed`, numbers on screen `shown` (a comma in Spanish) and `plain` only for what is kept or sent.
+  Decimal fields bind with `.number`.
+- What is stored, sent or compared stays English: `name` of an exercise, `apiTitle` and `apiName`. The screen shows `shownName` (`SpanishNames.swift`).
+- Text of the server is translated when shown, in `ServerText.swift`; anything it doesn't know stays English.
 
 ## Rest timer and lock screen (klift ADR 0030)
 

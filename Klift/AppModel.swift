@@ -672,7 +672,7 @@ final class AppModel: LiftActions {
     func finish(_ session: TrainingSession, at end: Date = .now) -> Bool {
         if let sheet, sheet.sessionId == session.id {
             if let lift = sheet.firstProblem, let message = lift.draft.problem {
-                (flagged, problem) = (lift.id, "\(lift.draft.exercise?.name ?? "A lift"): \(message)")
+                (flagged, problem) = (lift.id, "\(lift.draft.exercise?.shownName ?? String(localized: "A lift")): \(message)")
                 show(session.id)
                 return false
             }
@@ -787,7 +787,7 @@ final class AppModel: LiftActions {
         case .kept:
             arrived(item)
             await lookAgain()
-            problem = "\(item.name) is not deleted: another device logged something in it. Look at it first."
+            problem = String(localized: "\(item.name) is not deleted: another device logged something in it. Look at it first.")
         case .lift(let entry):
             await took(entry, of: item)
         case .removed(let entry):
@@ -829,7 +829,7 @@ final class AppModel: LiftActions {
         if item.isSession {
             arrived(item)
             await lookAgain()
-            problem = "\(item.name) is not \(item.isDelete ? "deleted" : "finished"): \(error.localizedDescription)"
+            problem = item.isDelete ? String(localized: "\(item.name) is not deleted: \(error.localizedDescription)") : String(localized: "\(item.name) is not finished: \(error.localizedDescription)")
         } else if var lift = item.draft {
             guard unsent.refused(item) else { return } // changed meanwhile: that is tried
             if unsent.isEmpty { isWaiting = false }
@@ -840,12 +840,12 @@ final class AppModel: LiftActions {
                 refused.append(lift)
             }
             await lookAgain()
-            (refusedLift, problem) = (item.id, "\(item.name) is not saved: \(error.localizedDescription)")
+            (refusedLift, problem) = (item.id, String(localized: "\(item.name) is not saved: \(error.localizedDescription)"))
             presentRefused()
         } else {
             unsent.removeAll { $0 == item }
             await lookAgain()
-            problem = "\(item.name) is not removed: \(error.localizedDescription)"
+            problem = String(localized: "\(item.name) is not removed: \(error.localizedDescription)")
         }
     }
 
@@ -1020,7 +1020,7 @@ final class AppModel: LiftActions {
     }
 
     private func startRest(after set: DraftSet, number: Int, of exercise: Exercise, seconds: Int) {
-        RestClock.shared.start(set.isWarmup ? Settings.warmupRest : seconds, "\(set.isWarmup ? "Warm-up" : "Set \(number)") · \(exercise.name)")
+        RestClock.shared.start(set.isWarmup ? Settings.warmupRest : seconds, "\(set.isWarmup ? String(localized: "rest.warmup", defaultValue: "Warm-up") : String(localized: "Set \(number)")) · \(exercise.shownName)")
     }
 
     private func status(of sheet: SessionSheet?, problem: String? = nil) -> LiftStatus? {
@@ -1328,7 +1328,7 @@ final class AppModel: LiftActions {
             }
             self.log?.put(saved)
             self.runDraft = nil
-            if lostRoute { self.routeNote = "The run is saved, but the route of the plan didn't come along." }
+            if lostRoute { self.routeNote = String(localized: "The run is saved, but the route of the plan didn't come along.") }
             // The run is saved by now. If this fails, a run on the planned day still counts as doing it.
             if let id = draft.plannedId, var plan = self.log?.planned.first(where: { $0.id == id })?.body {
                 plan.status = "done"
@@ -1385,7 +1385,7 @@ final class AppModel: LiftActions {
         guard raceList == nil || racesAskedOn != calendarDay(.now) else { return }
         racesProblem = nil
         do {
-            guard let fresh = try await api.races() else { return racesProblem = "This server has no race calendar yet." }
+            guard let fresh = try await api.races() else { return racesProblem = String(localized: "This server has no race calendar yet.") }
             use(fresh)
         } catch is CancellationError {
         } catch KliftError.notSignedIn {
@@ -1686,7 +1686,7 @@ final class AppModel: LiftActions {
             (readsWorkouts, hasAnsweredHealth) = (true, true)
             await readHealth()
         } catch {
-            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+            healthNote = String(localized: "Apple Health can't be used: \(error.localizedDescription)")
         }
     }
 
@@ -1702,7 +1702,7 @@ final class AppModel: LiftActions {
             try await Health.ask(routes: true)
             readsRoutes = true
         } catch {
-            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+            healthNote = String(localized: "Apple Health can't be used: \(error.localizedDescription)")
         }
     }
 
@@ -1714,7 +1714,7 @@ final class AppModel: LiftActions {
             (readsHealth, hasAnsweredHealth) = (true, true)
             await readHealth()
         } catch {
-            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+            healthNote = String(localized: "Apple Health can't be used: \(error.localizedDescription)")
         }
     }
 
@@ -1729,7 +1729,7 @@ final class AppModel: LiftActions {
             (readsWorkouts, hasAnsweredHealth) = (true, true)
             await readHealth()
         } catch {
-            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+            healthNote = String(localized: "Apple Health can't be used: \(error.localizedDescription)")
         }
     }
 
@@ -1740,7 +1740,7 @@ final class AppModel: LiftActions {
             try await Health.ask(sleep: true)
             (readsSleep, hasAnsweredHealth) = (true, true)
         } catch {
-            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+            healthNote = String(localized: "Apple Health can't be used: \(error.localizedDescription)")
         }
     }
 
@@ -1764,7 +1764,7 @@ final class AppModel: LiftActions {
                 }
                 runs = (found.count, new.count)
             } catch {
-                problem = "Some runs could not be read: \(error.localizedDescription)"
+                problem = String(localized: "Some runs could not be read: \(error.localizedDescription)")
             }
         }
         if readsWorkouts == true {
@@ -1779,7 +1779,7 @@ final class AppModel: LiftActions {
                 }
                 workouts = (found.count, new.count)
             } catch {
-                problem = "Some workouts could not be read: \(error.localizedDescription)"
+                problem = String(localized: "Some workouts could not be read: \(error.localizedDescription)")
             }
         }
         healthNote = problem ?? KliftKit.healthNote(runs: runs, workouts: workouts)
@@ -1917,7 +1917,7 @@ final class AppModel: LiftActions {
             if let routine { try? routineDrafts.save(routine) }
             if let run { try? runDrafts.save(run) }
             if let activity { try? activityDrafts.save(activity) }
-            RestClock.shared.show(status(of: list, problem: "Open Klift to sign in"))
+            RestClock.shared.show(status(of: list, problem: String(localized: "Open Klift to sign in")))
             problem = KliftError.notSignedIn.localizedDescription
         default: problem = error.localizedDescription
         }

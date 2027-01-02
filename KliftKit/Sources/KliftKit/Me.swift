@@ -5,7 +5,16 @@ public enum YourColour: String, Codable, CaseIterable, Identifiable, Sendable {
     case blue, yellow, green, violet, pink, steel
 
     public var id: String { rawValue }
-    public var name: String { rawValue.firstUppercased }
+    public var name: String {
+        switch self {
+        case .blue: tr("Blue")
+        case .yellow: tr("Yellow")
+        case .green: tr("Green")
+        case .violet: tr("Violet")
+        case .pink: tr("Pink")
+        case .steel: tr("Steel")
+        }
+    }
 
     public var hex: UInt32 {
         switch self {

@@ -3,7 +3,10 @@ import Foundation
 public enum PlannedKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case gym, wod = "crossfit", run, other // the word in the API stays: installed apps use it (klift ADR 0073)
     public var id: String { rawValue }
-    public var name: String { switch self { case .gym: "Gym"; case .wod: "WOD"; case .run: "Run"; case .other: "Other" } }
+    /// For the screen.
+    public var name: String { switch self { case .gym: tr("Gym"); case .wod: tr("WOD"); case .run: tr("Run"); case .other: tr("Other") } }
+    /// The English title: what is stored, sent and compared (klift ADR 0080).
+    public var apiTitle: String { switch self { case .gym: "Gym"; case .wod: "WOD"; case .run: "Run"; case .other: "Other" } }
     public init(from decoder: any Decoder) throws {
         self = PlannedKind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other
     }
@@ -19,7 +22,7 @@ public struct RunStep: Codable, Equatable, Sendable {
 
     var length: String {
         let long = distanceM.map { $0 < 1000 ? "\($0) m" : kilometres($0) } ?? durationS.map(clock) ?? ""
-        return long + (paceText(paceFastS, paceSlowS).map { " at \($0)" } ?? "")
+        return paceText(paceFastS, paceSlowS).map { tr("\(long) at \($0)") } ?? long
     }
 }
 
@@ -51,12 +54,27 @@ public struct PlannedBody: Codable, Equatable, Sendable {
 
     public init(on day: String, _ kind: PlannedKind) { (plannedOn, self.kind) = (day, kind) }
 
+    /// `name` in English: what to save when a plan's name becomes the title of a session or anything else that is stored.
+    public var apiName: String {
+        if !title.isEmpty { return title }
+        guard kind == .run else { return kind.apiTitle }
+        return [(runKind ?? .other).apiTitle, distanceM.map { "\(plain(Double($0) / 1000)) km" }].compactMap(\.self).joined(separator: " ")
+    }
+
     /// Its title, or what it is.
     public var name: String {
-        if !title.isEmpty { return title }
+        if !title.isEmpty {
+            if source != "self" { return ServerText.planTitle(title) }
+            // a stretching day, or an activity chosen in the schedule, is stored with its English name
+            if kind == .other, let known = ActivityKind.allCases.first(where: { $0 != .other && $0.apiTitle == title }) { return known.name }
+            return title
+        }
         guard kind == .run else { return kind.name }
         return [(runKind ?? .other).name, distanceM.map(kilometres)].compactMap(\.self).joined(separator: " ")
     }
+
+    /// The notes to show: Klift's own are translated.
+    public var shownNotes: String { source == "self" ? notes : ServerText.planNote(notes) }
 
     /// The pace of the whole run. A run with steps has it in the steps.
     public var pace: String? { paceText(paceFastS, paceSlowS) }
@@ -68,9 +86,9 @@ public struct PlannedBody: Codable, Equatable, Sendable {
         return blocks.map { block in
             let parts = block.map { step in
                 switch step.kind {
-                case "warmup": "Warm-up \(step.length)"
-                case "cooldown": "Cool-down \(step.length)"
-                case "recovery": "\(step.length) easy"
+                case "warmup": tr("Warm-up \(step.length)")
+                case "cooldown": tr("Cool-down \(step.length)")
+                case "recovery": tr("\(step.length) easy")
                 default: step.length
                 }
             }.joined(separator: ", ")
@@ -130,7 +148,7 @@ public struct PlannedBody: Codable, Equatable, Sendable {
         }
         if kind != .gym { body.routineId = nil }
         if kind != .gym, kind != .wod, !body.isStretching { body.weeklyOn = nil }
-        if let distanceM = body.distanceM, !(1...500_000).contains(distanceM) { throw DraftProblem(message: "Check the distance") }
+        if let distanceM = body.distanceM, !(1...500_000).contains(distanceM) { throw DraftProblem(message: tr("Check the distance")) }
         return body
     }
 }
@@ -166,12 +184,12 @@ public enum RunGoal: String, Codable, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var name: String {
         switch self {
-        case .none: "No goal"
-        case .fitness: "Get fitter"
-        case .five: "5 km"
-        case .ten: "10 km"
-        case .half: "Half marathon"
-        case .marathon: "Marathon"
+        case .none: tr("No goal")
+        case .fitness: tr("Get fitter")
+        case .five: tr("5 km")
+        case .ten: tr("10 km")
+        case .half: tr("Half marathon")
+        case .marathon: tr("Marathon")
         }
     }
     public var isRace: Bool { metres != nil }
@@ -262,7 +280,7 @@ extension Log {
         case .run: return runs.contains { $0.performedOn == body.plannedOn }
         case .gym: return entries.contains { $0.performedOn == body.plannedOn }
         case .wod: return results.contains { $0.performedOn == body.plannedOn }
-        case .other: return activities.contains { $0.performedOn == body.plannedOn && Self.normal($0.name) == Self.normal(body.title) }
+        case .other: return activities.contains { $0.performedOn == body.plannedOn && Self.normal($0.apiName) == Self.normal(body.title) }
         }
     }
 

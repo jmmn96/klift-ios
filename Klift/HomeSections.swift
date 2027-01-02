@@ -62,7 +62,7 @@ struct HomeWeek: View {
                     Text("This week").font(.homeTitle)
                     if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
                     HStack(spacing: 5) {
-                        Text(all > done ? "\(done) of \(counted(all, "day")) done" : done == 0 ? "Nothing yet" : "\(counted(done, "day")) trained")
+                        Text(all > done ? "\(done) of \(counted(all, .day)) done" : done == 0 ? "Nothing yet" : "\(counted(done, .day)) trained")
                         Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
                     }
                     .font(.subheadline).foregroundStyle(Color.quiet)
@@ -71,7 +71,7 @@ struct HomeWeek: View {
                 .contentShape(.rect)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(counted(week.trainedDays, "day")) trained this week, \(TrainingWeek(log, week: -1, now: model.now).trainedDays) last week")
+            .accessibilityLabel("\(counted(week.trainedDays, .day)) trained this week, \(TrainingWeek(log, week: -1, now: model.now).trainedDays) last week")
             .accessibilityAddTraits(.isButton)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(zip(week.days, plates)), id: \.1.id) { day, plate in
@@ -106,7 +106,7 @@ struct HomeSession: View {
                         layout {
                             Text(line.name).lineLimit(2)
                             if !isLarge { Spacer(minLength: 0) }
-                            Text(line.sets > 0 ? counted(line.sets, "set") : "WOD").font(.subheadline).foregroundStyle(Color.quiet)
+                            Text(line.sets > 0 ? counted(line.sets, .set) : "WOD").font(.subheadline).foregroundStyle(Color.quiet)
                             if !line.top.isEmpty {
                                 HStack(spacing: 4) {
                                     if let step = line.step { Image(systemName: step.isUp ? "arrow.up" : "arrow.down").font(.caption.weight(.bold)).foregroundStyle(Color.quiet).accessibilityLabel(step.text) }
@@ -150,7 +150,7 @@ struct HomeTrend: View {
         let first = trend.points.first?.kg ?? 0, last = trend.points.last?.kg ?? 0
         Button { model.todayPath.append(.records(trend.exercise.id)) } label: {
             VStack(alignment: .leading, spacing: 12) {
-                Text("\(trend.exercise.name) is up\n\(plain(trend.gain)) kg in ten weeks").font(.system(.largeTitle, weight: .semibold).width(.condensed)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Text("\(trend.exercise.shownName) is up\n\(shown(trend.gain)) kg in ten weeks").font(.system(.largeTitle, weight: .semibold).width(.condensed)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Chart(trend.points) { point in
                     LineMark(x: .value("Day", calendarDate(point.day) ?? .now), y: .value("kg", point.kg)).lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)).foregroundStyle(Color.primary)
                     PointMark(x: .value("Day", calendarDate(point.day) ?? .now), y: .value("kg", point.kg)).symbolSize(point.id == trend.points.last?.id ? 260 : 70)
@@ -160,7 +160,7 @@ struct HomeTrend: View {
                 .chartXAxis(.hidden).chartYAxis(.hidden)
                 .frame(height: 96)
                 HStack {
-                    Text("\(plain(first)) kg \(shortDay(trend.points.first?.day ?? ""))")
+                    Text("\(shown(first)) kg \(shortDay(trend.points.first?.day ?? ""))")
                     Spacer()
                     Text("Best \(trend.exercise.text(last, trend.reps))")
                 }
@@ -170,7 +170,7 @@ struct HomeTrend: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(trend.exercise.name) is up \(plain(trend.gain)) kg in ten weeks, from \(plain(first)) to \(plain(last)) kg")
+        .accessibilityLabel("\(trend.exercise.shownName) is up \(shown(trend.gain)) kg in ten weeks, from \(shown(first)) to \(shown(last)) kg")
         .accessibilityHint("Shows this lift")
         .accessibilityAddTraits(.isButton)
     }
@@ -216,8 +216,8 @@ struct HomeMuscles: View {
                         ForEach(worked) { muscle in
                             let sets = ((due.week.sets[muscle] ?? 0) * 10).rounded() / 10
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(plain(sets)).font(.board(.title)).monospacedDigit()
-                                Text("\(sets == 1 ? "set" : "sets") for \(muscle.name.lowercased())").font(.subheadline).foregroundStyle(Color.quiet)
+                                Text(shown(sets)).font(.board(.title)).monospacedDigit()
+                                Text(sets == 1 ? "set for \(muscle.name.lowercased())" : "sets for \(muscle.name.lowercased())").font(.subheadline).foregroundStyle(Color.quiet) // two keys
                             }
                         }
                     }
@@ -236,9 +236,11 @@ extension HomeMuscles {
     private var dueLine: String? {
         let named = Array(due.muscles.prefix(2))
         guard !named.isEmpty, model.openSession == nil else { return nil }
-        let names = named.map { $0.name.lowercased() }.formatted(.list(type: .and)), line = names.prefix(1).uppercased() + names.dropFirst() + (named.count == 1 && !names.hasSuffix("s") ? " is due." : " are due.")
+        let names = listed(named.map { $0.name.lowercased() }).firstUppercased
+        // English only has to agree: the English key of one muscle says whether its name is a plural
+        let line = named.count == 1 && !named[0].rawValue.hasSuffix("s") ? String(localized: "\(names) is due.") : String(localized: "\(names) are due.")
         guard case .suggestion(let suggestion) = log.firstCard(due, now: model.now, wentOn: model.wentOn, touched: model.touched), Set(named).isSubset(of: suggestion.works) else { return line }
-        return line + " \(suggestion.name) works \(named.count == 1 ? "them" : "both")."
+        return line + " " + (named.count == 1 ? String(localized: "\(suggestion.name) works them.") : String(localized: "\(suggestion.name) works both."))
     }
 }
 
@@ -258,7 +260,7 @@ struct ComingUpRow: View {
             .frame(minWidth: 40, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(plan.name).fontWeight(.semibold)
-                Text([plan.runKind == .race ? "In \(counted(left, "day"))" : "", routine.map(log.contents) ?? "", plan.pace ?? "", plan.stepText, plan.notes].filter { !$0.isEmpty }.prefix(2).joined(separator: ". ")).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(2)
+                Text([plan.runKind == .race ? String(localized: "In \(counted(left, .day))") : "", routine.map(log.contents) ?? "", plan.pace ?? "", plan.stepText, plan.shownNotes].filter { !$0.isEmpty }.prefix(2).joined(separator: ". ")).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Menu {
@@ -293,11 +295,11 @@ struct HomeRecord: View {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Latest record, \(dayText(record.entry.performedOn))").font(.subheadline).foregroundStyle(Color.quietOnDark)
-                            Text(exercise.name).font(.homeTitle)
+                            Text(exercise.shownName).font(.homeTitle)
                         }
                         Spacer(minLength: 8)
                         HStack(alignment: .lastTextBaseline, spacing: 6) {
-                            BigNumber(plain(record.set.weightKg), size: 64).alignmentGuide(.lastTextBaseline) { $0[.bottom] }.fixedSize()
+                            BigNumber(shown(record.set.weightKg), size: 64).alignmentGuide(.lastTextBaseline) { $0[.bottom] }.fixedSize()
                             Text("kg × \(exercise.times(record.set.reps))").font(.callout).foregroundStyle(Color.quietOnDark).fixedSize()
                         }
                     }

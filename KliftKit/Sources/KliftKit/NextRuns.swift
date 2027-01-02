@@ -94,7 +94,7 @@ extension PlannedBody {
             run.steps[0] = RunStep(block: first.block, repeats: 1, kind: first.kind, distanceM: length - (old - metres), durationS: nil, paceFastS: first.paceFastS, paceSlowS: first.paceSlowS)
         }
         run.distanceM = metres
-        run.title = title.replacingOccurrences(of: kilometres(old), with: kilometres(metres))
+        run.title = title.replacingOccurrences(of: "\(plain(Double(old) / 1000)) km", with: "\(plain(Double(metres) / 1000)) km") // data
         return run
     }
 }

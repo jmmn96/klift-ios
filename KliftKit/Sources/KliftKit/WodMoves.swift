@@ -37,6 +37,7 @@ public struct WodReading: Codable, Equatable, Sendable {
 
         /// "Thruster 45", "Run 1200 m", "Row 60 cal", "Plank 60 s", or only the name.
         public var label: String {
+            let name = shownExerciseName(self.name)
             guard let total else { return name }
             return "\(name) \(total)" + (unit == .reps ? "" : unit == .metres ? " m" : unit == .calories ? " cal" : " s")
         }
