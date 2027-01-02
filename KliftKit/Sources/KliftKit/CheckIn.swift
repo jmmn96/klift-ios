@@ -51,7 +51,7 @@ public struct CheckedIn: Codable, Equatable, Sendable {
     public mutating func remove(_ workout: PlannedWorkout) { if has(workout) { runs.remove(workout.id) } }
 }
 
-/// What can happen to today's run. It never gets longer, faster or harder.
+/// What can happen to today's run. It never gets longer, faster or harder. `Log.nextRuns` has what follows from it for the runs after today.
 public enum RunChange: Hashable, Sendable {
     case keep
     /// An easy run instead of a hard one, of this many metres.
@@ -101,14 +101,14 @@ extension Log {
         return max(load, wod)
     }
 
-    /// The first day later this week for a run: no other run, and for a hard or long one no WOD and a day between it and the next
+    /// The first day later in its week for a run: no other run, and for a hard or long one no WOD and a day between it and the next
     /// hard or long run. Nil when there is none, or a race within five days.
     func freeDay(for workout: PlannedWorkout, now: Date) -> String? {
-        let today = calendarDay(now), week = thisWeek(now), isBig = workout.body.isBig
+        let today = calendarDay(now), week = thisWeek(calendarDate(workout.body.plannedOn) ?? now), isBig = workout.body.isBig
         let others = planned.filter { $0.id != workout.id && $0.body.kind == .run && $0.body.status == "planned" }
         if others.contains(where: { $0.body.runKind == .race && $0.body.plannedOn >= today && $0.body.plannedOn <= calendarDay(now, addingDays: 5) }) { return nil }
         return week.enumerated().first { index, day in
-            guard day > today, !others.contains(where: { $0.body.plannedOn == day }) else { return false }
+            guard day > max(today, workout.body.plannedOn), !others.contains(where: { $0.body.plannedOn == day }) else { return false }
             guard isBig else { return true }
             guard profile?.wodDays.contains(index + 1) != true, let date = calendarDate(day) else { return false }
             let near = [calendarDay(date, addingDays: -1), calendarDay(date, addingDays: 1)]

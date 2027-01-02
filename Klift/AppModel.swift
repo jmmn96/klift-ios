@@ -1603,6 +1603,18 @@ final class AppModel: LiftActions {
         }
     }
 
+    /// Today's run after the check-in, and the runs that follow it (klift ADR 0077), today's first. One by one, so that nothing else of the plan is touched. When one
+    /// doesn't get through, the same call sends only what is left.
+    func save(_ plans: [(id: UUID, body: PlannedBody)]) async -> Bool {
+        await run {
+            for plan in plans {
+                guard let log = self.log, let now = log.planned.first(where: { $0.id == plan.id }), now.body != plan.body else { continue } // there already, or deleted
+                let saved = try await self.api.save(plan.body, id: plan.id, in: log)
+                self.log?.put(saved)
+            }
+        }
+    }
+
     /// The gym days that repeat every week (klift ADR 0056).
     @discardableResult
     func saveGymWeek(_ week: GymWeekBody) async -> Bool {
