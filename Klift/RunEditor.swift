@@ -54,7 +54,7 @@ struct RunEditor: View {
             Section("Optional") {
                 number("Average heart rate", "150", \.heartRate)
                 number("RPE", "1–10", \.rpe, decimal: true)
-                Picker("How it felt", selection: Binding { draft.feel } set: { model.runDraft?.feel = $0 }) {
+                Picker("How I felt", selection: Binding { draft.feel } set: { model.runDraft?.feel = $0 }) {
                     Text("Not said").tag(RunFeel?.none)
                     ForEach(RunFeel.allCases.reversed()) { Text($0.name).tag(Optional($0)) }
                 }
