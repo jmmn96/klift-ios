@@ -8,18 +8,49 @@ struct PredictionRows: View {
 
     var body: some View {
         if let found = model.predictions {
-            Section("Race prediction") {
-                if found.basedOn == nil { PredictionNeeds() } else {
-                    if found.goal?.timeS != nil { GoalComparison(found: found) } else if let time = found.time(for: found.trendRace) { TimeRow(time: time) }
-                    NavigationLink("All distances", value: Route.predictions)
+            let goal = found.goal?.timeS == nil || found.basedOn == nil ? nil : found.goal
+            HomeSection("Race prediction", detail: goal.map { [$0.race.name, $0.raceOn.map(shortDay)].compactMap(\.self).joined(separator: ", ") } ?? "") {
+                if found.basedOn == nil { PredictionNeeds().padding(.vertical, 12).homeRow() } else {
+                    if goal != nil { GoalTimes(found: found).padding(.vertical, 16).homeRow() }
+                    else if let time = found.time(for: found.trendRace) { TimeRow(time: time).padding(.vertical, 8).homeRow() }
+                    SheetLink("All distances", to: .predictions)
                 }
             }
         } else if let problem = model.predictionsProblem {
-            Section("Race prediction") {
-                Problem(problem)
-                Button("Try again", systemImage: "arrow.clockwise") { Task { await model.loadPredictions() } }
+            HomeSection("Race prediction") {
+                Problem(problem).homeRow()
+                Button("Try again", systemImage: "arrow.clockwise") { Task { await model.loadPredictions() } }.buttonStyle(.plain).homeRow()
             }
         }
+    }
+}
+
+/// Your goal and what your runs point to, large, next to each other.
+struct GoalTimes: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let found: RacePredictions
+
+    var body: some View {
+        if let goal = found.goal, let chosen = goal.timeS, let pace = goal.paceS, let predicted = found.time(for: goal.race) {
+            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            VStack(alignment: .leading, spacing: 14) {
+                layout {
+                    time("Your goal", clock(chosen), "\(clock(pace)) /km")
+                    time("Predicted", clock(predicted.timeS), predicted.pace)
+                }
+                if let text = found.comparison { Text(text).font(.subheadline) }
+            }
+        }
+    }
+
+    private func time(_ title: String, _ time: String, _ pace: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.footnote).foregroundStyle(Color.quiet)
+            Text(time).font(.board(.largeTitle)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(pace).font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
