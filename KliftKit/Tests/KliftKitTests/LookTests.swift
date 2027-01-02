@@ -23,7 +23,7 @@ import Testing
         let accent = try accents()
         #expect(accent.count == 4) // light, dark, and both with increased contrast
         for (name, color) in accent {
-            let grounds = name.hasPrefix("dark") ? [0x000000, 0x1c1c1e, 0x2c2c2e] : [0xffffff, 0xf2f2f7] // the system's grouped backgrounds
+            let grounds = name.hasPrefix("dark") ? [0x000000, 0x1c1c1e, 0x2c2c2e, mat, card.dark] : [0xffffff, 0xf2f2f7, chalk, card.light] // the system's grouped backgrounds, and chalk and card
             for ground in grounds { #expect(contrast(color, ground) >= 4.5, "\(name) on \(String(ground, radix: 16))") }
         }
         for name in ["light", "dark"] { #expect(accent[name + " high"] != accent[name]) }
@@ -38,7 +38,8 @@ import Testing
 
     @Test func quietTextIsReadable() throws {
         let found = try #require(try source("Klift/Style.swift").firstMatch(of: /quiet = Color\(light: 0x(\w{6}), dark: 0x(\w{6}), lightHigh: 0x(\w{6}), darkHigh: 0x(\w{6})\)/))
-        for (hex, grounds) in [(found.1, [0xffffff, 0xf2f2f7]), (found.3, [0xffffff, 0xf2f2f7]), (found.2, [0x000000, 0x1c1c1e, 0x2c2c2e]), (found.4, [0x000000, 0x1c1c1e, 0x2c2c2e])] {
+        let light = [0xffffff, 0xf2f2f7, chalk, card.light], dark = [0x000000, 0x1c1c1e, 0x2c2c2e, mat, card.dark]
+        for (hex, grounds) in [(found.1, light), (found.3, light), (found.2, dark), (found.4, dark)] {
             for ground in grounds { #expect(contrast(Int(hex, radix: 16)!, ground) >= 4.5, "\(hex) on \(String(ground, radix: 16))") }
         }
     }
@@ -52,7 +53,8 @@ import Testing
 
     // MARK: Your colour (klift ADR 0067)
 
-    private let rubber = 0x15171b, mat = 0x24272d, chalk = 0xececE8
+    /// `mat` is also the chalk of dark mode.
+    private let rubber = 0x15171b, mat = 0x24272d, chalk = 0xececE8, card = (light: 0xffffff, dark: 0x30343c)
 
     /// A shape needs 3:1, and so do large letters. On chalk a light colour gets a dark edge instead.
     @Test(arguments: YourColour.allCases) func yourColourCanBeSeen(colour: YourColour) {

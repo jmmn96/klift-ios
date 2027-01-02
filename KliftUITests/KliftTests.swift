@@ -688,6 +688,79 @@ final class KliftTests: XCTestCase {
         }
     }
 
+    /// A suggested route for today's run: it is still there after a restart, and the logged run brings it along (klift ADR 0078). Run seed.py first.
+    /// The position and the streets are fakes. With a server that asks to agree to the notice, it agrees on the way.
+    @MainActor
+    func testRoute() async throws {
+        app.launchEnvironment["KLIFT_ROUTES"] = "fake"
+        _ = try await send("PUT", "profile", ["level": "journal"])
+        _ = try await send("POST", "planned", ["planned_on": day(0), "kind": "run", "run_kind": "easy", "distance_m": 5_000])
+        try launch()
+        openTab("Run")
+        let suggest = app.buttons["Suggest a route"], see = app.buttons["See the route"], use = app.buttons["Use this route"], another = app.buttons["Another route"]
+        scrollTo(suggest)
+        suggest.tap()
+        XCTAssert(app.staticTexts["Starts and ends where you are"].waitForExistence(timeout: 20))
+        sleep(3) // the map
+        shot("route 1 suggestion")
+        another.tap()
+        XCTAssert(app.staticTexts["Starts and ends where you are"].waitForExistence(timeout: 20))
+        use.tap()
+        let agree = app.buttons["Agree"]
+        if agree.waitForExistence(timeout: 3) {
+            XCTAssertFalse(agree.isEnabled)
+            shot("route 2 agree")
+            for start in ["I am 16", "I agree"] {
+                let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+                scrollTo(toggle)
+                toggle.switches.firstMatch.tap()
+            }
+            scrollTo(agree)
+            agree.tap()
+        }
+        XCTAssert(see.waitForExistence(timeout: 10))
+
+        app.terminate()
+        try launch()
+        openTab("Run")
+        scrollTo(see)
+        see.tap()
+        XCTAssert(app.buttons["Take it off"].waitForExistence(timeout: 20))
+        sleep(3)
+        shot("route 3 kept")
+        app.buttons["Other ways"].tap()
+        app.buttons["Draw it"].tap()
+        let map = app.otherElements["Map to draw on"].firstMatch
+        XCTAssert(app.navigationBars["Draw a route"].waitForExistence(timeout: 5))
+        sleep(2)
+        let window = app.windows.firstMatch
+        for place in [CGVector(dx: 0.3, dy: 0.3), CGVector(dx: 0.7, dy: 0.35), CGVector(dx: 0.6, dy: 0.5)] {
+            window.coordinate(withNormalizedOffset: place).tap()
+            sleep(1)
+        }
+        XCTAssert(app.buttons["Use this route"].isEnabled, "no points drawn on \(map)")
+        sleep(2)
+        shot("route 4 drawing")
+        app.navigationBars["Draw a route"].buttons["Close"].tap()
+        app.navigationBars["Route"].buttons["Close"].tap()
+
+        let log = app.buttons["Log this run"].firstMatch
+        scrollTo(log)
+        log.tap()
+        let minutes = app.textFields["Time, Minutes"]
+        XCTAssert(minutes.waitForExistence(timeout: 5))
+        minutes.tap()
+        minutes.typeText("30")
+        scrollTo(app.buttons["Take it off"])
+        sleep(3)
+        shot("route 5 editor")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Log a run"].waitForNonExistence(timeout: 10))
+        let saved = try await send("GET", "bootstrap")
+        let runs = try XCTUnwrap(saved["runs"] as? [[String: Any]])
+        XCTAssertEqual(runs.first { $0["performed_on"] as? String == day(0) }?["has_route"] as? Bool, true)
+    }
+
     /// Km a week, what is planned, what was run and what it adds up to. The tab is only there for who runs with Klift.
     @MainActor
     func testRunTab() async throws {
@@ -2265,6 +2338,39 @@ final class KliftTests: XCTestCase {
         XCTAssert(app.navigationBars["How are you today?"].waitForNonExistence(timeout: 10))
         scrollTo(app.buttons["Options for Easy run 8 km"])
         shot("3 today")
+    }
+
+    /// A shorter run today, and the hard run of tomorrow gets easy with it. Undo brings both back (klift-ios #153).
+    @MainActor
+    func testTheNextRunsFollowTheCheckIn() async throws {
+        try await send("PUT", "profile", ["level": "runs", "crossfit_days": [1, 2, 3, 4, 5, 6, 7], "runs_per_week": 3]) // no free day to move it to
+        try await send("POST", "planned", ["planned_on": day(0), "kind": "run", "run_kind": "easy", "distance_m": 8_000, "source": "klift"])
+        try await send("POST", "planned", ["planned_on": day(1), "kind": "run", "run_kind": "tempo", "title": "Tempo 4.5 km", "distance_m": 7_000, "source": "klift", "steps": [
+            ["block": 1, "kind": "warmup", "distance_m": 2_500, "pace_fast_s": 350, "pace_slow_s": 380], ["block": 2, "kind": "work", "distance_m": 4_500, "pace_fast_s": 300, "pace_slow_s": 310],
+        ]])
+        func tomorrow() async throws -> String? { (try await send("GET", "bootstrap")["planned"] as? [[String: Any]])?.first { $0["planned_on"] as? String == day(1) }?["run_kind"] as? String }
+        try launch()
+        scrollTo(app.buttons["How are you today?"])
+        app.buttons["How are you today?"].tap()
+        XCTAssert(app.buttons["Very"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["Change the next runs too"].exists) // nothing changes yet
+        app.buttons["Very"].tap()
+        XCTAssert(app.buttons["Change it"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Change it"].isHittable)
+        scrollTo(app.switches["Change the next runs too"])
+        scrollTo(any(containing: "Tomorrow: easy run of 7 km instead"))
+        shot("1 what follows")
+        scrollUpTo(app.buttons["Change it"])
+        app.buttons["Change it"].tap()
+        XCTAssert(app.buttons["Undo"].waitForExistence(timeout: 10))
+        XCTAssert(any(containing: "Tomorrow: easy run of 7 km instead").exists)
+        shot("2 done")
+        var kind = try await tomorrow()
+        XCTAssertEqual(kind, "easy")
+        app.buttons["Undo"].tap()
+        XCTAssert(app.buttons["Change it"].waitForExistence(timeout: 10))
+        kind = try await tomorrow()
+        XCTAssertEqual(kind, "tempo")
     }
 
     /// A run by hand: it counts as a trained day, can be found, changed and deleted.

@@ -167,7 +167,7 @@ struct RunQuestion: View {
     }
 }
 
-/// Two taps: how hard it was, and how it felt. One of them is enough.
+/// Two taps: how hard it was, and how you felt. One of them is enough.
 struct RunRatingView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -189,7 +189,7 @@ struct RunRatingView: View {
                 } footer: {
                     Note { Text(rpe.map(effortText) ?? String(localized: "1 is very easy, 10 is all you had.")) } // one line both ways, so nothing moves on a tap
                 }
-                Section("How did it feel?") {
+                Section("How did you feel?") {
                     ForEach(RunFeel.allCases.reversed()) { choice in
                         Button { feel = feel == choice ? nil : choice } label: {
                             HStack {

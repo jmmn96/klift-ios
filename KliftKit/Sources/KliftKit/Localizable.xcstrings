@@ -761,6 +761,16 @@
         }
       }
     },
+    "Apple Maps is busy. Try again in a minute." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Maps está ocupado. Prueba otra vez en un minuto."
+          }
+        }
+      }
+    },
     "Arms" : {
       "localizations" : {
         "es" : {
@@ -2651,6 +2661,36 @@
         }
       }
     },
+    "That file has no route in it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo no tiene ninguna ruta"
+          }
+        }
+      }
+    },
+    "That file is too large" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo es demasiado grande"
+          }
+        }
+      }
+    },
+    "That is not a GPX file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso no es un archivo GPX"
+          }
+        }
+      }
+    },
     "That was another account. Nothing was deleted." : {
       "localizations" : {
         "es" : {
@@ -2687,6 +2727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor ha enviado algo que esta versión de la app no puede leer."
+          }
+        }
+      }
+    },
+    "There is no way to walk there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede llegar andando hasta ahí."
           }
         }
       }

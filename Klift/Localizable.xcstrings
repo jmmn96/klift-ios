@@ -412,6 +412,16 @@
         }
       }
     },
+    "%@ km" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ km"
+          }
+        }
+      }
+    },
     "%@ km done this week" : {
       "localizations" : {
         "es" : {
@@ -711,6 +721,16 @@
       }
     },
     "%@: %@ %@" : {},
+    "%@: %@ instead" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: mejor %2$@"
+          }
+        }
+      }
+    },
     "%@: %@ kg" : {
       "localizations" : {
         "es" : {
@@ -727,6 +747,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: dibujo animado del ejercicio"
+          }
+        }
+      }
+    },
+    "%@: easy run of %@ instead" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: mejor una carrera fácil de %2$@"
+          }
+        }
+      }
+    },
+    "%@: moved to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: cambiado a %2$@"
           }
         }
       }
@@ -1193,6 +1233,16 @@
         }
       }
     },
+    "A drawn route has at most %lld points." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ruta dibujada tiene como máximo %lld puntos."
+          }
+        }
+      }
+    },
     "A few cm more or less from day to day is normal. Measure at the end of a session, so you are always warm." : {
       "localizations" : {
         "es" : {
@@ -1423,6 +1473,16 @@
         }
       }
     },
+    "Add a route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una ruta"
+          }
+        }
+      }
+    },
     "Add kg only if you load it" : {
       "localizations" : {
         "es" : {
@@ -1549,6 +1609,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tras una sesión fácil, o dos buenas, cada postura dura 10 segundos más, hasta 60. Si fue demasiado, 10 menos. Tras tres semanas sin estirar vuelves a empezar en 30."
+          }
+        }
+      }
+    },
+    "After today" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de hoy"
+          }
+        }
+      }
+    },
+    "Agree" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptar"
           }
         }
       }
@@ -1733,6 +1813,16 @@
         }
       }
     },
+    "Another route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra ruta"
+          }
+        }
+      }
+    },
     "Another routine for this day" : {
       "localizations" : {
         "es" : {
@@ -1779,6 +1869,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se puede usar Salud: %@"
+          }
+        }
+      }
+    },
+    "Apple Health has no route for this run." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salud no tiene la ruta de esta carrera."
+          }
+        }
+      }
+    },
+    "Apple Maps can't make a route now. Are you online?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Maps no puede hacer una ruta ahora. ¿Tienes conexión?"
+          }
+        }
+      }
+    },
+    "Apple Maps didn't answer. Try again in a minute." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Maps no ha respondido. Prueba otra vez en un minuto."
           }
         }
       }
@@ -1899,6 +2019,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volver a %@"
+          }
+        }
+      }
+    },
+    "Back to the start" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a la salida"
           }
         }
       }
@@ -2329,6 +2459,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar serie %1$lld, %2$@"
+          }
+        }
+      }
+    },
+    "Change the next runs too" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar también las siguientes carreras"
           }
         }
       }
@@ -3113,6 +3253,36 @@
         }
       }
     },
+    "Draw a route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibuja una ruta"
+          }
+        }
+      }
+    },
+    "Draw it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibujarla"
+          }
+        }
+      }
+    },
+    "Draw the route, or take one from a GPX file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibuja la ruta o cógela de un archivo GPX."
+          }
+        }
+      }
+    },
     "Dumbbells and a bench" : {
       "localizations" : {
         "es" : {
@@ -3723,6 +3893,26 @@
         }
       }
     },
+    "From Apple Health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Salud de Apple"
+          }
+        }
+      }
+    },
+    "From a GPX file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De un archivo GPX"
+          }
+        }
+      }
+    },
     "From a past session" : {
       "localizations" : {
         "es" : {
@@ -3839,6 +4029,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cargando las carreras…"
+          }
+        }
+      }
+    },
+    "Getting the route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando la ruta"
           }
         }
       }
@@ -4093,6 +4293,16 @@
         }
       }
     },
+    "How I felt" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensaciones"
+          }
+        }
+      }
+    },
     "How Klift counts" : {
       "localizations" : {
         "es" : {
@@ -4119,6 +4329,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Qué sensaciones tuviste?"
+          }
+        }
+      }
+    },
+    "How did you feel?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo te sentiste?"
           }
         }
       }
@@ -4219,6 +4439,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Qué tal la carrera?"
+          }
+        }
+      }
+    },
+    "I agree that Klift stores my training, bodyweight and heart rate. They can say something about my health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acepto que Klift guarde mis entrenamientos, mi peso corporal y mi frecuencia cardíaca. Pueden decir algo sobre mi salud"
+          }
+        }
+      }
+    },
+    "I am 16 or older, and I live in the United Kingdom or Spain" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tengo 16 años o más y vivo en el Reino Unido o en España"
           }
         }
       }
@@ -4413,6 +4653,16 @@
         }
       }
     },
+    "Keep routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar rutas"
+          }
+        }
+      }
+    },
     "Kind" : {
       "localizations" : {
         "es" : {
@@ -4439,6 +4689,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Klift puede apuntar tus carreras o planificarlas alrededor del resto de tu entrenamiento."
+          }
+        }
+      }
+    },
+    "Klift can now keep the routes of your runs in your account. A route can show where you live." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora Klift puede guardar en tu cuenta las rutas de tus carreras. Una ruta puede mostrar dónde vives."
+          }
+        }
+      }
+    },
+    "Klift can't see where you are. %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klift no puede ver dónde estás. %@"
           }
         }
       }
@@ -5133,6 +5403,16 @@
         }
       }
     },
+    "Look at the way before you go: the map doesn't know if it is lit, busy or closed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mira el recorrido antes de salir: el mapa no sabe si hay luz, si hay mucha gente o si está cerrado."
+          }
+        }
+      }
+    },
     "Look back" : {
       "localizations" : {
         "es" : {
@@ -5149,6 +5429,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver %@"
+          }
+        }
+      }
+    },
+    "Looking for a loop of about %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando un circuito de unos %@"
           }
         }
       }
@@ -5179,6 +5469,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hombre"
+          }
+        }
+      }
+    },
+    "Map of the route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa de la ruta"
+          }
+        }
+      }
+    },
+    "Map to draw on" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa para dibujar"
           }
         }
       }
@@ -5269,6 +5579,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moverla: %@"
+          }
+        }
+      }
+    },
+    "Move the map to where you want to start." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve el mapa hasta donde quieras salir."
+          }
+        }
+      }
+    },
+    "Move the map under the pin to where you want to start" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve el mapa bajo el marcador hasta donde quieras salir"
           }
         }
       }
@@ -5629,6 +5959,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin material"
+          }
+        }
+      }
+    },
+    "No good loop of about %@ from here. Draw one, or start somewhere else." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay un buen circuito de unos %@ desde aquí. Dibuja uno o sal desde otro sitio."
           }
         }
       }
@@ -6373,6 +6713,16 @@
         }
       }
     },
+    "Open Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
+          }
+        }
+      }
+    },
     "Open notification settings" : {
       "localizations" : {
         "es" : {
@@ -6399,6 +6749,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La abre como rutina nueva"
+          }
+        }
+      }
+    },
+    "Opens it large" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La abre en grande"
           }
         }
       }
@@ -6559,6 +6919,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otros estiramientos"
+          }
+        }
+      }
+    },
+    "Other ways" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras formas"
           }
         }
       }
@@ -6973,6 +7343,16 @@
         }
       }
     },
+    "Read the privacy notice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer el aviso de privacidad"
+          }
+        }
+      }
+    },
     "Read: %@" : {
       "localizations" : {
         "es" : {
@@ -7209,6 +7589,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rondas"
+          }
+        }
+      }
+    },
+    "Route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruta"
+          }
+        }
+      }
+    },
+    "Routes are kept in your account, and can show where you live." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las rutas se guardan en tu cuenta y pueden mostrar dónde vives."
+          }
+        }
+      }
+    },
+    "Routes of your runs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rutas de tus carreras"
           }
         }
       }
@@ -7539,6 +7949,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ves todos los ejercicios y series, en cualquier orden"
+          }
+        }
+      }
+    },
+    "See the route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver la ruta"
           }
         }
       }
@@ -8193,6 +8613,16 @@
         }
       }
     },
+    "Start here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir desde aquí"
+          }
+        }
+      }
+    },
     "Start now" : {
       "localizations" : {
         "es" : {
@@ -8233,12 +8663,32 @@
         }
       }
     },
+    "Start somewhere else" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir desde otro sitio"
+          }
+        }
+      }
+    },
     "Start stretching" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezar estiramientos"
+          }
+        }
+      }
+    },
+    "Start where you are" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir desde donde estás"
           }
         }
       }
@@ -8269,6 +8719,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezó a las %@"
+          }
+        }
+      }
+    },
+    "Starts and ends where you are" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sale y termina donde estás"
+          }
+        }
+      }
+    },
+    "Starts and ends where you chose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sale y termina donde has elegido"
           }
         }
       }
@@ -8319,6 +8789,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paso %lld de %lld"
+          }
+        }
+      }
+    },
+    "Still looking. Apple Maps allows only so many questions a minute." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguimos buscando. Apple Maps solo admite unas cuantas consultas por minuto."
           }
         }
       }
@@ -8423,12 +8903,32 @@
         }
       }
     },
+    "Suggest a route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir una ruta"
+          }
+        }
+      }
+    },
     "Suggest a routine" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sugerir una rutina"
+          }
+        }
+      }
+    },
+    "Suggest one from here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir una desde aquí"
           }
         }
       }
@@ -8493,6 +8993,16 @@
         }
       }
     },
+    "Take it off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitarla"
+          }
+        }
+      }
+    },
     "Tap a plate, or type a weight" : {
       "localizations" : {
         "es" : {
@@ -8529,6 +9039,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un toque para principal, dos para secundario. Hasta 6 de cada."
+          }
+        }
+      }
+    },
+    "Tap the map where you start, and then where you go." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca en el mapa donde sales y después por donde vas."
           }
         }
       }
@@ -8713,6 +9233,36 @@
         }
       }
     },
+    "The route couldn't be loaded." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar la ruta."
+          }
+        }
+      }
+    },
+    "The route couldn't be shown: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido mostrar la ruta: %@"
+          }
+        }
+      }
+    },
+    "The run is saved, but the route of the plan didn't come along." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carrera está guardada, pero no se ha copiado la ruta del plan."
+          }
+        }
+      }
+    },
     "The weeks up to the race" : {
       "localizations" : {
         "es" : {
@@ -8853,6 +9403,16 @@
         }
       }
     },
+    "This isn't medical advice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es un consejo médico."
+          }
+        }
+      }
+    },
     "This one" : {
       "localizations" : {
         "es" : {
@@ -8869,6 +9429,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta competición queda lejos para este plan"
+          }
+        }
+      }
+    },
+    "This route starts %@ km from here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ruta empieza a %@ km de aquí"
           }
         }
       }
@@ -9283,6 +9853,16 @@
         }
       }
     },
+    "Use this route" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar esta ruta"
+          }
+        }
+      }
+    },
     "Use this routine" : {
       "localizations" : {
         "es" : {
@@ -9659,6 +10239,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Cuándo terminó?"
+          }
+        }
+      }
+    },
+    "When the check-in shortens or skips a run, the next long runs grow from what you really run. What you miss is never added to another run." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando el chequeo acorta o salta una carrera, las siguientes tiradas largas crecen a partir de lo que corres de verdad. Lo que no corres nunca se suma a otra carrera."
           }
         }
       }
@@ -10269,6 +10859,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todo el cuerpo en una sesión."
+          }
+        }
+      }
+    },
+    "Zoom in to where you want to start." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca el mapa hasta donde quieras salir."
           }
         }
       }

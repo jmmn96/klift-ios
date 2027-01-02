@@ -224,7 +224,7 @@ public actor API {
         do {
             return try decode(try await write("POST", "planned", body))
         } catch KliftError.notConfirmed {
-            guard let made = try? await self.log().planned.first(where: { !before.contains($0.id) && $0.body == body }) else { throw KliftError.notConfirmed }
+            guard let made = try? await self.log().planned.first(where: { !before.contains($0.id) && $0.body.withoutRoute == body.withoutRoute }) else { throw KliftError.notConfirmed }
             return made
         }
     }
@@ -411,7 +411,7 @@ public actor API {
             return answer.body
         case 401: throw KliftError.notSignedIn
         case 500, 502, 503, 504: throw KliftError.notConfirmed
-        case 409, 422: throw (try? JSONDecoder().decode(Refusal.self, from: answer.body)).map { KliftError.refused(ServerText.refusal($0.detail)) } ?? .server(answer.status)
+        case 403, 409, 422: throw (try? JSONDecoder().decode(Refusal.self, from: answer.body)).map { KliftError.refused(ServerText.refusal($0.detail)) } ?? .server(answer.status)
         default: throw KliftError.server(answer.status)
         }
     }

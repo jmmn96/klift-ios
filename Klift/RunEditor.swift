@@ -6,6 +6,7 @@ struct RunEditor: View {
     @Environment(AppModel.self) private var model
     @State private var isDiscarding = false
     @State private var isDeleting = false
+    @State private var route = RouteEditing()
 
     var body: some View {
         NavigationStack {
@@ -27,12 +28,13 @@ struct RunEditor: View {
                     }
             }
         }
+        .routeSheets($route)
         .interactiveDismissDisabled(model.isBusy || model.runDraft?.isDirty == true)
         .onAppear { model.problem = nil }
     }
 
     private func form(_ draft: RunDraft) -> some View {
-        Form {
+        CardForm {
             if let problem = model.problem { Problem(problem) }
             Section {
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.runDraft?.day = calendarDay($0) }, in: ...Date.now, displayedComponents: .date)
@@ -51,15 +53,16 @@ struct RunEditor: View {
                     }
                 }
             }
-            Section("Optional") {
+            Section(titled: String(localized: "Optional")) {
                 number(String(localized: "Average heart rate"), "150", \.heartRate)
                 number("RPE", "1–10", \.rpe, decimal: true)
-                Picker("How it felt", selection: Binding { draft.feel } set: { model.runDraft?.feel = $0 }) {
+                Picker("How I felt", selection: Binding { draft.feel } set: { model.runDraft?.feel = $0 }) {
                     Text("Not said").tag(RunFeel?.none)
                     ForEach(RunFeel.allCases.reversed()) { Text($0.name).tag(Optional($0)) }
                 }
                 TextField("Notes", text: text(\.notes), axis: .vertical)
             }
+            RunRouteSection(draft: draft, editing: $route)
             if draft.runId != nil {
                 Section {
                     Button("Delete run", role: .destructive) { isDeleting = true }

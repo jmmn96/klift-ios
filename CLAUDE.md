@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075, 0077, 0078 first.
 
 ## Rules
 
@@ -29,6 +29,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes. No "my" on buttons and titles, no wand or sparkles: `LookTests` checks both.
 - The new look (klift ADR 0067): dark is the platform on Today, the bar and the rest on the lock screen (`Color.rubber`, `.mat`); the list of a session and what you read are light (klift ADR 0069), and one set at a time is dark (klift ADR 0072). `Shared/Look.swift` has the grounds, `BigNumber`, `WeekBar` and `ThreeLights`, for the
   app and the widgets. Your colour (`YourColour`, never red) is on the lifter's suit and on days that are done, never on a button. `model.me` has it with your name: only on this phone, never sent.
+- Every screen gets that look from `Page.swift` (#156): `Page` for what you read, with the one thing of the screen on its dark top and rows between thin lines on the sheet; `CardList` and `CardForm` for what asks
+  you something, as cards on the same sheet. All three are a native list inside. Headings are `Section(titled:)` or `Heading`. A new screen uses these, never a bare `List` or `Form`; the older ones move over one by one.
 - `Lifter` is drawn from `LifterData` and says something: bar on the floor = to do, a pull = going on, standing with it = done, hanging = pull-ups or a WOD. Never show it standing with the bar for a free day.
   `ThreeLights` are for a real record only, never as decoration.
 - No brand names for a kind of training, on the screen or in the code (klift ADR 0073, 0075): the app says WOD and Functional fitness, `.wod` and `.functional` in Swift. Only the values in the API keep the old words (`crossfit`, `crossfit_days`, `hyrox`), for installed apps.
@@ -138,7 +140,13 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
 - The check-in ("How are you today?", klift ADR 0038): `CheckIn.swift` decides by fixed rules, and only for today's run. `FeelingReader` is Apple's
   on-device model: it only turns words into the answers one can tap, and the app lists them first. Sleep, answers and words are never stored or
   sent. Its first page is short on purpose: the rest is in "Sleep, gym and time". After a change it stays open and says what it did, with Undo.
+  When it shortens or skips today's run, the runs after it follow (klift ADR 0077): `Log.nextRuns` in `NextRuns.swift`, with the limit for one run of `app/planner.py`. A hard run tomorrow waits for a free day or gets easy,
+  and no run later in the plan grows from one that was missed. Weeks are not cut: the study behind the 10% found no link between their growth and injuries. Never add what was missed to another run, and never change a race or a run with source `self`.
+  Send it with `AppModel.save(_:)`, one run at a time, never with `accept`: that makes all planned runs again. Undo goes back to the plan as it was when you tapped.
   Today asks once: `CheckedIn` keeps the day and the ids of the runs, and nothing else; after that it is "Check in again" in "…". After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
+- Routes of runs (klift ADR 0078): `Routes.swift` and `GPX.swift` in KliftKit; `RouteView`, `RouteDrawView`, `RouteSection` (run editor and Settings), `AppleWalks`, `WhereAmI`. Apple's line, and any distance worked out from it, is never kept or sent:
+  corner points are, and the line is asked again. A suggestion starts where you are or at the pin. `WhereAmI` is only asked to ask from "Suggest a route". `AppleWalks` asks at most 45 a minute, and closing the sheet stops a search.
+  Ask `model.keepingRoute` before a route is kept. Show nothing of routes when `!log.knowsRoutes`. No routes in the widgets, on the lock screen or in what is shared.
 - Apple Health: `Health.swift` reads runs, and other workouts as activities (klift ADR 0070), each only after the user turns it on, and writes nothing. `HealthCard` on Today asks once on each iPhone;
   `readsWorkouts` nil = never asked about the others. `Log.missing` decides what comes in: once, not again after a delete (`deletedHealthRuns` has both), not from a second watch, and not next to the same
   thing typed in or logged as a session (`HealthWorkouts.swift`).

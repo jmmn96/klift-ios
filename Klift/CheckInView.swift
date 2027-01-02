@@ -1,7 +1,7 @@
 import KliftKit
 import SwiftUI
 
-/// How you are today, and what that means for today's run. Fixed rules decide; you accept. What you fill in is not kept. The first page has only what
+/// How you are today, and what that means for today's run and the ones after it. Fixed rules decide; you accept. What you fill in is not kept. The first page has only what
 /// changes most mornings, and the answer; the rest is one tap away (klift-ios #83).
 struct CheckInView: View {
     @Environment(AppModel.self) private var model
@@ -15,7 +15,16 @@ struct CheckInView: View {
     @State private var sleepIsFromHealth = false
     /// What you accepted. The screen stays, says so and can take it back.
     @State private var accepted: RunChange?
+    /// The runs after today change with it, unless you say no (klift ADR 0077).
+    @State private var changesNext = true
+    /// The runs that changed with what you accepted.
+    @State private var next: [NextRun] = []
+    /// The plan as it was before the first try to change it, and the runs that were sent. Undo goes back to this, also when only a part got through.
+    @State private var start: Log?
+    @State private var sent: [PlannedWorkout] = []
     @FocusState private var isTyping: Bool
+    /// The routes that the change took off the runs, for Undo.
+    @State private var lostRoutes: [UUID: RunRoute] = [:]
 
     var body: some View {
         NavigationStack {
@@ -29,7 +38,7 @@ struct CheckInView: View {
     }
 
     private var questions: some View {
-        let advice = log.advice(for: workout, me, now: .now)
+        let advice = log.advice(for: workout, me, now: .now), next = following(advice.change)
         return Form {
             if let problem = model.problem { Problem(problem) }
             Section("Sore legs") {
@@ -58,9 +67,28 @@ struct CheckInView: View {
             } header: {
                 Text("Today: \(workout.body.name)")
             } footer: {
-                Note { Text("Only today's run changes. This isn't medical advice.") }
+                Note { Text(next.isEmpty || !changesNext ? "Only today's run changes. This isn't medical advice." : "This isn't medical advice.") }
             }
             .listRowSeparator(.hidden)
+            if !next.isEmpty {
+                Section("After today") {
+                    Toggle("Change the next runs too", isOn: $changesNext)
+                    if changesNext { ForEach(next) { InfoRow(title: $0.before.body.name, detail: result($0)) } }
+                }
+            }
+        }
+    }
+
+    private func following(_ change: RunChange) -> [NextRun] { (start ?? log).nextRuns(after: change, of: workout, me, now: .now) }
+
+    /// "Tomorrow: 16 km instead"
+    private func result(_ run: NextRun) -> String {
+        let day = nearDay(run.before.body.plannedOn), from = day.firstUppercased
+        return switch run.change {
+        case .move(let to): String(localized: "\(from): moved to \(nearDay(to))")
+        case .easier(let metres): String(localized: "\(from): easy run of \(kilometres(metres)) instead")
+        case .shorter(let metres): String(localized: "\(from): \(kilometres(metres)) instead")
+        case .keep, .rest: from
         }
     }
 
@@ -112,12 +140,24 @@ struct CheckInView: View {
 
     private func done(_ change: RunChange) -> some View {
         VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: symbol(change)).font(.system(size: 44, weight: .semibold)).accessibilityHidden(true)
-            Text(result(change).title).font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
-            Text(result(change).detail).foregroundStyle(Color.quiet)
-            if let problem = model.problem { Problem(problem) }
-            Spacer()
+            ScrollView { // a plan up to a race can have many
+                VStack(spacing: 16) {
+                    Image(systemName: symbol(change)).font(.system(size: 44, weight: .semibold)).accessibilityHidden(true)
+                    Text(result(change).title).font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
+                    Text(result(change).detail).foregroundStyle(Color.quiet)
+                    if let problem = model.problem { Problem(problem) }
+                    if !next.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("After today").font(.headline).accessibilityAddTraits(.isHeader)
+                            ForEach(next) { InfoRow(title: $0.before.body.name, detail: result($0)) }
+                        }
+                        .padding(.top, 8)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
             Button { dismiss() } label: { Text("Done").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40) }.mainAction()
             Button { Task { await undo() } } label: { Text("Undo").frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
         }
@@ -205,18 +245,46 @@ struct CheckInView: View {
 
     private func accept(_ change: RunChange) async {
         if change == .keep {
+            if start != nil { guard await putBack() else { return } } // a part of an earlier try can be there
             model.checkedIn.add(workout)
             return dismiss()
         }
-        guard await model.save(workout.body.after(change), id: workout.id) else { return }
+        let next = changesNext ? following(change) : []
+        start = start ?? log
+        // what an earlier try changed, and this one doesn't, goes back to how it was
+        let after = Dictionary(uniqueKeysWithValues: next.map { ($0.id, $0.after) }), known = Set(sent.map(\.id))
+        sent += next.map(\.before).filter { !known.contains($0.id) }
+        var plans = [(id: workout.id, body: workout.body.after(change))]
+        for run in sent { plans.append((id: run.id, body: after[run.id] ?? asItWas(run))) }
+        for (i, run) in zip(plans.indices, [workout] + sent) {
+            // asked before anything is saved. A second try keeps what the first one got: the server may have dropped it by then
+            if lostRoutes[run.id] == nil { lostRoutes[run.id] = await model.routeLost(run, changedTo: plans[i].body) }
+            // and it can leave this run as far and of the same kind, moved or skipped: then it has its route again
+            if plans[i].body.distanceM == run.body.distanceM, plans[i].body.runKind == run.body.runKind { plans[i].body.route = lostRoutes[run.id] }
+        }
+        guard await model.save(plans) else { return }
         model.checkedIn.add(workout)
-        accepted = change
+        (accepted, self.next) = (change, next)
     }
 
     private func undo() async {
-        guard await model.save(workout.body, id: workout.id) else { return }
+        guard await putBack() else { return }
         model.checkedIn.remove(workout)
-        accepted = nil
+        (accepted, next) = (nil, [])
+    }
+
+    /// Today's run and the others, as they were.
+    private func putBack() async -> Bool {
+        guard await model.save(([workout] + sent).map { (id: $0.id, body: asItWas($0)) }) else { return false }
+        (sent, start, lostRoutes) = ([], nil, [:])
+        return true
+    }
+
+    /// The run before the check-in, with the route it lost.
+    private func asItWas(_ run: PlannedWorkout) -> PlannedBody {
+        var body = run.body
+        body.route = lostRoutes[run.id]
+        return body
     }
 }
 

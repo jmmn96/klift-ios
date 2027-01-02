@@ -5,7 +5,7 @@ import SwiftUI
 extension Color {
     /// The sheet under the platform, where you read (klift ADR 0067).
     static let chalk = Color(light: 0xecece8, dark: 0x24272d)
-    fileprivate static let card = Color(light: 0xffffff, dark: 0x30343c)
+    static let card = Color(light: 0xffffff, dark: 0x30343c)
 }
 
 extension Font {

@@ -21,7 +21,7 @@ CATALOGS = {
     "infoplist": "Klift/InfoPlist.xcstrings",
 }
 TARGETS = {"Klift.build": "app", "KliftWidgets.build": "widgets", "KliftKit.build": "kit"}
-INFOPLIST = ["NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"]
+INFOPLIST = ["NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription", "NSLocationWhenInUseUsageDescription"]
 SPECIFIER = re.compile(r"%(?:(\d+)\$)?([-+#0]*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z)?[@diuxXfFeEgGcs]|%)")
 
 

@@ -98,15 +98,15 @@ struct SessionView: View {
     }
 
     private func closed(_ session: TrainingSession, _ entries: [Entry], _ results: [WodResult]) -> some View {
-        List {
+        let summary = model.log.flatMap { SessionSummary(id, in: $0) }
+        return Page(isTitleInTop: true) {
             Section {
-                Text(session.when)
                 UnsentNote(session: id)
                 if !session.notes.isEmpty { Text(session.notes).foregroundStyle(Color.quiet) }
                 if let problem = model.problem, model.draft == nil { Problem(problem) }
             }
-            if !entries.isEmpty { Section("Lifts") { ForEach(entries) { DoneLift(entry: $0) } } }
-            if !results.isEmpty { Section("WODs") { ForEach(results) { DoneWod(result: $0) } } }
+            if !entries.isEmpty { Section(titled: String(localized: "Lifts")) { ForEach(entries) { DoneLift(entry: $0) } } }
+            if !results.isEmpty { Section(titled: String(localized: "WODs")) { ForEach(results) { DoneWod(result: $0) } } }
             let isNew = model.log?.canBecomeRoutine(id) == true
             if !entries.isEmpty || isNew {
                 Section {
@@ -117,6 +117,14 @@ struct SessionView: View {
             Section {
                 Button("Add lift", systemImage: "plus") { model.addPastLift(to: id) }.fontWeight(.semibold)
                 Button("Add WOD", systemImage: "plus") { model.wodDraft = WodDraft(session: session, today: calendarDay(.now)) }.fontWeight(.semibold)
+            }
+        } top: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(session.name).font(.system(.largeTitle, weight: .bold).width(.condensed)).accessibilityAddTraits(.isHeader)
+                Text(session.when).foregroundStyle(Color.quietOnDark)
+                if let summary {
+                    Figures(items: [("Lifts", summary.lifts), ("Sets", summary.sets), ("WODs", summary.wods)].filter { $0.1 > 0 }.map { ($0.0, "\($0.1)") }).padding(.top, 10)
+                }
             }
         }
     }
@@ -176,16 +184,16 @@ struct SessionForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 if let problem = model.problem { Problem(problem) }
                 TextField("Name (optional)", text: $name)
                 DatePicker("Date", selection: $day, displayedComponents: .date)
                 if session != nil {
-                    Section("Times") {
+                    Section(titled: String(localized: "Times")) {
                         time(String(localized: "Started"), $start)
                         time(String(localized: "Finished"), $end)
                     }
-                    Section("Notes") { TextField("Optional", text: $notes, axis: .vertical) }
+                    Section(titled: String(localized: "Notes")) { TextField("Optional", text: $notes, axis: .vertical) }
                 }
             }
             .navigationTitle(session == nil ? "Add a past session" : "Edit session")

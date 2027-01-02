@@ -65,7 +65,7 @@ public struct RacePredictions: Decodable, Equatable, Sendable {
     }
 }
 
-/// How a run felt (klift ADR 0074).
+/// How you felt in a run (klift ADR 0074).
 public enum RunFeel: Int, Codable, CaseIterable, Identifiable, Sendable {
     case veryWeak = 1, weak, normal, strong, veryStrong
     public var id: Int { rawValue }

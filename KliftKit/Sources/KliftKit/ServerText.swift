@@ -69,6 +69,11 @@ public enum ServerText {
         "This goal needs one number of cm, without sides": "Este objetivo necesita una sola cifra en cm, sin lados",
         "Say first how many times a week you want to run": "Primero di cuántas veces por semana quieres correr",
         "Start the plan within 60 days of today": "El plan tiene que empezar en los próximos 60 días",
+        // `app/consent.py`
+        "Read the privacy notice and agree to it before Klift stores anything. Klift asks when you open it. If your app doesn't ask, update it or open Klift in the browser.":
+            "Lee el aviso de privacidad y acéptalo antes de que Klift guarde nada. Klift te lo pide al abrirlo. Si tu app no lo pide, actualízala o abre Klift en el navegador.",
+        "Read the new privacy notice and agree to it before Klift keeps a route: a route can show where you live. Klift asks when you add one. If your app doesn't ask, update it or open Klift in the browser.":
+            "Lee el nuevo aviso de privacidad y acéptalo antes de que Klift guarde una ruta: una ruta puede mostrar dónde vives. Klift te lo pide al añadir una. Si tu app no lo pide, actualízala o abre Klift en el navegador.",
     ]
 
     /// What `app/limits.py` counts.

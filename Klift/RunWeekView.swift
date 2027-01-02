@@ -205,6 +205,7 @@ private struct PlannedRunCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 RunPlanMenu(workout: workout).padding(.top, -10).padding(.trailing, -12)
             }
+            RouteChip(workout: workout)
             let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))
             layout {
                 if !parts.isEmpty {

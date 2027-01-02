@@ -8,14 +8,11 @@ struct ProgressTab: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        List {
+        let hasTotal = model.log?.olympic.contains { $0.best != nil } == true
+        Page(isTitleInTop: !hasTotal) {
             if let log = model.log {
                 if log.bests.isEmpty, log.results.isEmpty, log.runs.isEmpty, log.bodyweight.isEmpty, stretchGoal(log) == nil {
                     ContentUnavailableView("Nothing to compare yet", systemImage: "chart.line.uptrend.xyaxis", description: Text("Log a lift on Today. Your records show up here."))
-                        .listRowBackground(Color.clear)
-                }
-                if log.olympic.contains(where: { $0.best != nil }) {
-                    Section { TotalBoard(lifts: log.olympic) }.listRowBackground(Color.rubber)
                 }
                 lifts(log)
                 muscles(log)
@@ -23,9 +20,9 @@ struct ProgressTab: View {
                 weight(log)
                 if log.showsRuns { running(log) }
             }
+        } top: {
+            if hasTotal, let log = model.log { TotalBoard(lifts: log.olympic) } else { Text("Progress").font(.system(.largeTitle, weight: .bold).width(.condensed)).accessibilityAddTraits(.isHeader) }
         }
-        .listSectionSpacing(20)
-        .contentMargins(.top, 4, for: .scrollContent)
         .navigationTitle("Progress")
     }
 
@@ -36,14 +33,14 @@ struct ProgressTab: View {
                 ForEach(all.prefix(5)) { LiftProgressRow(exercise: $0, log: log) }
                 NavigationLink(value: Route.allRecords) { Text(all.count > 5 ? "All \(all.count) lifts, and WODs" : "All records, and WODs") }
             } header: {
-                Text("Records")
+                Heading(String(localized: "Records"))
             }
         }
     }
 
     private func muscles(_ log: Log) -> some View {
         let work = MuscleWork(log, days: 7, until: .now), worked = work.sets.count { $0.value > 0 }
-        return Section("Muscles") {
+        return Section(titled: String(localized: "Muscles")) {
             NavigationLink(value: Route.muscles) {
                 let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 20))
                 layout {
@@ -69,7 +66,7 @@ struct ProgressTab: View {
     @ViewBuilder private func stretching(_ log: Log) -> some View {
         if let goal = stretchGoal(log) {
             let progress = StretchProgress(log, goal: goal, now: model.now)
-            Section("Stretching") {
+            Section(titled: String(localized: "Stretching")) {
                 NavigationLink(value: Route.stretching) {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -90,7 +87,7 @@ struct ProgressTab: View {
 
     private func weight(_ log: Log) -> some View {
         let trend = WeightTrend(log.bodyweight)
-        return Section("Body weight") {
+        return Section(titled: String(localized: "Body weight")) {
             NavigationLink(value: Route.weight) {
                 if let last = trend.points.last {
                     HStack(spacing: 12) {
@@ -135,7 +132,7 @@ struct ProgressTab: View {
                 .font(.footnote).foregroundStyle(Color.quiet).accessibilityHidden(true)
             }
         } header: {
-            Text("Running, km a week")
+            Heading(String(localized: "Running, km a week"))
         }
     }
 }
@@ -178,9 +175,7 @@ struct TotalBoard: View {
             .buttonStyle(.plain)
             .navigationLinkIndicatorVisibility(.hidden)
         }
-        .foregroundStyle(.white)
-        .padding(.vertical, 8)
-        .environment(\.colorScheme, .dark)
+        .padding(.top, 8)
     }
 }
 
@@ -192,14 +187,18 @@ struct LiftProgressRow: View {
 
     var body: some View {
         let bests = log.bests[exercise.id], top = bests?.heaviest
+        // The weight goes under the name with large text, or it is cut off
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
         NavigationLink(value: Route.records(exercise.id)) {
-            HStack(spacing: 12) {
+            layout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.shownName)
                     Text(log.recordChange(of: exercise.id, now: .now)?.text ?? top.map { dayText($0.performedOn) } ?? String(localized: "Bodyweight")).font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet)
                 }
-                Spacer(minLength: 0)
-                if !textSize.isAccessibilitySize { Trend(values: Array(log.topWeights(exercise.id).suffix(12))).frame(width: 64, height: 30) }
+                if !textSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                    Trend(values: Array(log.topWeights(exercise.id).suffix(12))).frame(width: 64, height: 30)
+                }
                 board(top.map { exercise.text($0.weightKg, $0.reps) } ?? exercise.count(bests?.bestRepsBodyweight ?? 0)).lineLimit(1)
             }
             .accessibilityElement(children: .combine)

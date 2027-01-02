@@ -8,22 +8,18 @@ struct RecordsView: View {
     @State private var isShowingWods = false
 
     var body: some View {
-        List {
-            Section {
-                Picker("Records", selection: $isShowingWods) {
-                    Text("Lifts").tag(false)
-                    Text("WODs").tag(true)
-                }
-                .pickerStyle(.segmented)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+        Page {
             if let log = model.log {
                 if isShowingWods { wods(log) } else { lifts(log) }
             }
+        } top: {
+            Picker("Records", selection: $isShowingWods) {
+                Text("Lifts").tag(false)
+                Text("WODs").tag(true)
+            }
+            .pickerStyle(.segmented)
         }
         .navigationTitle("Records")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func lifts(_ log: Log) -> some View {
@@ -63,8 +59,7 @@ struct LiftRecordsView: View {
     var body: some View {
         if let log = model.log, let exercise = log.exercise(id) {
             let tops = records?.sessions.filter { $0.topWeightKg > 0 } ?? [], work = log.work(of: id, now: .now)
-            List {
-                Section { best(exercise, log.bests[id]) }.listRowBackground(Color.rubber)
+            Page {
                 if !tops.isEmpty { topSets(tops, log.recordChange(of: id, now: .now)) } else if let problem { Section { Problem(problem) } }
                 if work.weeks.contains(where: { $0.kg > 0 }) { self.work(work) }
                 if let last = log.lastTime(id) { lastTime(last) }
@@ -73,10 +68,10 @@ struct LiftRecordsView: View {
                     if exercise.step != nil, !exercise.timed { NavigationLink("Percentages", value: Route.percentages(id)) }
                     NavigationLink("How it's done", value: Route.exercise(id))
                 }
+            } top: {
+                best(exercise, log.bests[id])
             }
-            .listSectionSpacing(20)
             .navigationTitle(exercise.shownName)
-            .navigationBarTitleDisplayMode(.inline)
             .task {
                 do { records = try await model.records(id) } catch { problem = error.localizedDescription }
             }
@@ -101,9 +96,6 @@ struct LiftRecordsView: View {
                 Text("They start with the first working set you log.").font(.subheadline).foregroundStyle(Color.quiet)
             }
         }
-        .foregroundStyle(.white)
-        .padding(.vertical, 8)
-        .environment(\.colorScheme, .dark)
     }
 
     private func topSets(_ tops: [ExerciseRecords.Top], _ change: RecordChange?) -> some View {
@@ -130,7 +122,7 @@ struct LiftRecordsView: View {
             }
             .font(.footnote).foregroundStyle(Color.quiet).padding(.trailing, 40).accessibilityHidden(true)
         } header: {
-            Text("Top set of each session")
+            Heading(String(localized: "Top set of each session"))
         } footer: {
             Note { Text([change?.text, counted(tops.count, .session)].compactMap(\.self).joined(separator: " · ")) }
         }
@@ -160,7 +152,7 @@ struct LiftRecordsView: View {
             }
             .accessibilityElement(children: .combine)
         } header: {
-            Text("Work per week")
+            Heading(String(localized: "Work per week"))
         } footer: {
             Note { Text("Weight × reps, without warm-ups") }
         }
@@ -169,7 +161,7 @@ struct LiftRecordsView: View {
     private func kilos(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0))) }
 
     private func lastTime(_ last: Entry) -> some View {
-        Section("Last time, \(dayText(last.performedOn))") {
+        Section(titled: String(localized: "Last time, \(dayText(last.performedOn))")) {
             LazyVGrid(columns: SetCell.columns(last.sets.count), spacing: 6) {
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in
                     SetCell(weight: set.weightKg, reps: last.exercise.times(set.reps), isWarmup: set.isWarmup)
@@ -192,8 +184,8 @@ struct BestByRepsView: View {
     var body: some View {
         if let log = model.log, let exercise = log.exercise(id) {
             let bests = log.bests[id]?.repMaxes ?? []
-            List {
-                Section {
+            Page {
+                Section(titled: exercise.shownName) {
                     ForEach(bests, id: \.reps) { best in
                         HStack {
                             InfoRow(title: exercise.timed ? exercise.count(best.reps) : counted(best.reps, .rep), detail: dayText(best.performedOn) + (best.rpe.map { " · RPE \(shown($0))" } ?? ""))
@@ -202,12 +194,9 @@ struct BestByRepsView: View {
                         }
                     }
                     if bests.isEmpty { Text("No weighted working sets yet").foregroundStyle(Color.quiet) }
-                } header: {
-                    Text(exercise.shownName)
                 }
             }
             .navigationTitle("Best weight by \(exercise.countName)")
-            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
@@ -222,15 +211,14 @@ struct PercentagesView: View {
 
     var body: some View {
         if let log = model.log, let exercise = log.exercise(id) {
-            List { percentages(exercise) }
+            CardList { percentages(exercise) }
                 .navigationTitle("Percentages")
-                .navigationBarTitleDisplayMode(.inline)
                 .onAppear { if base.isEmpty, let single = log.bests[id]?.repMaxes.first(where: { $0.reps == 1 }) { base = plain(single.weightKg) } } // data
         }
     }
 
     private func percentages(_ exercise: Exercise) -> some View {
-        Section(exercise.shownName) {
+        Section(titled: exercise.shownName) {
             LabeledContent("Base kg") { TextField("Weight", text: $base.number).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
             Picker("Round to", selection: $round) { ForEach([0.5, 1, 2.5], id: \.self) { Text("\(shown($0)) kg").tag($0) } }
             if let base = parseNumber(base), base > 0 {

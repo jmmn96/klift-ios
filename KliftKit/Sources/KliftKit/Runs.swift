@@ -55,6 +55,8 @@ public struct Run: Codable, Identifiable, Equatable, Sendable {
     public let source: String
     public let externalId: String?
     public let createdAt: Date
+    /// The points are not in the log: `API.route(of:)`. Nil from a server that doesn't know routes.
+    public let hasRoute: Bool?
 
     /// Its race, or what kind of run it was.
     public var name: String { title.flatMap { $0.isEmpty ? nil : $0 } ?? kind.name }
@@ -87,6 +89,8 @@ public struct RunBody: Encodable, Equatable, Sendable {
     public var notes = ""
     public var source: String?
     public var externalId: String?
+    /// Nil leaves it as it is on the server, `RunRoute.takenOff` removes it.
+    public var route: RunRoute?
 }
 
 /// The run being typed or changed. Numbers stay text, as typed. It is kept on the phone until it is saved or thrown away.
@@ -104,6 +108,12 @@ public struct RunDraft: Codable, Equatable, Sendable {
     public var raceKey: String?
     /// Optional for the same reason as the name of a race.
     public var feel: RunFeel?
+    /// Set to give it a route or take it off. Nil leaves what the server has. Optional for the same reason too.
+    public var route: RunRoute?
+    /// The one that came along from the planned run: that is no change of yours.
+    private var broughtRoute: RunRoute?
+    public var hasBrought: Bool { broughtRoute != nil }
+    public mutating func bring(_ route: RunRoute) { (self.route, broughtRoute) = (route, route) }
     private var ascentM: Int?
     private var startedAt: Date?
     private var startedOn: String?
@@ -140,7 +150,7 @@ public struct RunDraft: Codable, Equatable, Sendable {
         feel = run.felt
     }
 
-    public var isDirty: Bool { runId != nil || feel != nil || !(hours + minutes + seconds + heartRate + rpe + notes + (plannedId == nil ? distance + title : "")).trimmed.isEmpty }
+    public var isDirty: Bool { runId != nil || feel != nil || (route != nil && route != broughtRoute) || !(hours + minutes + seconds + heartRate + rpe + notes + (plannedId == nil ? distance + title : "")).trimmed.isEmpty }
 
     func body() throws -> RunBody {
         func whole(_ text: String, _ most: Double, _ problem: String) throws -> Int {
@@ -159,7 +169,7 @@ public struct RunDraft: Codable, Equatable, Sendable {
         if name.unicodeScalars.count > 120 { throw DraftProblem(message: tr("Use a shorter name for the race")) }
         // a run moved to another day has no start time that fits
         return RunBody(performedOn: day, startedAt: day == startedOn ? startedAt : nil, distanceM: Int((km * 1000).rounded()), durationS: time, kind: kind,
-                       ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, feel: feel?.rawValue ?? 0, title: name, raceKey: kind == .race ? raceKey : nil, notes: notes.trimmed)
+                       ascentM: ascentM, avgHr: heart == 0 ? nil : heart, rpe: effort, feel: feel?.rawValue ?? 0, title: name, raceKey: kind == .race ? raceKey : nil, notes: notes.trimmed, route: route)
     }
 }
 
