@@ -23,6 +23,8 @@ struct CheckInView: View {
     @State private var start: Log?
     @State private var sent: [PlannedWorkout] = []
     @FocusState private var isTyping: Bool
+    /// The routes that the change took off the runs, for Undo.
+    @State private var lostRoutes: [UUID: RunRoute] = [:]
 
     var body: some View {
         NavigationStack {
@@ -253,7 +255,13 @@ struct CheckInView: View {
         let after = Dictionary(uniqueKeysWithValues: next.map { ($0.id, $0.after) }), known = Set(sent.map(\.id))
         sent += next.map(\.before).filter { !known.contains($0.id) }
         var plans = [(id: workout.id, body: workout.body.after(change))]
-        for run in sent { plans.append((id: run.id, body: after[run.id] ?? run.body)) }
+        for run in sent { plans.append((id: run.id, body: after[run.id] ?? asItWas(run))) }
+        for (i, run) in zip(plans.indices, [workout] + sent) {
+            // asked before anything is saved. A second try keeps what the first one got: the server may have dropped it by then
+            if lostRoutes[run.id] == nil { lostRoutes[run.id] = await model.routeLost(run, changedTo: plans[i].body) }
+            // and it can leave this run as far and of the same kind, moved or skipped: then it has its route again
+            if plans[i].body.distanceM == run.body.distanceM, plans[i].body.runKind == run.body.runKind { plans[i].body.route = lostRoutes[run.id] }
+        }
         guard await model.save(plans) else { return }
         model.checkedIn.add(workout)
         (accepted, self.next) = (change, next)
@@ -267,9 +275,16 @@ struct CheckInView: View {
 
     /// Today's run and the others, as they were.
     private func putBack() async -> Bool {
-        guard await model.save(([workout] + sent).map { (id: $0.id, body: $0.body) }) else { return false }
-        (sent, start) = ([], nil)
+        guard await model.save(([workout] + sent).map { (id: $0.id, body: asItWas($0)) }) else { return false }
+        (sent, start, lostRoutes) = ([], nil, [:])
         return true
+    }
+
+    /// The run before the check-in, with the route it lost.
+    private func asItWas(_ run: PlannedWorkout) -> PlannedBody {
+        var body = run.body
+        body.route = lostRoutes[run.id]
+        return body
     }
 }
 

@@ -346,7 +346,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Klift reads your runs and, if you turn it on, your other workouts, so you don't have to type them. If you turn it on, it also reads your sleep, to fit today's run to how you are. It writes nothing to Apple Health.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Klift reads your runs and, if you turn it on, your other workouts, so you don't have to type them. If you turn it on, it also reads your sleep, to fit today's run to how you are. If you turn it on, it reads the routes of your runs and keeps them in your account. It writes nothing to Apple Health.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Klift starts the routes it suggests where you are. Your location goes to Apple Maps to make the route.";
 				INFOPLIST_KEY_CFBundleDisplayName = Klift;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -374,7 +375,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Klift reads your runs and, if you turn it on, your other workouts, so you don't have to type them. If you turn it on, it also reads your sleep, to fit today's run to how you are. It writes nothing to Apple Health.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Klift reads your runs and, if you turn it on, your other workouts, so you don't have to type them. If you turn it on, it also reads your sleep, to fit today's run to how you are. If you turn it on, it reads the routes of your runs and keeps them in your account. It writes nothing to Apple Health.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Klift starts the routes it suggests where you are. Your location goes to Apple Maps to make the route.";
 				INFOPLIST_KEY_CFBundleDisplayName = Klift;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

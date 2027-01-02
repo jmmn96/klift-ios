@@ -1,7 +1,7 @@
 # Klift for iPhone: context for Claude
 
 The SwiftUI app for Klift. The API, the web app, AWS and all decision records (ADRs) live in the
-`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075, 0077 first.
+`klift` repo, normally checked out next to this one at `../klift`. Read its ADR 0026, 0029 to 0035, 0037, 0042, 0044, 0046, 0047, 0048, 0050, 0051, 0053 to 0070, 0073 to 0075, 0077, 0078 first.
 
 ## Rules
 
@@ -144,6 +144,9 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   and no run later in the plan grows from one that was missed. Weeks are not cut: the study behind the 10% found no link between their growth and injuries. Never add what was missed to another run, and never change a race or a run with source `self`.
   Send it with `AppModel.save(_:)`, one run at a time, never with `accept`: that makes all planned runs again. Undo goes back to the plan as it was when you tapped.
   Today asks once: `CheckedIn` keeps the day and the ids of the runs, and nothing else; after that it is "Check in again" in "…". After a change to its questions, run `Scripts/feelings.swift` on a Mac with Apple Intelligence.
+- Routes of runs (klift ADR 0078): `Routes.swift` and `GPX.swift` in KliftKit; `RouteView`, `RouteDrawView`, `RouteSection` (run editor and Settings), `AppleWalks`, `WhereAmI`. Apple's line, and any distance worked out from it, is never kept or sent:
+  corner points are, and the line is asked again. A suggestion starts where you are or at the pin. `WhereAmI` is only asked to ask from "Suggest a route". `AppleWalks` asks at most 45 a minute, and closing the sheet stops a search.
+  Ask `model.keepingRoute` before a route is kept. Show nothing of routes when `!log.knowsRoutes`. No routes in the widgets, on the lock screen or in what is shared.
 - Apple Health: `Health.swift` reads runs, and other workouts as activities (klift ADR 0070), each only after the user turns it on, and writes nothing. `HealthCard` on Today asks once on each iPhone;
   `readsWorkouts` nil = never asked about the others. `Log.missing` decides what comes in: once, not again after a delete (`deletedHealthRuns` has both), not from a second watch, and not next to the same
   thing typed in or logged as a session (`HealthWorkouts.swift`).

@@ -191,6 +191,8 @@ public struct Log: Codable, Equatable, Sendable {
     public internal(set) var gymWeek: [GymDay]?
     /// The goal and what was measured (klift ADR 0068). Nil from a server or a copy that doesn't know them.
     public internal(set) var stretching: Stretching?
+    /// The privacy notice and you. Nil from an older copy. Set it to what `API.agree` answers.
+    public var consent: Consent?
 
     public func exercise(_ id: Int) -> Exercise? { exercises.first { $0.id == id } }
     public func wod(_ id: Int) -> Wod? { wods.first { $0.id == id } }

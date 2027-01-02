@@ -49,6 +49,7 @@ struct PlanOptions: View {
 
     var body: some View {
         if let onCheckIn, model.checkedIn.has(workout) { Button("Check in again", systemImage: "heart.text.square", action: onCheckIn) }
+        RouteMenuItem(workout: workout)
         if workout.body.kind != .run { Button("Done", systemImage: "checkmark") { Task { await model.mark(workout, "done") } } }
         if let log = model.log, workout.body.status == "planned" {
             Menu("Move to another day", systemImage: "calendar") {
