@@ -11,9 +11,11 @@ extension TrainingWeek.Day {
     }
 }
 
+/// A day of the month in the Calendar, on the dark top.
 struct DayDot: View {
     @ScaledMetric(relativeTo: .callout) private var size = 38.0
     let day: TrainingWeek.Day
+    let yours: YourColour
     /// The letter of the weekday above it. A month has them once, at the top.
     var showsWeekday = true
 
@@ -24,10 +26,10 @@ struct DayDot: View {
             if showsWeekday { WeekdayLetter(date: date, isToday: isToday) }
             Text(date.formatted(.dateTime.day()))
                 .font(.callout.weight(day.isTrained || isToday ? .semibold : .regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                .foregroundStyle(day.isTrained ? AnyShapeStyle(Color.onAccent) : isToday || isPlanned ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet))
+                .foregroundStyle(day.isTrained ? AnyShapeStyle(yours.ink) : isToday || isPlanned ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.quiet))
                 .frame(width: min(size, 44), height: min(size, 44)) // seven of them fit the narrowest iPhone
-                .background { if day.isTrained { Circle().fill(Color.accentColor) } else if isToday { Circle().fill(Color.kliftRed.opacity(0.16)) } }
-                .overlay { if isPlanned, !isToday { Circle().strokeBorder(.secondary, lineWidth: 1.5) } }
+                .background { if day.isTrained { Circle().fill(yours.color) } else if isToday { Circle().fill(Color.kliftRed.opacity(0.16)) } }
+                .overlay { if isPlanned, !isToday { Circle().strokeBorder(Color.quiet, lineWidth: 1.5) } }
                 .overlay { if isToday { Circle().strokeBorder(Color.kliftRed, lineWidth: 3).padding(day.isTrained ? -5 : 0) } }
             HStack(spacing: 1) { ForEach(symbols, id: \.self) { Image(systemName: $0) } }
                 .font(.system(size: 11)).foregroundStyle(Color.quiet).frame(height: 13)

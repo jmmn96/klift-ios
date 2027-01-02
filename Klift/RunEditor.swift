@@ -32,7 +32,7 @@ struct RunEditor: View {
     }
 
     private func form(_ draft: RunDraft) -> some View {
-        Form {
+        CardForm {
             if let problem = model.problem { Problem(problem) }
             Section {
                 DatePicker("Date", selection: Binding { calendarDate(draft.day) ?? .now } set: { model.runDraft?.day = calendarDay($0) }, in: ...Date.now, displayedComponents: .date)
@@ -51,10 +51,10 @@ struct RunEditor: View {
                     }
                 }
             }
-            Section("Optional") {
+            Section(titled: "Optional") {
                 number("Average heart rate", "150", \.heartRate)
                 number("RPE", "1–10", \.rpe, decimal: true)
-                Picker("How it felt", selection: Binding { draft.feel } set: { model.runDraft?.feel = $0 }) {
+                Picker("How I felt", selection: Binding { draft.feel } set: { model.runDraft?.feel = $0 }) {
                     Text("Not said").tag(RunFeel?.none)
                     ForEach(RunFeel.allCases.reversed()) { Text($0.name).tag(Optional($0)) }
                 }
