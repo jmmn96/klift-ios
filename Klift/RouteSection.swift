@@ -29,7 +29,7 @@ struct RunRouteSection: View {
 
     var body: some View {
         if model.log?.knowsRoutes == true {
-            Section("Route") {
+            Section(titled: "Route") {
                 if route != nil || hasKept {
                     if line.count > 1 {
                         Button { editing.step = .large(line) } label: { RouteMap(line: line, isLive: false).frame(height: 160).clipShape(.rect(cornerRadius: 10)).allowsHitTesting(false) }

@@ -69,7 +69,7 @@ private struct AgreeToRoutesView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 if let problem = model.problem { Problem(problem) }
                 Section {
                     Text("Klift can now keep the routes of your runs in your account. A route can show where you live.")
