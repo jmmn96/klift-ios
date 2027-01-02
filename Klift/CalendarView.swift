@@ -10,13 +10,16 @@ struct CalendarView: View {
 
     private var month: Int { model.calendar.month }
     private var picked: String? { model.calendar.day }
+    private var isSearching: Bool { !filter.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         ScrollViewReader { scroll in
-            List {
+            Page {
                 if let log = model.log {
-                    if filter.trimmingCharacters(in: .whitespaces).isEmpty { calendar(log) } else { FoundTraining(log: log, filter: filter) }
+                    if isSearching { FoundTraining(log: log, filter: filter) } else { calendar(log) }
                 }
+            } top: {
+                if let log = model.log, !isSearching { MonthGrid(month: TrainingMonth(log, month: month, now: .now), spot: Bindable(model).calendar, range: log.months(now: .now), yours: model.me.colour) }
             }
             // On a small screen the day you tap is under the tab bar: bring it in view. Where it is in view already, nothing moves
             .task(id: model.calendar) {
@@ -26,12 +29,9 @@ struct CalendarView: View {
                 withAnimation { scroll.scrollTo(row) }
             }
         }
-        .listSectionSpacing(20)
         .searchable(text: $filter, prompt: "Find a lift, WOD, run or session")
         .autocorrectionDisabled()
         .navigationTitle("Calendar")
-        .navigationBarTitleDisplayMode(.inline) // room for the day you tap, right under the month
-        .contentMargins(.top, 8, for: .scrollContent)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Menu("Add", systemImage: "plus") {
@@ -50,9 +50,8 @@ struct CalendarView: View {
 
     @ViewBuilder private func calendar(_ log: Log) -> some View {
         let shown = TrainingMonth(log, month: month, now: .now), days = shown.weeks.flatMap(\.days)
-        Section { MonthGrid(month: shown, spot: Bindable(model).calendar, range: log.months(now: .now)) }
         if let picked, let day = days.first(where: { $0.day == picked }) {
-            Section(dayText(day.day)) {
+            Section(titled: dayText(day.day)) {
                 TrainingRows(day: day, log: log)
                 // Not only in the menu of the row: this is what people open a gym day for
                 ForEach(day.planned.filter { $0.body.kind == .gym }) { gym in
@@ -88,7 +87,7 @@ struct CalendarView: View {
             ForEach(plans) { PlannedRow(workout: $0, log: log, day: dayText($0.body.plannedOn)) }
             PlanningRows(log: log, isEmpty: plans.isEmpty)
         } header: {
-            ComingUpHeader(log: log, onAdd: { isPlanning = true }) { model.calendarPath.append($0) }
+            Heading { ComingUpHeader(log: log, onAdd: { isPlanning = true }) { model.calendarPath.append($0) } }
         }
     }
 
@@ -99,7 +98,7 @@ struct CalendarView: View {
             Section {
                 ForEach(week.days.filter(\.hasLog).reversed()) { TrainingRows(day: $0, log: log, showsPlans: false, showsDay: true) }
             } header: {
-                Button { model.calendarPath.append(.week(number)) } label: {
+                Heading { Button { model.calendarPath.append(.week(number)) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(number == 0 ? "This week" : number == -1 ? "Last week" : "\(shortDay(week.days[0].day)) – \(shortDay(week.days[6].day))")
                         Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Color.quiet)
@@ -109,7 +108,7 @@ struct CalendarView: View {
                     .frame(minHeight: 44).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Details of the week of \(shortDay(week.days[0].day)): \(totals(week))")
+                .accessibilityLabel("Details of the week of \(shortDay(week.days[0].day)): \(totals(week))") }
             }
         }
         if trained.isEmpty { Section { Text(log.sessions.isEmpty && log.runs.isEmpty && log.activities.isEmpty ? "Nothing logged yet. Start a session on Today." : "No training in this month").foregroundStyle(Color.quiet) } }
@@ -125,11 +124,12 @@ private struct MonthGrid: View {
     let month: TrainingMonth
     @Binding var spot: CalendarSpot
     let range: ClosedRange<Int>
+    let yours: YourColour
 
     var body: some View {
         VStack(spacing: 4) {
             HStack {
-                Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text(title).font(.homeTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
                 HStack(spacing: 4) {
                     step("Earlier month", "chevron.left", -1)
@@ -148,10 +148,10 @@ private struct MonthGrid: View {
             ForEach(month.weeks, id: \.days[0].day) { week in
                 HStack(spacing: 0) { ForEach(week.days) { cell($0).frame(maxWidth: .infinity) } }
             }
-            HStack(spacing: 16) {
-                key("Done") { Circle().fill(Color.accentColor) }
-                key("Planned") { Circle().strokeBorder(Color.quiet, lineWidth: 1.5) }
-                key("Today") { Circle().fill(Color.kliftRed.opacity(0.16)).strokeBorder(Color.kliftRed, lineWidth: 2.5) }
+            // One under the other with large text, or the words break in the middle
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { keys }
+                VStack(alignment: .leading, spacing: 6) { keys }
             }
             .padding(.top, 6)
             .accessibilityHidden(true)
@@ -171,7 +171,7 @@ private struct MonthGrid: View {
 
     private func cell(_ day: TrainingWeek.Day) -> some View {
         Button { spot.day = spot.day == day.day ? nil : day.day } label: {
-            DayDot(day: day, showsWeekday: false)
+            DayDot(day: day, yours: yours, showsWeekday: false)
                 .opacity(month.contains(day) ? 1 : 0.35)
                 .padding(.vertical, 2).padding(.horizontal, 3)
                 .background { if spot.day == day.day { RoundedRectangle(cornerRadius: 12).fill(Color(.tertiarySystemFill)) } }
@@ -180,6 +180,12 @@ private struct MonthGrid: View {
         .buttonStyle(.plain)
         .accessibilityLabel(day.spoken)
         .accessibilityAddTraits(spot.day == day.day ? .isSelected : [])
+    }
+
+    @ViewBuilder private var keys: some View {
+        key("Done") { Circle().fill(yours.color) }
+        key("Planned") { Circle().strokeBorder(Color.quiet, lineWidth: 1.5) }
+        key("Today") { Circle().fill(Color.kliftRed.opacity(0.16)).strokeBorder(Color.kliftRed, lineWidth: 2.5) }
     }
 
     private func key(_ text: String, @ViewBuilder _ mark: () -> some View) -> some View {

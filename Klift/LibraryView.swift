@@ -21,13 +21,7 @@ struct LibraryView: View {
     @State private var stretch: StretchSheet?
 
     var body: some View {
-        List {
-            Section {
-                // Stretching only with a server that knows it
-                Picker("Show", selection: $shelf) { ForEach(Shelf.allCases.filter { $0 != .stretching || model.log?.knowsStretching == true }) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+        Page {
             if let log = model.log {
                 switch shelf {
                 case .exercises: ExerciseRows(log: log, query: query, group: group, muscle: muscle)
@@ -36,6 +30,9 @@ struct LibraryView: View {
                 case .stretching: StretchRows(log: log, query: query) { stretch = $0 }
                 }
             }
+        } top: {
+            // Stretching only with a server that knows it
+            Picker("Show", selection: $shelf) { ForEach(Shelf.allCases.filter { $0 != .stretching || model.log?.knowsStretching == true }) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
         }
         .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: shelf.prompt) // iOS 27 hides it otherwise
         .scrollDismissesKeyboard(.immediately)
@@ -89,9 +86,9 @@ private struct ExerciseRows: View {
 
     var body: some View {
         if query.trimmingCharacters(in: .whitespaces).isEmpty, muscle == nil {
-            if group == nil, !log.entries.isEmpty { Section("Recent") { ForEach(log.recentExercises(5)) { row($0) } } }
+            if group == nil, !log.entries.isEmpty { Section(titled: "Recent") { ForEach(log.recentExercises(5)) { row($0) } } }
             ForEach(Self.groups(log.exercises).filter { group == nil || $0 == group }, id: \.self) { name in
-                Section(name) {
+                Section(titled: name) {
                     ForEach(log.exercises.filter { $0.category == name }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { row($0) }
                 }
             }
@@ -157,7 +154,7 @@ private struct PastSessions: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 if let log = model.log {
                     Section {
                         ForEach(log.sessionsForRoutines(now: model.now)) { session in
@@ -197,7 +194,7 @@ private struct WodRows: View {
         ForEach(WodPicker.groups, id: \.0) { key, name in
             let wods = found.filter { $0.category == key }
             if !wods.isEmpty {
-                Section(name) {
+                Section(titled: name) {
                     ForEach(wods) { wod in
                         Button { model.wodDraft = WodDraft(session: nil, today: calendarDay(.now), wod: wod) } label: {
                             InfoRow(title: wod.name, detail: firstLines(wod.description), value: log.bestResults(of: wod.id).first?.score ?? "")
@@ -219,8 +216,7 @@ struct ExerciseView: View {
 
     var body: some View {
         if let log = model.log, let exercise = log.exercise(id) {
-            List {
-                Section { MoveView(exercise: exercise) }.listRowBackground(Color.rubber).listRowInsets(EdgeInsets())
+            Page {
                 Section {
                     Text("\(exercise.category) · \(exercise.equipment.replacingOccurrences(of: "_", with: " ").capitalized)" + (exercise.unilateral ? " · One side at a time" : ""))
                         .foregroundStyle(Color.quiet)
@@ -229,6 +225,8 @@ struct ExerciseView: View {
                 }
                 LiftDetails(exercise: exercise, last: log.lastTime(id), bests: log.bests[id])
                 if log.bests[id] != nil { NavigationLink("Records and progress", value: Route.records(id)) }
+            } top: {
+                MoveView(exercise: exercise)
             }
             .navigationTitle(exercise.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -246,7 +244,7 @@ struct LiftDetails: View {
     let bests: Bests?
 
     var body: some View {
-        Section("Last time") {
+        Section(titled: "Last time") {
             if let last {
                 Text(dayText(last.performedOn)).foregroundStyle(Color.quiet)
                 ForEach(Array(last.sets.enumerated()), id: \.offset) { index, set in

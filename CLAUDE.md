@@ -29,6 +29,8 @@ The SwiftUI app for Klift. The API, the web app, AWS and all decision records (A
   privacy, Apple's model can be wrong, injury and illness, race dates, what sign-out deletes. No "my" on buttons and titles, no wand or sparkles: `LookTests` checks both.
 - The new look (klift ADR 0067): dark is the platform on Today, the bar and the rest on the lock screen (`Color.rubber`, `.mat`); the list of a session and what you read are light (klift ADR 0069), and one set at a time is dark (klift ADR 0072). `Shared/Look.swift` has the grounds, `BigNumber`, `WeekBar` and `ThreeLights`, for the
   app and the widgets. Your colour (`YourColour`, never red) is on the lifter's suit and on days that are done, never on a button. `model.me` has it with your name: only on this phone, never sent.
+- Every screen gets that look from `Page.swift` (#156): `Page` for what you read, with the one thing of the screen on its dark top and rows between thin lines on the sheet; `CardList` and `CardForm` for what asks
+  you something, as cards on the same sheet. All three are a native list inside. Headings are `Section(titled:)` or `Heading`. A new screen uses these, never a bare `List` or `Form`; the older ones move over one by one.
 - `Lifter` is drawn from `LifterData` and says something: bar on the floor = to do, a pull = going on, standing with it = done, hanging = pull-ups or a WOD. Never show it standing with the bar for a free day.
   `ThreeLights` are for a real record only, never as decoration.
 - No brand names for a kind of training, on the screen or in the code (klift ADR 0073, 0075): the app says WOD and Functional fitness, `.wod` and `.functional` in Swift. Only the values in the API keep the old words (`crossfit`, `crossfit_days`, `hyrox`), for installed apps.
