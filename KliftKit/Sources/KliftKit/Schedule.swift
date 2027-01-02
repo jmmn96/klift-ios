@@ -44,6 +44,10 @@ public struct PlannedBody: Codable, Equatable, Sendable {
     public var steps: [RunStep] = []
     /// The day of the weekly plan it takes the place of (klift ADR 0056).
     public var weeklyOn: String?
+    /// A route to keep with a planned run. Nil = not sent, and the server keeps what it has. The server's answers don't have it.
+    public var route: RunRoute?
+    /// It has one: `API.route(ofPlanned:)`. Nil from a server that doesn't know routes. Never sent.
+    public var hasRoute: Bool?
 
     public init(on day: String, _ kind: PlannedKind) { (plannedOn, self.kind) = (day, kind) }
 
@@ -78,6 +82,7 @@ public struct PlannedBody: Codable, Equatable, Sendable {
     /// Another distance or kind makes it another run: Klift's title, steps and, for another kind, its pace no longer fit.
     public mutating func change(distance metres: Int?, _ kind: RunKind) {
         guard metres != distanceM || kind != runKind else { return }
+        hasRoute = hasRoute.map { _ in false } // the server drops a route that no longer fits
         if kind != runKind { (paceFastS, paceSlowS) = (nil, nil) }
         (distanceM, runKind, title, steps) = (metres, kind, source == "self" ? title : "", [])
     }
@@ -106,13 +111,22 @@ public struct PlannedBody: Codable, Equatable, Sendable {
         }
     }
 
+    /// Without what only one of the phone and the server has, to compare the two.
+    var withoutRoute: PlannedBody {
+        var body = self
+        (body.route, body.hasRoute) = (nil, nil)
+        return body
+    }
+
     /// Only what fits its kind goes to the server.
     func checked() throws -> PlannedBody {
         var body = self
         (body.title, body.notes) = (title.trimmed, notes.trimmed)
+        body.hasRoute = nil // the server's to say
         if kind != .run {
             (body.runKind, body.distanceM, body.durationS, body.steps) = (nil, nil, nil, [])
             (body.paceFastS, body.paceSlowS) = (nil, nil)
+            body.route = nil
         }
         if kind != .gym { body.routineId = nil }
         if kind != .gym, kind != .wod, !body.isStretching { body.weeklyOn = nil }

@@ -6,6 +6,7 @@ struct RunEditor: View {
     @Environment(AppModel.self) private var model
     @State private var isDiscarding = false
     @State private var isDeleting = false
+    @State private var route = RouteEditing()
 
     var body: some View {
         NavigationStack {
@@ -27,6 +28,7 @@ struct RunEditor: View {
                     }
             }
         }
+        .routeSheets($route)
         .interactiveDismissDisabled(model.isBusy || model.runDraft?.isDirty == true)
         .onAppear { model.problem = nil }
     }
@@ -60,6 +62,7 @@ struct RunEditor: View {
                 }
                 TextField("Notes", text: text(\.notes), axis: .vertical)
             }
+            RunRouteSection(draft: draft, editing: $route)
             if draft.runId != nil {
                 Section {
                     Button("Delete run", role: .destructive) { isDeleting = true }

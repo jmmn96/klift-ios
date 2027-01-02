@@ -11,9 +11,12 @@ public struct HealthChoice: Codable, Equatable, Sendable {
     public let deletedRuns: [String]
     /// Other workouts (klift ADR 0070). Nil = never asked, also in a file from before there was the question.
     public let workouts: Bool?
+    /// The routes of new runs (klift ADR 0078). Nil = off, also in a file from before there were routes.
+    public let routes: Bool?
 
-    public init(user: String, runs: Bool, sleep: Bool, isAnswered: Bool, deletedRuns: [String], workouts: Bool? = nil) {
+    public init(user: String, runs: Bool, sleep: Bool, isAnswered: Bool, deletedRuns: [String], workouts: Bool? = nil, routes: Bool? = nil) {
         (self.user, self.runs, self.sleep, self.isAnswered, self.deletedRuns, self.workouts) = (user, runs, sleep, isAnswered, deletedRuns, workouts)
+        self.routes = routes
     }
 
     /// Nil for anyone else, and for someone we don't know.

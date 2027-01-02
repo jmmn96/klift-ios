@@ -683,6 +683,79 @@ final class KliftTests: XCTestCase {
         }
     }
 
+    /// A suggested route for today's run: it is still there after a restart, and the logged run brings it along (klift ADR 0078). Run seed.py first.
+    /// The position and the streets are fakes. With a server that asks to agree to the notice, it agrees on the way.
+    @MainActor
+    func testRoute() async throws {
+        app.launchEnvironment["KLIFT_ROUTES"] = "fake"
+        _ = try await send("PUT", "profile", ["level": "journal"])
+        _ = try await send("POST", "planned", ["planned_on": day(0), "kind": "run", "run_kind": "easy", "distance_m": 5_000])
+        try launch()
+        openTab("Run")
+        let suggest = app.buttons["Suggest a route"], see = app.buttons["See the route"], use = app.buttons["Use this route"], another = app.buttons["Another route"]
+        scrollTo(suggest)
+        suggest.tap()
+        XCTAssert(app.staticTexts["Starts and ends where you are"].waitForExistence(timeout: 20))
+        sleep(3) // the map
+        shot("route 1 suggestion")
+        another.tap()
+        XCTAssert(app.staticTexts["Starts and ends where you are"].waitForExistence(timeout: 20))
+        use.tap()
+        let agree = app.buttons["Agree"]
+        if agree.waitForExistence(timeout: 3) {
+            XCTAssertFalse(agree.isEnabled)
+            shot("route 2 agree")
+            for start in ["I am 16", "I agree"] {
+                let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+                scrollTo(toggle)
+                toggle.switches.firstMatch.tap()
+            }
+            scrollTo(agree)
+            agree.tap()
+        }
+        XCTAssert(see.waitForExistence(timeout: 10))
+
+        app.terminate()
+        try launch()
+        openTab("Run")
+        scrollTo(see)
+        see.tap()
+        XCTAssert(app.buttons["Take it off"].waitForExistence(timeout: 20))
+        sleep(3)
+        shot("route 3 kept")
+        app.buttons["Other ways"].tap()
+        app.buttons["Draw it"].tap()
+        let map = app.otherElements["Map to draw on"].firstMatch
+        XCTAssert(app.navigationBars["Draw a route"].waitForExistence(timeout: 5))
+        sleep(2)
+        let window = app.windows.firstMatch
+        for place in [CGVector(dx: 0.3, dy: 0.3), CGVector(dx: 0.7, dy: 0.35), CGVector(dx: 0.6, dy: 0.5)] {
+            window.coordinate(withNormalizedOffset: place).tap()
+            sleep(1)
+        }
+        XCTAssert(app.buttons["Use this route"].isEnabled, "no points drawn on \(map)")
+        sleep(2)
+        shot("route 4 drawing")
+        app.navigationBars["Draw a route"].buttons["Close"].tap()
+        app.navigationBars["Route"].buttons["Close"].tap()
+
+        let log = app.buttons["Log this run"].firstMatch
+        scrollTo(log)
+        log.tap()
+        let minutes = app.textFields["Time, Minutes"]
+        XCTAssert(minutes.waitForExistence(timeout: 5))
+        minutes.tap()
+        minutes.typeText("30")
+        scrollTo(app.buttons["Take it off"])
+        sleep(3)
+        shot("route 5 editor")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Log a run"].waitForNonExistence(timeout: 10))
+        let saved = try await send("GET", "bootstrap")
+        let runs = try XCTUnwrap(saved["runs"] as? [[String: Any]])
+        XCTAssertEqual(runs.first { $0["performed_on"] as? String == day(0) }?["has_route"] as? Bool, true)
+    }
+
     /// Km a week, what is planned, what was run and what it adds up to. The tab is only there for who runs with Klift.
     @MainActor
     func testRunTab() async throws {

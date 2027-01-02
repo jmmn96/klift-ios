@@ -109,6 +109,10 @@ final class AppModel: LiftActions {
     var changingPlan: PlannedWorkout?
     /// "Add lifting" is open for this day (klift-ios #127).
     var liftingDay: LiftingDay?
+    /// The planned run whose route is open (klift ADR 0078).
+    var routing: PlannedWorkout?
+    /// A run was saved without the route of its plan.
+    var routeNote: String?
     /// Plans on their way to another day. The screens show them there before the server has them.
     private(set) var moving: [UUID: String] = [:]
     /// What was moved last, for the note with Undo.
@@ -147,6 +151,10 @@ final class AppModel: LiftActions {
     private(set) var readsHealth = UserDefaults.standard.bool(forKey: "readsHealth") {
         didSet { UserDefaults.standard.set(readsHealth, forKey: "readsHealth") }
     }
+    /// New runs from Apple Health bring their route (klift ADR 0078). Off until you turn it on.
+    private(set) var readsRoutes = UserDefaults.standard.bool(forKey: "readsRoutes") {
+        didSet { UserDefaults.standard.set(readsRoutes, forKey: "readsRoutes") }
+    }
     /// Klift reads other workouts from Apple Health too (klift ADR 0070). Nil = never asked: who said yes to runs did not say yes to this.
     private(set) var readsWorkouts = UserDefaults.standard.object(forKey: "readsWorkouts") as? Bool {
         didSet { UserDefaults.standard.set(readsWorkouts, forKey: "readsWorkouts") }
@@ -169,7 +177,7 @@ final class AppModel: LiftActions {
 
     private let store: any TokenStore
     private let account: Account
-    private let api: API
+    let api: API
     private let drafts = KeptFile<LiftDraft>("lift-draft")
     private let plans = KeptFile<Plan>("plan")
     private let copies = LogCopy()
@@ -308,7 +316,7 @@ final class AppModel: LiftActions {
         }
         await run(needsFresh: false) {
             let health = isDeleted ? nil : self.owner.map {
-                HealthChoice(user: $0, runs: self.readsHealth, sleep: self.readsSleep, isAnswered: self.hasAnsweredHealth, deletedRuns: UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? [], workouts: self.readsWorkouts)
+                HealthChoice(user: $0, runs: self.readsHealth, sleep: self.readsSleep, isAnswered: self.hasAnsweredHealth, deletedRuns: UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? [], workouts: self.readsWorkouts, routes: self.readsRoutes)
             }
             try self.clearPhone()
             try self.healthFile.save(health)
@@ -324,6 +332,7 @@ final class AppModel: LiftActions {
         if let mine = health?.for(user) {
             (readsHealth, readsSleep, hasAnsweredHealth) = (mine.runs, mine.sleep, mine.isAnswered)
             readsWorkouts = mine.workouts
+            readsRoutes = mine.routes == true
             UserDefaults.standard.set(mine.deletedRuns, forKey: "deletedHealthRuns")
         }
         try? healthFile.save(nil)
@@ -368,7 +377,8 @@ final class AppModel: LiftActions {
         (readingWod, unreadableWod) = (nil, nil)
         (readsHealth, readsSleep, hasAnsweredHealth, healthNote) = (false, false, false, nil)
         readsWorkouts = nil
-        for key in ["readsHealth", "readsWorkouts", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "skippedRun", "lastImport", "sawFirstDay", "sawMonth"] { UserDefaults.standard.removeObject(forKey: key) }
+        readsRoutes = false
+        for key in ["readsHealth", "readsWorkouts", "readsRoutes", "readsSleep", "healthAnswered", "deletedHealthRuns", "helpCardClosed", "wentOn", "raceCity", "skippedRun", "lastImport", "sawFirstDay", "sawMonth"] { UserDefaults.standard.removeObject(forKey: key) }
         RestClock.shared.stop()
         RestClock.shared.show(nil)
     }
@@ -393,7 +403,7 @@ final class AppModel: LiftActions {
         (draft, wodDraft, routineDraft, runDraft, activityDraft) = (nil, nil, nil, nil, nil)
         (stretchClock, stretchToSee, measuring, measuresNext) = (nil, nil, nil, nil)
         (summary, changingPlan, liftingDay, isMakingRoutine, isFirstDay, firstLift) = (nil, nil, nil, false, false, nil)
-        (moving, moved) = ([:], nil)
+        (moving, moved, routing, routeNote) = ([:], nil, nil, nil)
     }
 
     // MARK: The log
@@ -1306,7 +1316,10 @@ final class AppModel: LiftActions {
 
     func saveRun() async {
         await run {
-            guard let draft = self.runDraft, let log = self.log else { return }
+            guard let log = self.log else { return }
+            await self.bringRoute()
+            let lostRoute = self.awaitsRoute
+            guard let draft = self.runDraft else { return }
             let saved = try await self.api.save(draft, in: log) { marked in
                 try await MainActor.run {
                     try self.runDrafts.save(marked)
@@ -1315,6 +1328,7 @@ final class AppModel: LiftActions {
             }
             self.log?.put(saved)
             self.runDraft = nil
+            if lostRoute { self.routeNote = "The run is saved, but the route of the plan didn't come along." }
             // The run is saved by now. If this fails, a run on the planned day still counts as doing it.
             if let id = draft.plannedId, var plan = self.log?.planned.first(where: { $0.id == id })?.body {
                 plan.status = "done"
@@ -1666,6 +1680,20 @@ final class AppModel: LiftActions {
 
     func leaveHealthOff() { hasAnsweredHealth = true }
 
+    /// The answer to the notice, so that the screens know at once.
+    func put(_ consent: Consent) { log?.consent = consent }
+
+    func setReadsRoutes(_ on: Bool) async {
+        healthNote = nil
+        guard on else { return readsRoutes = false }
+        do {
+            try await Health.ask(routes: true)
+            readsRoutes = true
+        } catch {
+            healthNote = "Apple Health can't be used: \(error.localizedDescription)"
+        }
+    }
+
     func setReadsHealth(_ on: Bool) async {
         healthNote = nil
         guard on else { return (readsHealth, hasAnsweredHealth) = (false, true) }
@@ -1716,7 +1744,8 @@ final class AppModel: LiftActions {
             do {
                 let found = try await Health.runs(since: since)
                 let new = log.missing(found, ignored: Set(UserDefaults.standard.stringArray(forKey: "deletedHealthRuns") ?? []))
-                for body in new {
+                for var body in new {
+                    if readsRoutes, self.log?.knowsRoutes == true, self.log?.needsToAgreeToRoutes == false { body.route = await healthRoute(body.externalId) }
                     let run = try await api.add(body)
                     guard readsHealth else { return } // signed out meanwhile
                     self.log?.put(run)
@@ -1836,7 +1865,7 @@ final class AppModel: LiftActions {
     /// False when it did not work. `problem` then says why. A change needs the fresh log first: made on the copy, it
     /// could be lost under the answer that is still on its way. Only finishing and deleting a session don't wait (klift ADR 0042).
     @discardableResult
-    private func run(needsFresh: Bool = true, _ work: @escaping () async throws -> Void) async -> Bool {
+    func run(needsFresh: Bool = true, _ work: @escaping () async throws -> Void) async -> Bool {
         guard !isBusy else { return false }
         isBusy = true
         problem = nil

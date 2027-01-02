@@ -7,10 +7,11 @@ enum Health {
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
     /// iOS shows its own screen, once. It doesn't tell the app what was refused: then there is simply nothing.
-    static func ask(runs: Bool = false, workouts: Bool = false, sleep: Bool = false) async throws {
+    static func ask(runs: Bool = false, workouts: Bool = false, sleep: Bool = false, routes: Bool = false) async throws {
         var types: Set<HKObjectType> = []
         if workouts { types.insert(HKObjectType.workoutType()) }
         if runs { types.formUnion([HKObjectType.workoutType(), HKQuantityType(.distanceWalkingRunning)]) }
+        if routes { types.formUnion([HKObjectType.workoutType(), HKSeriesType.workoutRoute()]) }
         if sleep { types.insert(HKCategoryType(.sleepAnalysis)) }
         try await store.requestAuthorization(toShare: [], read: types)
     }
@@ -65,6 +66,21 @@ enum Health {
         case .paddleSports: (.other, "Paddling")
         default: (.other, "Workout")
         }
+    }
+
+    /// The line of a workout, where it was recorded well. Empty when it has none.
+    static func route(of id: UUID) async throws -> [RoutePoint] {
+        let workouts = try await HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForObject(with: id))], sortDescriptors: []).result(for: store)
+        guard let workout = workouts.first else { return [] }
+        let routes = try await HKSampleQueryDescriptor(predicates: [.sample(type: HKSeriesType.workoutRoute(), predicate: HKQuery.predicateForObjects(from: workout))],
+                                                       sortDescriptors: [SortDescriptor(\HKSample.startDate)]).result(for: store)
+        var line: [RoutePoint] = []
+        for case let route as HKWorkoutRoute in routes {
+            for try await place in HKWorkoutRouteQueryDescriptor(route).results(for: store) where (0...50).contains(place.horizontalAccuracy) {
+                line.append(RoutePoint(place.coordinate.latitude, place.coordinate.longitude))
+            }
+        }
+        return line
     }
 
     static func runs(since start: Date) async throws -> [HealthRun] {

@@ -16,6 +16,8 @@ struct CheckInView: View {
     /// What you accepted. The screen stays, says so and can take it back.
     @State private var accepted: RunChange?
     @FocusState private var isTyping: Bool
+    /// The route that the change took off the run, for Undo.
+    @State private var lostRoute: RunRoute?
 
     var body: some View {
         NavigationStack {
@@ -208,13 +210,17 @@ struct CheckInView: View {
             model.checkedIn.add(workout)
             return dismiss()
         }
-        guard await model.save(workout.body.after(change), id: workout.id) else { return }
+        let changed = workout.body.after(change)
+        lostRoute = await model.routeLost(workout, changedTo: changed)
+        guard await model.save(changed, id: workout.id) else { return }
         model.checkedIn.add(workout)
         accepted = change
     }
 
     private func undo() async {
-        guard await model.save(workout.body, id: workout.id) else { return }
+        var before = workout.body
+        before.route = lostRoute
+        guard await model.save(before, id: workout.id) else { return }
         model.checkedIn.remove(workout)
         accepted = nil
     }
