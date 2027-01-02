@@ -41,4 +41,28 @@ private func log(runs: [String] = [], planned: [String] = []) throws -> Log {
         #expect(!log.canMove(gym, to: "2026-12-27", now: noon) && !log.canMove(skipped, to: "2026-12-28", now: noon))
         #expect(log.daysToMove(missed, now: noon) == (1...7).map { calendarDay(noon, addingDays: $0) } && log.daysToMove(gym, now: noon).count == 7)
     }
+
+    // MARK: The week as bars (klift-ios #152)
+
+    @Test func aRunStandsAsHighAsItIsLong() throws {
+        let week = RunWeek(try log(runs: [run(1, "2026-12-21", 8_000), run(2, "2026-12-21", 2_000)], planned: [planned(1, "2026-12-26", metres: 500), planned(2, "2026-12-27", metres: 20_000)]), now: noon)
+        #expect(week.height(20_000, in: 160, least: 36) == 160 && week.height(8_000, in: 160, least: 36) == 64)
+        #expect(week.height(500, in: 160, least: 36) == 36 && week.height(nil, in: 160, least: 36) == 36) // still room for a finger
+        #expect(week.days.map(\.label) == ["2 runs", "", "", "", "", "Easy", "Easy"])
+        #expect(RunWeek(try log(runs: [run(1, "2026-12-21", 5_000)]), now: noon).height(5_000, in: 160, least: 36) == 80) // 5 km is no big week
+        #expect(RunWeek(try log(runs: []), now: noon).height(nil, in: 160, least: 36) == 36)
+    }
+
+    @Test func showsADayBeforeYouChooseOne() throws {
+        func first(_ runs: [String], _ plans: [String], _ week: Int = 0) throws -> String? { RunWeek(try log(runs: runs, planned: plans), week: week, now: noon).firstDay(now: noon) }
+        let monday = run(1, "2026-12-21", 8_000), missed = planned(1, "2026-12-23"), today = planned(2, "2026-12-25"), sunday = planned(3, "2026-12-27")
+        #expect(try first([monday], [missed, today, sunday]) == "2026-12-25")
+        #expect(try first([monday, run(2, "2026-12-25", 5_000)], [sunday]) == "2026-12-25") // done today
+        #expect(try first([monday], [missed, sunday]) == "2026-12-27")
+        #expect(try first([monday], [missed]) == "2026-12-21")
+        #expect(try first([], [missed]) == "2026-12-23")
+        #expect(try first([], []) == nil)
+        #expect(try first([], [planned(1, "2026-12-29"), planned(2, "2026-12-31")], 1) == "2026-12-29")
+        #expect(try first([run(1, "2026-12-15", 8_000), run(2, "2026-12-19", 8_000)], [], -1) == "2026-12-19")
+    }
 }

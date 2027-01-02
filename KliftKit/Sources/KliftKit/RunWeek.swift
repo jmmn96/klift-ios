@@ -8,6 +8,11 @@ public struct RunWeek: Equatable, Sendable {
         /// Still to do. On a day that is over, they were missed.
         public let plans: [PlannedWorkout]
         public var id: String { day }
+        /// "Tempo", or "2 runs" when one word doesn't say it.
+        public var label: String {
+            let kinds = runs.map(\.kind) + plans.map { $0.body.runKind ?? .other }
+            return kinds.count > 1 ? "\(kinds.count) runs" : kinds.first?.short ?? ""
+        }
     }
 
     public let days: [Day]
@@ -28,6 +33,37 @@ public struct RunWeek: Equatable, Sendable {
         }
         doneM = days.reduce(0) { $0 + $1.runs.reduce(0) { $0 + $1.distanceM } }
         toDoM = days.filter { $0.day >= today }.reduce(0) { $0 + $1.plans.reduce(0) { $0 + ($1.body.distanceM ?? 0) } }
+    }
+}
+
+extension RunWeek {
+    /// The day with the most km is as high as the drawing, but a week of short runs isn't made to look like a big one.
+    static let fullM = 10_000
+
+    /// How high a run stands. The shortest one still has room for its number and your finger.
+    public func height(_ metres: Int?, in room: Double, least: Double) -> Double {
+        let most = days.map { $0.runs.reduce(0) { $0 + $1.distanceM } + $0.plans.reduce(0) { $0 + ($1.body.distanceM ?? 0) } }.max() ?? 0
+        return max(least, room * Double(metres ?? 0) / Double(max(Self.fullM, most)))
+    }
+
+    /// The day to show before you choose one: today when there is a run on it, else the next planned run, else the last one you did.
+    public func firstDay(now: Date) -> String? {
+        let today = calendarDay(now), all = days.filter { !$0.runs.isEmpty || !$0.plans.isEmpty }
+        return (all.first { $0.day == today } ?? all.first { $0.day > today && !$0.plans.isEmpty } ?? all.last { !$0.runs.isEmpty } ?? all.last)?.day
+    }
+}
+
+extension RunKind {
+    /// For a place with room for one word.
+    public var short: String {
+        switch self {
+        case .easy: "Easy"
+        case .long: "Long"
+        case .tempo: "Tempo"
+        case .intervals: "Intervals"
+        case .race: "Race"
+        case .other: "Run"
+        }
     }
 }
 
